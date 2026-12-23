@@ -33,6 +33,9 @@ type MessageLeavesProps = {
 const HOVER_TONE = new THREE.Color("#FBEAC0");
 const READ_TONE = new THREE.Color("#7A6A57");
 
+/** quanto maior, mais o brilho se recolhe para perto da folha */
+const HALO_FALLOFF = 6.5;
+
 function createHaloTexture() {
   const size = 128;
   const canvas = document.createElement("canvas");
@@ -42,9 +45,15 @@ function createHaloTexture() {
   if (!context) return null;
 
   const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gradient.addColorStop(0, "rgba(255,232,182,0.88)");
-  gradient.addColorStop(0.35, "rgba(232,178,106,0.34)");
-  gradient.addColorStop(1, "rgba(232,178,106,0)");
+  // queda gaussiana: um degrade linear termina de repente e desenha a borda do disco
+  const edge = Math.exp(-HALO_FALLOFF);
+  for (let step = 0; step <= 16; step += 1) {
+    const r = step / 16;
+    const glow = (Math.exp(-HALO_FALLOFF * r * r) - edge) / (1 - edge);
+    const green = Math.round(206 + 26 * glow);
+    const blue = Math.round(134 + 48 * glow);
+    gradient.addColorStop(r, `rgba(255,${green},${blue},${(0.8 * glow).toFixed(4)})`);
+  }
   context.fillStyle = gradient;
   context.fillRect(0, 0, size, size);
 
@@ -154,7 +163,7 @@ export function MessageLeaves({
     assets.leaf.material.emissiveIntensity = 0.4 + ATMOSPHERE.leafEmissiveBoost * 2.2;
 
     // halos pulsam devagar, acompanham o galho e somem enquanto a folha voa
-    const base = 0.42 + ATMOSPHERE.leafEmissiveBoost * 0.8;
+    const base = 0.42 + ATMOSPHERE.leafEmissiveBoost * 0.45;
     haloRefs.current.forEach((sprite, index) => {
       const leaf = leaves[index];
       if (!sprite || !leaf) return;
@@ -166,7 +175,7 @@ export function MessageLeaves({
       const pulse = reduceMotion ? 0.9 : 0.82 + Math.sin(time * 1.15 + index * 1.9) * 0.18;
       const hover = hoveredIndex === index ? 1.45 : 1;
       const opacity = hidden ? 0 : base * pulse * hover;
-      const scale = hidden ? 0 : (0.62 + ATMOSPHERE.leafEmissiveBoost * 0.2) * pulse * hover;
+      const scale = hidden ? 0 : (0.72 + ATMOSPHERE.leafEmissiveBoost * 0.35) * pulse * hover;
 
       const material = sprite.material;
       const rate = material.opacity > opacity ? 0.18 : 0.06;
