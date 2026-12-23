@@ -4,8 +4,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { lazy, useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import { AirLife } from "@/components/3d/AirLife";
+import { Fauna } from "@/components/3d/Fauna";
 import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
+import { Forest } from "@/components/3d/Forest";
+import { GroundCover } from "@/components/3d/GroundCover";
+import { Meadow } from "@/components/3d/Meadow";
 import { MessageLeaves } from "@/components/3d/MessageLeaves";
 import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
 import { Lighting } from "@/components/3d/scene/Lighting";
@@ -64,7 +69,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
         seed,
         maxOrder: quality.branchOrder,
         trunkHeight: 2.35,
-        trunkRadius: 0.24,
+        trunkRadius: 0.27,
         leafTarget: quality.sprigCount,
         messageLeafCount: MESSAGE_LEAF_COUNT,
         leafDensity: quality.leafDensity,
@@ -78,6 +83,10 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
 
   const calm = sensoryMode === "calm";
   const windStrength = quality.windStrength * emotionalProfile.wind * (still ? 0 : calm ? 0.45 : 1);
+
+  // menos bichos e menos polen quando a pessoa pede calma; nada disso no minimo
+  const crowd = Math.min(1, 0.35 + emotionalProfile.particleIntensity) * (calm ? 0.35 : 1);
+  const some = (count: number) => Math.max(1, Math.round(count * crowd));
 
   // o veu de carregamento so sai depois do primeiro quadro desenhado
   const framesRef = useRef(0);
@@ -108,6 +117,40 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
       <Sky sceneVariant={props.sceneVariant} clouds={quality.clouds} animate={animate} />
       <Terrain surfaces={surfaces} terrain={quality.terrain} receiveShadow crownRadius={tree.crownRadius} />
       <Lake animate={animate} />
+      <Forest forest={quality.forest} />
+      <Meadow
+        grass={quality.grass}
+        flowers={quality.flowers}
+        seed={seed}
+        breeze={animate ? Math.min(1.2, windStrength / quality.windStrength) : 0}
+      />
+      <GroundCover
+        surfaces={surfaces}
+        quality={quality}
+        seed={seed}
+        crownRadius={tree.crownRadius}
+        windStrength={reduceMotion ? windStrength * 0.35 : windStrength}
+      />
+      {animate ? (
+        <>
+          <Fauna
+            birds={some(quality.birds)}
+            butterflies={some(quality.butterflies)}
+            seed={seed}
+            dimmed={busy || introActive}
+          />
+          <AirLife
+            surfaces={surfaces}
+            motes={some(quality.windParticles)}
+            fireflies={some(quality.fireflies)}
+            fallingLeaves={some(Math.round(quality.litter / 20))}
+            crownRadius={tree.crownRadius}
+            crownHeight={tree.height}
+            seed={seed}
+            dimmed={busy || introActive}
+          />
+        </>
+      ) : null}
 
       <group position={TREE_OFFSET}>
         <TreeBark

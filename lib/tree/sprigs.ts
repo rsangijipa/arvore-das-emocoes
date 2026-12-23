@@ -169,8 +169,8 @@ export function createSprigVariants(shape: { leaves: number; segmentsU: number; 
       ...shape,
       leaves: shape.leaves + (index === 1 ? 1 : 0),
       seed: 911 + index * 137,
-      length: 0.25 + index * 0.035,
-      leafLength: 0.152 - index * 0.008,
+      length: 0.225 + index * 0.03,
+      leafLength: 0.122 - index * 0.006,
     }),
   );
 }

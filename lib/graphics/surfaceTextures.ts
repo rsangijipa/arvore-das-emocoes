@@ -67,10 +67,10 @@ void main() {
   vec4 bark = texture2D(uHeight, vUv);
   float h = bark.r;
 
-  vec3 crevice = vec3(0.020, 0.013, 0.009);
-  vec3 flesh = vec3(0.115, 0.068, 0.040);
-  vec3 plateWarm = vec3(0.235, 0.165, 0.112);
-  vec3 plateGrey = vec3(0.285, 0.248, 0.205);
+  vec3 crevice = vec3(0.052, 0.034, 0.023);
+  vec3 flesh = vec3(0.128, 0.082, 0.052);
+  vec3 plateWarm = vec3(0.205, 0.148, 0.104);
+  vec3 plateGrey = vec3(0.250, 0.218, 0.182);
 
   vec3 color = mix(crevice, flesh, smoothstep(0.05, 0.42, h));
   color = mix(color, mix(plateWarm, plateGrey, smoothstep(0.35, 0.75, bark.g)), smoothstep(0.38, 0.86, h));

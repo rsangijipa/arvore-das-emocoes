@@ -13,9 +13,9 @@ ${LIVE_NOISE_GLSL}
 vec3 meadowTint(vec2 xz) {
   float broad = liveFbm(xz * 0.045 + 19.0);
   float local = liveFbm(xz * 0.31 + 3.0);
-  vec3 deep = vec3(0.050, 0.112, 0.020);
-  vec3 fresh = vec3(0.128, 0.205, 0.038);
-  vec3 dry = vec3(0.265, 0.235, 0.088);
+  vec3 deep = vec3(0.058, 0.122, 0.021);
+  vec3 fresh = vec3(0.150, 0.236, 0.042);
+  vec3 dry = vec3(0.290, 0.262, 0.092);
   vec3 color = mix(deep, fresh, smoothstep(0.22, 0.78, local * 0.55 + broad * 0.45));
   return mix(color, dry, smoothstep(0.56, 0.80, broad) * 0.55 * (0.4 + 0.6 * local));
 }

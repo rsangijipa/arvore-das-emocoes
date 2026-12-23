@@ -48,7 +48,7 @@ export function createBarkMaterial(surfaces: SurfaceTextures, uniforms: BarkUnif
         `#include <color_fragment>
         float barkHeight = sampledDiffuseColor.a;
         // o fundo da fissura quase nao ve o ceu
-        diffuseColor.rgb *= mix(0.42, 1.12, smoothstep(0.08, 0.72, barkHeight));
+        diffuseColor.rgb *= mix(0.6, 1.06, smoothstep(0.05, 0.7, barkHeight));
 
         vec2 mossUv = vec2(atan(vAtmosphereWorld.z, vAtmosphereWorld.x) * 2.6, vAtmosphereWorld.y * 3.4);
         float mossPatch = liveFbm(mossUv * 1.6) * 0.75 + liveFbm(mossUv * 7.0) * 0.35;

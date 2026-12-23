@@ -73,7 +73,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           vec4 blades = mix(texture2D(uMeadow, xz * 0.42), texture2D(uMeadow, turned * 0.131), 0.28 + farBlend * 0.5);
           vec3 tint = meadowTint(xz);
           vec3 relief = blades.rgb / vec3(0.088, 0.142, 0.033);
-          vec3 ground = tint * mix(relief, vec3(1.0), 0.25 + farBlend * 0.45) * (0.62 + 0.38 * farBlend);
+          vec3 ground = tint * mix(relief, vec3(1.0), 0.25 + farBlend * 0.45) * (0.86 + 0.14 * farBlend);
           vec2 tilt = (texture2D(uSlope, xz * 0.42).rg * 2.0 - 1.0) * 0.9 * (1.0 - farBlend * 0.75);
 
           // terra, raizes e folhas secas ao pe da arvore
@@ -111,7 +111,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           tilt *= 1.0 - snow * 0.6;
 
           // oclusao larga sob a copa: a sombra projetada cuida do detalhe
-          ground *= mix(0.62, 1.0, smoothstep(0.15, uCrown * 1.25, radius));
+          ground *= mix(0.7, 1.0, smoothstep(0.15, uCrown * 0.7, radius));
 
           diffuseColor.rgb = ground;
           groundTilt = tilt;`,
@@ -123,7 +123,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           normal = normalize((viewMatrix * vec4(tiltedNormal, 0.0)).xyz);`,
         );
     };
-    mat.customProgramCacheKey = () => "terrain-v1";
+    mat.customProgramCacheKey = () => "terrain-v2";
     return mat;
   }, [surfaces, uniforms]);
 
@@ -160,8 +160,8 @@ ${CLOUDY_SKY_GLSL}
 
 float waves(vec2 p) {
   return liveNoise(p * vec2(0.9, 1.5) + uTime * vec2(0.22, 0.16)) * 0.55
-    + liveNoise(p * vec2(2.3, 3.4) - uTime * vec2(0.31, 0.24)) * 0.28
-    + liveNoise(p * vec2(5.6, 7.4) + uTime * vec2(0.45, -0.38)) * 0.14;
+    + liveNoise(mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(1.9, 3.1) - uTime * vec2(0.31, 0.24)) * 0.24
+    + liveNoise(mat2(0.6, -0.8, 0.8, 0.6) * p * vec2(5.1, 6.7) + uTime * vec2(0.45, -0.38)) * 0.08;
 }
 
 void main() {
@@ -173,7 +173,7 @@ void main() {
   float hz = waves(vWorld.xz + vec2(0.0, E));
   // brisa em faixas: parte do lago espelha, parte arrepia
   float breeze = smoothstep(0.35, 0.7, liveFbm(vWorld.xz * 0.09 + uTime * 0.03));
-  float strength = uRipple * mix(0.018, 0.075, breeze) / (1.0 + dist * 0.012);
+  float strength = uRipple * mix(0.012, 0.05, breeze) / (1.0 + dist * 0.03);
   vec3 normal = normalize(vec3((h - hx) / E * strength, 1.0, (h - hz) / E * strength));
 
   vec3 mirrored = reflect(-view, normal);
@@ -182,10 +182,10 @@ void main() {
 
   // reflexo dos morros arborizados da outra margem
   float azimuth = atan(mirrored.z, mirrored.x);
-  float ridge = 0.075 + 0.05 * liveNoise(vec2(azimuth * 9.0, 2.0)) + 0.02 * liveNoise(vec2(azimuth * 60.0, 5.0));
+  float ridge = 0.1 + 0.05 * liveNoise(vec2(azimuth * 9.0, 2.0)) + 0.02 * liveNoise(vec2(azimuth * 60.0, 5.0));
   vec3 bank = vec3(0.018, 0.034, 0.014) * (uSkyMid * 1.2 + uSunColor * 0.16);
   bank = mix(bank, skyRadiance(vec3(mirrored.x, 0.02, mirrored.z)), 0.24);
-  sky = mix(bank, sky, smoothstep(ridge - 0.018, ridge + 0.018, mirrored.y));
+  sky = mix(bank, sky, smoothstep(ridge - 0.07, ridge + 0.06, mirrored.y));
 
   float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, normal), 0.0), 5.0);
   float shallow = exp(-max(vDepth, 0.0) * 1.7);

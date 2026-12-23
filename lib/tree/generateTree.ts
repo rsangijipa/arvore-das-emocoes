@@ -81,6 +81,42 @@ const UP = new THREE.Vector3(0, 1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+/**
+ * Envelope da copa: os ramos buscam a superficie de um elipsoide irregular e
+ * param nela. E a disputa por luz que arredonda a copa de uma arvore adulta;
+ * sem isso cada semente solta galhos compridos e carecas para um lado so.
+ */
+class CrownEnvelope {
+  private readonly center: THREE.Vector3;
+  private readonly radius: THREE.Vector3;
+  private readonly origin = new THREE.Vector3();
+  private readonly heading = new THREE.Vector3();
+
+  constructor(
+    trunkHeight: number,
+    private readonly phase: number,
+  ) {
+    this.center = new THREE.Vector3(0, trunkHeight * 1.86, 0);
+    this.radius = new THREE.Vector3(trunkHeight * 1.62, trunkHeight * 1.2, trunkHeight * 1.62);
+  }
+
+  /** distancia ate a borda da copa seguindo `direction` (0 = ja esta fora) */
+  reach(origin: THREE.Vector3, direction: THREE.Vector3) {
+    const o = this.origin.copy(origin).sub(this.center).divide(this.radius);
+    const d = this.heading.copy(direction).divide(this.radius);
+    // lobos largos: copa de verdade nao e uma bola
+    const azimuth = Math.atan2(direction.z, direction.x);
+    const lobe =
+      1 + 0.11 * Math.sin(azimuth * 3 + this.phase) + 0.08 * Math.sin(azimuth * 5 - this.phase * 1.7 + direction.y * 4);
+    const a = d.lengthSq();
+    const b = o.dot(d);
+    const c = o.lengthSq() - lobe * lobe;
+    const discriminant = b * b - a * c;
+    if (discriminant <= 0) return 0;
+    return Math.max(0, (-b + Math.sqrt(discriminant)) / a);
+  }
+}
+
 const MIN_RADIUS = 0.0045;
 const MIN_LENGTH = 0.09;
 const MAX_SEGMENTS = 2200;
@@ -116,9 +152,9 @@ type LevelPreset = {
 const LEVELS: LevelPreset[] = [
   // 0 - tronco
   {
-    lateralsMin: 3,
-    lateralsMax: 4,
-    attachFrom: 0.44,
+    lateralsMin: 4,
+    lateralsMax: 5,
+    attachFrom: 0.5,
     attachTo: 0.99,
     angleMin: 0.6,
     angleMax: 1.0,
@@ -226,6 +262,16 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
   const rawLeaves: LeafNode[] = [];
 
   let segmentBudget = MAX_SEGMENTS;
+  const envelope = new CrownEnvelope(options.trunkHeight, random() * Math.PI * 2);
+
+  /** quanto cada ordem estica ou encolhe para encontrar a borda da copa */
+  function fitToCrown(origin: THREE.Vector3, direction: THREE.Vector3, length: number, order: number) {
+    const reach = envelope.reach(origin, direction);
+    // o ramo ainda vai continuar em si mesmo: o segmento cobre so parte do caminho
+    if (order === 1 && reach < 0.3) return 0;
+    if (order === 1) return THREE.MathUtils.clamp(reach * (0.46 + random() * 0.12), length * 0.35, length * 1.7);
+    return Math.min(length, reach * (0.8 + random() * 0.35) + 0.06);
+  }
 
   const scratch = new THREE.Vector3();
 
@@ -403,7 +449,12 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     }
 
     const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.5);
-    const radiusTop = Math.max(MIN_RADIUS * 0.4, radius * level.taper);
+    // perto da borda da copa o ramo termina em ponta, nunca em toco
+    const room = kind === "root" ? 1 : envelope.reach(cursor, heading);
+    const radiusTop = Math.max(
+      MIN_RADIUS * 0.4,
+      radius * level.taper * THREE.MathUtils.lerp(0.22, 1, THREE.MathUtils.smoothstep(room, 0.05, 0.9)),
+    );
 
     const segment: BranchSegment = {
       curve,
@@ -462,10 +513,13 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
         .normalize();
 
       const attachRadius = radiusAtParam(radius, radiusTop, t);
-      const childRadius = attachRadius * level.radiusRatio * (0.86 + random() * 0.26);
+      const wantedRadius = attachRadius * level.radiusRatio * (0.86 + random() * 0.26);
 
       // laterais mais baixos no eixo sao mais longos -> copa arredondada
-      const childLength = length * level.lengthRatio * (0.8 + random() * 0.4) * (1.14 - t * 0.36);
+      const wanted = length * level.lengthRatio * (0.8 + random() * 0.4) * (1.14 - t * 0.36);
+      const childLength = fitToCrown(attachPoint, childDirection, wanted, order + 1);
+      if (childLength < wantedRadius * 4) continue;
+      const childRadius = Math.min(wantedRadius, childLength * 0.075);
 
       // nasce ligeiramente dentro do pai para a juncao nao ficar vazada
       const childOrigin = attachPoint.clone().addScaledVector(childDirection, -attachRadius * 0.9);
@@ -484,11 +538,14 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     }
 
     // -------------------------------------------------- continuacao apical
+    const tip = curve.getPointAt(1);
+    const tipHeading = curve.getTangentAt(1).normalize();
+    const extension = length * level.continueRatio * (0.9 + random() * 0.2);
     const continuation = growAxis(
-      curve.getPointAt(1),
-      curve.getTangentAt(1).normalize(),
+      tip,
+      tipHeading,
       radiusTop,
-      length * level.continueRatio * (0.9 + random() * 0.2),
+      Math.min(extension, envelope.reach(tip, tipHeading) * 0.85 + 0.06),
       order,
       roll + GOLDEN_ANGLE * 0.5,
       kind,

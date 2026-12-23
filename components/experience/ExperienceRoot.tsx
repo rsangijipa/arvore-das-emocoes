@@ -244,8 +244,9 @@ export function ExperienceRoot() {
 
   const closePanel = useCallback(() => {
     setPanelOpen(false);
-    setIsLeafReturning(true);
-  }, [setPanelOpen]);
+    // mensagem reaberta pelos Favoritos nao tem folha em voo para esperar
+    setIsLeafReturning(pendingQuote !== null);
+  }, [pendingQuote, setPanelOpen]);
 
   const showFavoriteMessage = useCallback((message: string) => {
     setFavoriteFeedback(message);

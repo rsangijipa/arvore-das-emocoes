@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { ATMOSPHERE, attachAtmosphere } from "@/lib/graphics/atmosphere";
+import { withTranslucentLights } from "@/lib/graphics/translucency";
 import { WIND_FIELD_GLSL } from "@/lib/tree/windSway";
 
 /**
@@ -78,19 +79,13 @@ transformed.y -= abs(leafSway) * windAmount * 0.18;
 #endif
 `;
 
-const TRANSMISSION = /* glsl */ `
+const LEAF_PARS = /* glsl */ `
 uniform vec3 uSubColor;
 uniform float uSubIntensity;
 uniform float uCrownBlend;
 varying vec3 vCrownNormal;
+varying vec2 vLeafUv;
 float leafThin = 1.0;
-
-void leafTransmission(const in IncidentLight light, const in vec3 n, const in vec3 v, const in vec3 albedo, inout ReflectedLight reflected) {
-  float behind = saturate(dot(-n, light.direction) * 0.8 + 0.2);
-  float through = pow(saturate(dot(v, -light.direction)), 5.0);
-  vec3 glow = albedo * uSubColor * uSubIntensity * leafThin;
-  reflected.directDiffuse += light.color * glow * behind * (0.55 + 1.5 * through) * RECIPROCAL_PI;
-}
 `;
 
 export function createLeafMaterial(options: {
@@ -170,19 +165,13 @@ export function createLeafMaterial(options: {
         vCrownNormal = normalize((viewMatrix * vec4(vAtmosphereWorld - uCrownCenter, 0.0)).xyz);`,
       );
 
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
-      "RE_Direct( directLight,",
-      "leafTransmission( directLight, geometryNormal, geometryViewDir, diffuseColor.rgb, reflectedLight );\n\t\tRE_Direct( directLight,",
-    );
-
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = withTranslucentLights(shader.fragmentShader)
       .replace(
         "#include <common>",
         `#include <common>
-        varying vec2 vLeafUv;
+        ${LEAF_PARS}
         ${textured ? "uniform sampler2D uLeafMap;" : ""}`,
       )
-      .replace("#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${TRANSMISSION}`)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -199,11 +188,11 @@ export function createLeafMaterial(options: {
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
-        normal = normalize(mix(normal, normalize(vCrownNormal), uCrownBlend));`,
-      )
-      .replace("#include <lights_fragment_begin>", lights);
+        normal = normalize(mix(normal, normalize(vCrownNormal), uCrownBlend));
+        glowTint = uSubColor * uSubIntensity * leafThin;`,
+      );
   };
-  material.customProgramCacheKey = () => `leaf-v4-${options.sprig ? "sprig" : "single"}-${textured}`;
+  material.customProgramCacheKey = () => `leaf-v5-${options.sprig ? "sprig" : "single"}-${textured}`;
 
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depthMaterial.onBeforeCompile = (shader) => {

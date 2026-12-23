@@ -41,7 +41,7 @@ type Buffers = {
 const TINT_OLD = new THREE.Color(1, 1, 1);
 const TINT_YOUNG = new THREE.Color(1.08, 0.98, 0.74);
 /** metros cobertos por uma repeticao da textura de casca */
-const BARK_TILE = 0.62;
+const BARK_TILE = 0.4;
 
 function collectRings(chain: BranchSegment[], detail: number): Ring[] {
   const rings: Ring[] = [];
@@ -114,7 +114,8 @@ function buildAxis(
       side.applyQuaternion(rotation);
       side.addScaledVector(ring.tangent, -side.dot(ring.tangent)).normalize();
       const tile = Math.max(0.15, (2 * Math.PI * ring.radius) / repeatU);
-      v += (ring.along - previous.along) / tile;
+      // placas mais altas que largas, como em carvalho
+      v += ((ring.along - previous.along) / tile) * 0.72;
     }
     other.crossVectors(ring.tangent, side).normalize();
 

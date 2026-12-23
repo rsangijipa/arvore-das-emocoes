@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FlyingLeafPhase } from "@/components/3d/FlyingLeaf";
 import type { TreeSceneApi } from "@/components/3d/scene/types";
@@ -99,6 +99,14 @@ export function useLeafFlow({
     setPhase("idle");
     onLeafReleased();
   }, [active, onLeafReleased]);
+
+  // a cena pode remontar no meio da leitura (troca de perfil, contexto WebGL
+  // restaurado): avisa a interface para ela nao esperar uma folha que ja nao existe
+  const releaseOnUnmount = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    releaseOnUnmount.current = phase === "idle" ? null : onLeafReleased;
+  }, [onLeafReleased, phase]);
+  useEffect(() => () => releaseOnUnmount.current?.(), []);
 
   const handleHover = useCallback(
     (index: number | null) => {
