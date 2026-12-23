@@ -13,7 +13,8 @@ import { createLeafMaterial } from "@/lib/tree/leafMaterial";
 import { composePlantMatrix, withPlantAttributes } from "@/lib/tree/sprigs";
 
 /**
- * O que flutua no ar: polen de dia, vagalumes de noite e folhas que se soltam.
+ * O que flutua no ar: polen e sementes de dia, vagalumes de noite, folhas que se
+ * soltam.
  *
  * Polen e vagalumes andam inteiramente no vertex shader (nenhum buffer reenviado
  * por quadro). O pulso do vagalume e lento e dessincronizado, bem abaixo do
@@ -78,6 +79,60 @@ void main() {
 }
 `;
 
+/** sementes de dente-de-leao: planam devagar, girando, a altura dos olhos */
+const SEED_VERTEX = /* glsl */ `
+attribute vec4 aSeed;
+uniform float uTime;
+uniform float uPixels;
+uniform vec3 uBox;
+uniform vec3 uSunDir;
+varying float vGlow;
+varying float vTurn;
+
+void main() {
+  vec3 box = uBox * vec3(0.75, 0.62, 0.75);
+  vec3 p = aSeed.xyz * box;
+  p += vec3(-1.0, 0.11, 0.34) * uTime * (0.22 + aSeed.w * 0.2);
+  p.x = mod(p.x, box.x) - box.x * 0.5;
+  p.y = mod(p.y, box.y);
+  p.z = mod(p.z, box.z) - box.z * 0.5;
+  p += vec3(sin(uTime * 0.37 + aSeed.w * 40.0) * 0.5, sin(uTime * 0.52 + aSeed.x * 50.0) * 0.35, cos(uTime * 0.31 + aSeed.y * 60.0) * 0.5);
+  p.y -= 0.4;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  vec3 edge = smoothstep(vec3(0.5), vec3(0.36), abs(p / box - vec3(0.0, 0.42, 0.0)));
+  float against = pow(max(dot(normalize(p - cameraPosition), uSunDir), 0.0), 3.0);
+  vGlow = (0.62 + 0.8 * against) * edge.x * edge.y * edge.z * smoothstep(0.9, 2.2, -mv.z);
+  vTurn = sin(uTime * 0.45 + aSeed.z * 30.0) * 0.5;
+  gl_PointSize = min(uPixels * (0.075 + aSeed.w * 0.03) / -mv.z, 72.0);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const SEED_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+uniform float uOpacity;
+varying float vGlow;
+varying float vTurn;
+
+void main() {
+  vec2 p = (gl_PointCoord - 0.5) * vec2(2.0, -2.0);
+  p = mat2(cos(vTurn), -sin(vTurn), sin(vTurn), cos(vTurn)) * p;
+  // guarda-chuva de filamentos em leque, haste e a semente na ponta
+  vec2 q = p - vec2(0.0, 0.02);
+  float r = length(q);
+  float fan = pow(abs(cos(atan(q.x, q.y) * 7.0)), 14.0);
+  float tuft = fan * step(-0.06, q.y) * smoothstep(0.92, 0.7, r) * (0.35 + 0.65 * smoothstep(0.1, 0.8, r));
+  float fluff = smoothstep(0.95, 0.5, r) * smoothstep(-0.1, 0.3, q.y) * 0.16;
+  float stalk = smoothstep(0.045, 0.0, abs(p.x)) * step(-0.82, p.y) * step(p.y, 0.05) * 0.7;
+  float grain = smoothstep(0.1, 0.05, length((p - vec2(0.0, -0.82)) * vec2(1.5, 0.7)));
+  float a = clamp(tuft + fluff + stalk + grain, 0.0, 1.0) * clamp(vGlow, 0.0, 1.0) * uOpacity;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(uColor * max(vGlow, 0.6), vec3(0.16, 0.10, 0.05), grain), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
 const POINT_FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
@@ -95,10 +150,10 @@ void main() {
 }
 `;
 
-function createPointMaterial(vertexShader: string, core: number) {
+function createPointMaterial(vertexShader: string, core: number, fragmentShader = POINT_FRAGMENT) {
   return new THREE.ShaderMaterial({
     vertexShader,
-    fragmentShader: POINT_FRAGMENT,
+    fragmentShader,
     uniforms: {
       uTime: { value: 0 },
       uPixels: { value: 1 },
@@ -110,7 +165,7 @@ function createPointMaterial(vertexShader: string, core: number) {
     },
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: fragmentShader === POINT_FRAGMENT ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }
 
@@ -141,6 +196,7 @@ type AirLifeProps = {
   surfaces: SurfaceTextures;
   motes: number;
   fireflies: number;
+  seeds: number;
   fallingLeaves: number;
   crownRadius: number;
   crownHeight: number;
@@ -153,13 +209,14 @@ type Falling = { x: number; z: number; delay: number; pace: number; spin: number
 const FALL_TINTS = ["#C9A23C", "#A9B64A", "#B9772E", "#8FA63F"];
 
 export function AirLife(props: AirLifeProps) {
-  const { surfaces, motes, fireflies, fallingLeaves, crownRadius, crownHeight, seed, dimmed } = props;
+  const { surfaces, motes, fireflies, seeds, fallingLeaves, crownRadius, crownHeight, seed, dimmed } = props;
   const { size, gl } = useThree();
   const presence = useRef(0);
 
   const [materials] = useState(() => ({
     mote: createPointMaterial(MOTE_VERTEX, 0.45),
     firefly: createPointMaterial(FIREFLY_VERTEX, 0.16),
+    seed: createPointMaterial(SEED_VERTEX, 1, SEED_FRAGMENT),
     leaf: createLeafMaterial({
       color: "#ffffff",
       subsurfaceColor: "#F0D060",
@@ -176,8 +233,9 @@ export function AirLife(props: AirLifeProps) {
     return {
       motes: pointCloud(Math.max(1, motes), materials.mote, random, false),
       fireflies: pointCloud(Math.max(1, fireflies), materials.firefly, random, true),
+      seeds: pointCloud(Math.max(1, seeds), materials.seed, random, false),
     };
-  }, [fireflies, materials, motes, seed]);
+  }, [fireflies, materials, motes, seed, seeds]);
 
   const falling = useMemo(() => {
     const random = createRandom(seed ^ 0x1f123bb5);
@@ -223,6 +281,7 @@ export function AirLife(props: AirLifeProps) {
     () => () => {
       clouds.motes.geometry.dispose();
       clouds.fireflies.geometry.dispose();
+      clouds.seeds.geometry.dispose();
     },
     [clouds],
   );
@@ -237,6 +296,7 @@ export function AirLife(props: AirLifeProps) {
     () => () => {
       materials.mote.dispose();
       materials.firefly.dispose();
+      materials.seed.dispose();
       materials.leaf.material.dispose();
       materials.leaf.depthMaterial.dispose();
     },
@@ -245,6 +305,7 @@ export function AirLife(props: AirLifeProps) {
 
   const [scratch] = useState(() => ({
     matrix: new THREE.Matrix4(),
+    sky: new THREE.Color(),
     node: { position: new THREE.Vector3(), direction: new THREE.Vector3(), normal: new THREE.Vector3(), scale: 1 },
   }));
 
@@ -267,6 +328,16 @@ export function AirLife(props: AirLifeProps) {
     firefly.uOpacity.value = presence.current * ATMOSPHERE.night;
     firefly.uColor.value.setRGB(3.2, 3.6, 0.8);
     clouds.fireflies.visible = firefly.uOpacity.value > 0.01;
+
+    const seedling = materials.seed.uniforms;
+    seedling.uTime.value = time;
+    seedling.uPixels.value = pixels;
+    seedling.uOpacity.value = presence.current * (0.85 - ATMOSPHERE.night * 0.6);
+    // penugem branca: a cor e a da luz que chega, sol mais ceu
+    seedling.uColor.value
+      .copy(ATMOSPHERE.uniforms.uSunColor.value)
+      .multiplyScalar(0.13)
+      .add(scratch.sky.copy(ATMOSPHERE.uniforms.uSkyMid.value).multiplyScalar(0.55));
 
     const { node, matrix } = scratch;
     falling.leaves.forEach((leaf, index) => {
@@ -296,6 +367,7 @@ export function AirLife(props: AirLifeProps) {
     <>
       <primitive object={clouds.motes} dispose={null} />
       <primitive object={clouds.fireflies} dispose={null} />
+      <primitive object={clouds.seeds} dispose={null} />
       <primitive object={falling.mesh} dispose={null} />
     </>
   );

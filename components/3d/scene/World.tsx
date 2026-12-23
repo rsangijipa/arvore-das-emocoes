@@ -9,7 +9,9 @@ import { Fauna } from "@/components/3d/Fauna";
 import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
 import { Forest } from "@/components/3d/Forest";
+import { ForestFloor } from "@/components/3d/ForestFloor";
 import { GroundCover } from "@/components/3d/GroundCover";
+import { Horizon } from "@/components/3d/Horizon";
 import { Lake } from "@/components/3d/Lake";
 import { Meadow } from "@/components/3d/Meadow";
 import { MessageLeaves } from "@/components/3d/MessageLeaves";
@@ -17,9 +19,12 @@ import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
 import { Lighting } from "@/components/3d/scene/Lighting";
 import { useLeafFlow } from "@/components/3d/scene/useLeafFlow";
 import type { TreeSceneProps } from "@/components/3d/scene/types";
+import { Shore } from "@/components/3d/Shore";
 import { Sky } from "@/components/3d/Sky";
+import { SunShafts } from "@/components/3d/SunShafts";
 import { Terrain } from "@/components/3d/Terrain";
 import { TreeBark } from "@/components/3d/TreeBark";
+import { Vapors } from "@/components/3d/Vapors";
 import { useGpuResource } from "@/hooks/useGpuResource";
 import { createSurfaceTextures, type SurfaceTextures } from "@/lib/graphics/surfaceTextures";
 import { MESSAGE_LEAF_COUNT } from "@/lib/theme/scene-tokens";
@@ -93,6 +98,9 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
   const calm = sensoryMode === "calm";
   const windStrength = quality.windStrength * emotionalProfile.wind * (still ? 0 : calm ? 0.45 : 1);
 
+  /** brisa que passa pelo chao: 0 parado, 1 normal */
+  const breeze = animate ? Math.min(1.2, windStrength / quality.windStrength) : 0;
+
   // menos bichos e menos polen quando a pessoa pede calma; nada disso no minimo
   const crowd = Math.min(1, 0.35 + emotionalProfile.particleIntensity) * (calm ? 0.35 : 1);
   const some = (count: number) => Math.max(1, Math.round(count * crowd));
@@ -131,8 +139,11 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
         grass={quality.grass}
         flowers={quality.flowers}
         seed={seed}
-        breeze={animate ? Math.min(1.2, windStrength / quality.windStrength) : 0}
+        breeze={breeze}
       />
+      <Shore reeds={quality.reeds} lilies={quality.lilies} breeze={breeze} animate={animate} />
+      <Horizon animate={animate} />
+      <ForestFloor surfaces={surfaces} quality={quality} seed={seed} breeze={breeze} />
       <GroundCover
         surfaces={surfaces}
         quality={quality}
@@ -152,12 +163,21 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
             surfaces={surfaces}
             motes={some(quality.windParticles)}
             fireflies={some(quality.fireflies)}
+            seeds={some(quality.seeds)}
             fallingLeaves={some(Math.round(quality.litter / 20))}
             crownRadius={tree.crownRadius}
             crownHeight={tree.height}
             seed={seed}
             dimmed={busy || introActive}
           />
+          <SunShafts
+            count={some(quality.sunShafts)}
+            crownCenter={tree.crownCenter}
+            crownRadius={tree.crownRadius}
+            seed={seed}
+            dimmed={busy || introActive}
+          />
+          <Vapors density={quality.detail * (calm ? 0.6 : 1)} dimmed={busy || introActive} />
         </>
       ) : null}
 
@@ -167,6 +187,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
           branches={tree.branches}
           roots={tree.roots}
           detail={quality.detail}
+          reliefSteps={quality.barkRelief}
           windStrength={windStrength}
           reduceMotion={reduceMotion}
         />

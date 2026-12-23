@@ -4,7 +4,7 @@ import { createRandom } from "@/lib/environment/random";
 
 /** Moldes das plantas rasteiras. Tudo cresce em +Y a partir da origem. */
 
-class MeshSink {
+export class MeshSink {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
@@ -43,7 +43,7 @@ type Ribbon = {
 };
 
 /** fita curva: serve para fio de capim, folha de samambaia e petala */
-function addRibbon(sink: MeshSink, ribbon: Ribbon) {
+export function addRibbon(sink: MeshSink, ribbon: Ribbon) {
   const { base, angle, height, lean, width, segments, profile } = ribbon;
   const forward = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
   const side = new THREE.Vector3(-forward.z, 0, forward.x);
@@ -104,10 +104,10 @@ export function createGrassTuft(blades: number, seed: number) {
   return sink.build();
 }
 
-export type FlowerSpecies = "daisy" | "poppy" | "bell";
+export type FlowerSpecies = "daisy" | "poppy" | "bell" | "lavender" | "clock";
 
 const SPECIES: Record<
-  FlowerSpecies,
+  Exclude<FlowerSpecies, "lavender" | "clock">,
   { petals: number; petal: string; petalTip: string; core: string; size: number; height: number; cup: number }
 > = {
   daisy: { petals: 13, petal: "#F6F3EA", petalTip: "#FFFFFF", core: "#E2A417", size: 0.034, height: 0.23, cup: 0.12 },
@@ -115,8 +115,96 @@ const SPECIES: Record<
   bell: { petals: 5, petal: "#6A5BC4", petalTip: "#A79BEA", core: "#EFE3A0", size: 0.026, height: 0.2, cup: 0.9 },
 };
 
+/** espiga de lavanda: verticilos de florzinhas que se apertam na ponta */
+function createLavender(seed: number) {
+  const random = createRandom(seed);
+  const sink = new MeshSink();
+  const stem = new THREE.Color("#6B7F4A");
+  const low = new THREE.Color("#5B4A9E");
+  const high = new THREE.Color("#9C86D8");
+  for (let stalk = 0; stalk < 5; stalk += 1) {
+    const angle = stalk * 2.4 + random();
+    const height = 0.24 + random() * 0.1;
+    const lean = 0.03 + random() * 0.05;
+    addRibbon(sink, {
+      base: new THREE.Vector3(),
+      angle,
+      height,
+      lean,
+      width: 0.005,
+      segments: 3,
+      color: stem,
+      tip: stem,
+      profile: () => 1,
+    });
+    for (let ring = 0; ring < 7; ring += 1) {
+      const t = 0.62 + ring * 0.062;
+      const base = new THREE.Vector3(Math.cos(angle) * lean * t * t, height * (t - 0.15 * t * t * t), Math.sin(angle) * lean * t * t);
+      for (let bud = 0; bud < 4; bud += 1) {
+        const color = low.clone().lerp(high, random());
+        addRibbon(sink, {
+          base,
+          angle: bud * 1.571 + ring * 0.8,
+          height: 0.014,
+          lean: 0.011 * (1.15 - ring * 0.1),
+          width: 0.012,
+          segments: 2,
+          color,
+          tip: color,
+          profile: (s) => Math.sin(Math.PI * Math.min(1, s * 0.7 + 0.25)),
+        });
+      }
+    }
+  }
+  return sink.build();
+}
+
+/** dente-de-leao em semente: esfera de filamentos, cada um com o seu guarda-chuva */
+function createClock(seed: number) {
+  const random = createRandom(seed);
+  const sink = new MeshSink();
+  const stem = new THREE.Color("#8A8F5A");
+  const down = new THREE.Color("#F4F3EC");
+  const height = 0.27;
+  for (const turn of [0, Math.PI / 2]) {
+    addRibbon(sink, { base: new THREE.Vector3(), angle: turn, height: height / 0.85, lean: 0, width: 0.0055, segments: 2, color: stem, tip: stem, profile: () => 1 });
+  }
+  const center = new THREE.Vector3(0, height, 0);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const COUNT = 46;
+  for (let i = 0; i < COUNT; i += 1) {
+    // espiral de Fibonacci: a esfera fecha por igual
+    const y = 1 - ((i + 0.5) / COUNT) * 1.85;
+    const ring = Math.sqrt(Math.max(0, 1 - y * y));
+    const angle = i * 2.39996 + random() * 0.2;
+    out.set(Math.cos(angle) * ring, y, Math.sin(angle) * ring);
+    side.set(-out.z, 0, out.x).normalize();
+    const reach = 0.036 + random() * 0.004;
+    const core = sink.vertex(a.copy(center).addScaledVector(out, 0.006), out, stem, 0.8);
+    const tip = a.copy(center).addScaledVector(out, reach);
+    const p = sink.vertex(b.copy(tip).addScaledVector(side, 0.0007), out, down, 0.9);
+    const q = sink.vertex(b.copy(tip).addScaledVector(side, -0.0007), out, down, 0.9);
+    sink.indices.push(core, p, q);
+    const across = new THREE.Vector3().crossVectors(out, side);
+    for (let k = 0; k < 5; k += 1) {
+      const turn = (k / 5) * Math.PI * 2 + i;
+      const ray = side.clone().multiplyScalar(Math.cos(turn)).addScaledVector(across, Math.sin(turn));
+      const r0 = sink.vertex(tip, out, down, 1.05);
+      const r1 = sink.vertex(b.copy(tip).addScaledVector(ray, 0.0095).addScaledVector(out, 0.004), out, down, 1.15);
+      const r2 = sink.vertex(b.copy(tip).addScaledVector(ray, 0.0088).addScaledVector(out, 0.0052), out, down, 1.15);
+      sink.indices.push(r0, r1, r2);
+    }
+  }
+  return sink.build();
+}
+
 /** uma flor de verdade: haste, duas folhas, corola de petalas e miolo */
 export function createFlower(species: FlowerSpecies, seed: number) {
+  if (species === "lavender") return createLavender(seed);
+  if (species === "clock") return createClock(seed);
   const random = createRandom(seed);
   const sink = new MeshSink();
   const { petals, petal, petalTip, core, size, height, cup } = SPECIES[species];

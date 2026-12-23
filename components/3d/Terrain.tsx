@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
-import { TRAIL_GLSL } from "@/lib/environment/landmarks";
+import { CABIN_GLSL, TRAIL_GLSL } from "@/lib/environment/landmarks";
 import { MEADOW_GLSL } from "@/lib/environment/meadow.glsl";
 import { buildTerrainGeometry, WATER_LEVEL } from "@/lib/environment/terrain";
 import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
@@ -58,6 +58,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           uniform float uCrown;
           ${MEADOW_GLSL}
           ${TRAIL_GLSL}
+          ${CABIN_GLSL}
           float cragHeight(vec3 p) {
             vec2 q = p.xz * 0.075 + p.y * vec2(0.021, -0.017);
             float a = 1.0 - abs(liveNoise(q) * 2.0 - 1.0);
@@ -102,6 +103,11 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           packed *= mix(0.82, 1.0, smoothstep(0.05, 0.2, abs(trail - 0.12)));
           ground = mix(ground, packed, trailMask * 0.9);
           tilt = mix(tilt, (texture2D(uSlope, xz * 0.55).ba * 2.0 - 1.0) * 0.5, trailMask);
+
+          // em volta da cabana: chao pisado e a sombra que assenta a casa no terreno
+          float hut = cabinDistance(xz);
+          ground = mix(packed, ground, smoothstep(0.3, 1.5, hut + (liveNoise(xz * 1.3) - 0.5) * 1.1));
+          ground *= mix(0.34, 1.0, smoothstep(0.0, 1.35, hut));
 
           // margem do lago: areia molhada escurece e brilha
           float above = altitude - (${WATER_LEVEL.toFixed(2)});
@@ -155,7 +161,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           normal = normalize((viewMatrix * vec4(tiltedNormal, 0.0)).xyz);`,
         );
     };
-    mat.customProgramCacheKey = () => "terrain-v4";
+    mat.customProgramCacheKey = () => "terrain-v5";
     return mat;
   }, [surfaces, uniforms]);
 

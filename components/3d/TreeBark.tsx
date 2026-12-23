@@ -14,6 +14,8 @@ type TreeBarkProps = {
   branches: BranchSegment[];
   roots: BranchSegment[];
   detail: number;
+  /** passos do raio que desce pela casca (0 = so normal map) */
+  reliefSteps: number;
   windStrength: number;
   reduceMotion: boolean;
 };
@@ -22,13 +24,13 @@ type TreeBarkProps = {
  * Tronco, galhos e sapopemas em UMA unica malha mesclada, animada no vertex
  * shader com a mesma funcao analitica de vento que empurra as folhas.
  */
-export function TreeBark({ surfaces, branches, roots, detail, windStrength, reduceMotion }: TreeBarkProps) {
+export function TreeBark({ surfaces, branches, roots, detail, reliefSteps, windStrength, reduceMotion }: TreeBarkProps) {
   const geometry = useMemo(
     () => buildBarkGeometry([...branches, ...roots], { detail }),
     [branches, detail, roots],
   );
   const [uniforms] = useState(() => ({ uTime: { value: 0 }, uSway: { value: 0 } }));
-  const material = useMemo(() => createBarkMaterial(surfaces, uniforms), [surfaces, uniforms]);
+  const material = useMemo(() => createBarkMaterial(surfaces, uniforms, { reliefSteps }), [reliefSteps, surfaces, uniforms]);
   const depthMaterial = useMemo(() => createBarkDepthMaterial(uniforms), [uniforms]);
 
   useEffect(() => () => geometry?.dispose(), [geometry]);

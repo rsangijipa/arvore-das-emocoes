@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { trailDistance } from "@/lib/environment/landmarks";
 import { createRandom, smoothstep } from "@/lib/environment/random";
 import { lakeDistance, terrainHeight, WATER_LEVEL } from "@/lib/environment/terrain";
 
@@ -89,11 +90,14 @@ export function scatterGrass(count: number, radius: number, seed: number): Plant
     if (!isDry(spot)) continue;
     const bare = bareEarth(spot.x, spot.z);
     if (random() < bare * 1.35 - 0.12) continue;
+    // na trilha so resta um fio ou outro, e a beirada e mais baixa
+    const path = trailDistance(spot.x, spot.z);
+    if (path < 0.34 || random() > smoothstep(0.3, 0.72, path)) continue;
 
     // manchas: capim alto e viçoso aqui, ralo e baixo ali
     const lush = liveFbm(spot.x * 0.33 + 7, spot.z * 0.33 + 7);
     const vigor = 0.55 + lush * 0.85;
-    const scale = bulk * (0.72 + random() * 0.5) * (1 - bare * 0.5) * (1 + smoothstep(4, 18, spot.r) * 0.35);
+    const scale = bulk * (0.72 + random() * 0.5) * (1 - bare * 0.5) * (0.62 + 0.38 * smoothstep(0.4, 1.1, path)) * (1 + smoothstep(4, 18, spot.r) * 0.35);
     matrices.push(plantMatrix(spot, random() * Math.PI * 2, scale, vigor / Math.sqrt(bulk)));
     traits.push(random(), 0.25 + lush * 0.6 + random() * 0.25, 0.7 + random() * 0.6);
   }
@@ -117,7 +121,7 @@ export function scatterFlowers(count: number, radius: number, species: number, s
       const x = center.x + Math.cos(angle) * distance;
       const z = center.z + Math.sin(angle) * distance;
       const spot = { x, y: terrainHeight(x, z), z, r: Math.hypot(x, z) };
-      if (!isDry(spot) || spot.r < 0.9) continue;
+      if (!isDry(spot) || spot.r < 0.9 || trailDistance(x, z) < 0.6) continue;
       result[kind].matrices.push(plantMatrix(spot, random() * Math.PI * 2, 0.8 + random() * 0.6, 0.85 + random() * 0.45));
       result[kind].traits.push(random(), random(), 0.5 + random() * 0.4);
       planted += 1;

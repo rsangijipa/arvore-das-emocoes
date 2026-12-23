@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 
+import { Meshes } from "@/components/3d/scene/Meshes";
 import {
   createMushroomGeometry,
   ROCK_MOULDS,
@@ -43,19 +44,6 @@ const FALLEN_LEAF = {
   droop: 0.09,
   waves: 0.08,
 };
-
-/** desenha as malhas e libera a GPU quando elas sao trocadas */
-function Meshes({ meshes }: { meshes: THREE.InstancedMesh[] }) {
-  useEffect(
-    () => () =>
-      meshes.forEach((mesh) => {
-        mesh.geometry.dispose();
-        mesh.dispose();
-      }),
-    [meshes],
-  );
-  return meshes.map((mesh) => <primitive key={mesh.uuid} object={mesh} dispose={null} />);
-}
 
 function scenery(mesh: THREE.InstancedMesh, castShadow: boolean) {
   mesh.castShadow = castShadow;

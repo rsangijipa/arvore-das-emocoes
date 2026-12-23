@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { trailDistance } from "@/lib/environment/landmarks";
 import { createRandom, smoothstep } from "@/lib/environment/random";
 import { bareEarth, isDry, liveFbm, pickSpot } from "@/lib/environment/scatter";
 import { LAKE_CENTER, lakeDistance, terrainHeight, terrainNormal } from "@/lib/environment/terrain";
@@ -49,7 +50,7 @@ export function scatterRocks(count: number, seed: number): { boulders: RockSpot[
       z = LAKE_CENTER.y + Math.sin(angle) * reach;
     } else {
       const spot = pickSpot(random, 2.3, 11, 0.8);
-      if (!isDry(spot)) continue;
+      if (!isDry(spot) || trailDistance(spot.x, spot.z) < 0.9) continue;
       ({ x, z } = spot);
     }
     const size = (shore ? 0.35 : 0.16) + Math.pow(random(), 1.8) * (shore ? 0.9 : 0.42);
@@ -80,7 +81,7 @@ export function scatterShrubs(count: number, sprigsPerShrub: number, seed: numbe
 
   for (let attempt = 0; planted < count && attempt < count * 8; attempt += 1) {
     const spot = pickSpot(random, 4.6, 12.5, 0.8);
-    if (!isDry(spot) || bareEarth(spot.x, spot.z) > 0.25) continue;
+    if (!isDry(spot) || bareEarth(spot.x, spot.z) > 0.25 || trailDistance(spot.x, spot.z) < 1.3) continue;
     planted += 1;
     const width = 0.42 + random() * 0.42;
     const height = width * (0.8 + random() * 0.45);

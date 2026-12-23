@@ -166,27 +166,45 @@ void main() {
 
 // ------------------------------------------------------------------- folha
 
-/** r = altura, g = nervura principal, b = laterais, a = malha fina */
+/**
+ * r = altura, g = nervura central, b = laterais, a = terciarias e malha.
+ *
+ * Textura 1:2, na proporcao da lamina. Tres ordens de nervura, como na folha de
+ * verdade: laterais que curvam para a ponta, terciarias em escada ligando uma
+ * lateral a outra, e a malha fechada entre os degraus.
+ */
 const LEAF_HEIGHT = /* glsl */ `
+float ridge(float distance, float width) { return smoothstep(width, width * 0.15, distance); }
+
 void main() {
   float u = vUv.x * 2.0 - 1.0;
   float a = abs(u);
   float v = vUv.y;
-  float midrib = smoothstep(0.075 * (1.15 - v), 0.0, a);
+  float wobble = fbmT(vUv * vec2(7.0, 14.0), vec2(7.0, 14.0), 3, 4);
+  float midrib = ridge(a, 0.085 * (1.12 - v));
 
-  // laterais saem em angulo e curvam para a ponta
-  float phase = (v - a * (0.20 + a * 0.10)) * 9.0 + (u > 0.0 ? 0.5 : 0.0);
-  float band = abs(fract(phase) - 0.5) * 2.0;
-  float lateral = smoothstep(1.0 - mix(0.16, 0.06, a), 1.0, band) * smoothstep(1.02, 0.7, a) * smoothstep(0.02, 0.1, v);
+  // laterais: onze por lado, alternadas, que afinam ate a borda
+  float phase = (v - a * (0.17 + a * 0.12) + wobble * 0.006) * 11.0 + (u > 0.0 ? 0.5 : 0.0);
+  float cellV = fract(phase);
+  float away = min(cellV, 1.0 - cellV);
+  float alive = smoothstep(0.015, 0.09, v) * smoothstep(1.02, 0.86, a);
+  float lateral = ridge(away, mix(0.105, 0.04, a)) * alive;
 
-  vec3 cell = worleyT(vec2(vUv.x * 26.0, vUv.y * 48.0), vec2(26.0, 48.0), 8);
-  float mesh = smoothstep(0.13, 0.0, cell.y - cell.x);
+  // terciarias: degraus arqueados entre duas laterais
+  float lane = floor(phase) + (u > 0.0 ? 40.0 : 0.0);
+  float rung = a * 15.0 + sin(cellV * 3.14159) * 0.42 + sin(lane * 12.9) * 0.5 + wobble * 0.9;
+  float step3 = min(fract(rung), 1.0 - fract(rung));
+  float tertiary = ridge(step3, 0.13) * alive * smoothstep(0.03, 0.14, a);
 
-  // a lamina estufa entre as nervuras laterais
-  float quilt = sin(fract(phase) * 3.14159);
-  float height = quilt * 0.32 - lateral * 0.30 - midrib * 0.5 - mesh * 0.10
-    + fbmT(vUv * vec2(9.0, 18.0), vec2(9.0, 18.0), 3, 4) * 0.10;
-  gl_FragColor = vec4(height, midrib, lateral, mesh);
+  vec3 cell = worleyT(vec2(vUv.x * 34.0, vUv.y * 68.0), vec2(34.0, 68.0), 8);
+  float mesh = smoothstep(0.16, 0.02, cell.y - cell.x);
+
+  // a lamina estufa entre as nervuras: almofada larga e gomo pequeno dentro dela
+  float quilt = sin(cellV * 3.14159);
+  float pillow = sin(fract(rung) * 3.14159);
+  float height = 0.42 + quilt * 0.30 + pillow * quilt * 0.12 - lateral * 0.30 - tertiary * 0.12 - midrib * 0.42 - mesh * 0.05
+    + wobble * 0.10;
+  gl_FragColor = vec4(height, midrib, lateral, max(tertiary * 0.85, mesh * 0.45));
 }
 `;
 
@@ -195,16 +213,18 @@ uniform sampler2D uHeight;
 void main() {
   vec4 leaf = texture2D(uHeight, vUv);
   float u = abs(vUv.x * 2.0 - 1.0);
-  float blotch = fbmT(vUv * vec2(5.0, 9.0), vec2(5.0, 9.0), 4, 23) * 0.5 + 0.5;
-  // 1.0 = cor da instancia; nervura clareia e amarela, bordo escurece
-  vec3 color = vec3(0.80 + blotch * 0.30);
-  color *= mix(1.0, 0.86, smoothstep(0.75, 1.0, u));
-  color = mix(color, vec3(1.42, 1.34, 0.98), leaf.g * 0.72);
-  color = mix(color, vec3(1.20, 1.16, 0.90), leaf.b * 0.46);
-  color = mix(color, color * 0.86, leaf.a * 0.5);
-  float spots = smoothstep(0.79, 0.86, fbmT(vUv * vec2(18.0, 34.0), vec2(18.0, 34.0), 3, 91) * 0.5 + 0.5);
-  color = mix(color, vec3(0.74, 0.55, 0.34), spots * 0.55);
-  float thickness = clamp(leaf.g * 0.95 + leaf.b * 0.55 + leaf.a * 0.16, 0.0, 1.0);
+  float blotch = fbmT(vUv * vec2(5.0, 10.0), vec2(5.0, 10.0), 4, 23) * 0.5 + 0.5;
+  // 1.0 = cor da instancia; a clorofila se junta nas almofadas entre nervuras
+  vec3 color = vec3(0.70 + blotch * 0.26 + leaf.r * 0.26);
+  // borda: fio seco e avermelhado, mais escuro logo antes dele
+  color *= mix(vec3(1.0), vec3(0.88, 0.80, 0.72), smoothstep(0.7, 0.97, u));
+  color = mix(color, vec3(1.18, 0.98, 0.58), smoothstep(0.945, 0.99, u) * 0.75);
+  color = mix(color, vec3(1.52, 1.46, 1.02), leaf.g * 0.84);
+  color = mix(color, vec3(1.32, 1.30, 0.92), leaf.b * 0.66);
+  color = mix(color, color * vec3(1.20, 1.18, 0.94), leaf.a * 0.55);
+  float spots = smoothstep(0.80, 0.87, fbmT(vUv * vec2(18.0, 36.0), vec2(18.0, 36.0), 3, 91) * 0.5 + 0.5);
+  color = mix(color, vec3(0.70, 0.50, 0.30), spots * 0.6);
+  float thickness = clamp(leaf.g * 0.95 + leaf.b * 0.62 + leaf.a * 0.26, 0.0, 1.0);
   // guardado em metade da escala para caber acima de 1.0
   gl_FragColor = vec4(color * 0.5, 1.0 - thickness);
 }
@@ -266,8 +286,8 @@ export function createSurfaceTextures(
   const kept: THREE.WebGLRenderTarget[] = [];
   const working: THREE.WebGLRenderTarget[] = [];
 
-  const heightMap = (size: number, fragment: string, overlay?: THREE.Object3D) => {
-    const target = bakeTexture(renderer, { width: size, height: size, fragment, overlay, working: true });
+  const heightMap = (size: number, fragment: string, overlay?: THREE.Object3D, width = size) => {
+    const target = bakeTexture(renderer, { width, height: size, fragment, overlay, working: true });
     working.push(target);
     return target.texture;
   };
@@ -277,15 +297,16 @@ export function createSurfaceTextures(
     srgb: boolean,
     height: THREE.Texture,
     extra: Record<string, THREE.IUniform> = {},
+    width = size,
   ) => {
     const target = bakeTexture(renderer, {
-      width: size,
+      width,
       height: size,
       fragment,
       srgb,
       uniforms: {
         uHeight: { value: height },
-        uTexel: { value: new THREE.Vector2(1 / size, 1 / size) },
+        uTexel: { value: new THREE.Vector2(1 / width, 1 / size) },
         ...extra,
       },
     });
@@ -298,7 +319,9 @@ export function createSurfaceTextures(
   const meadow = heightMap(resolution, MEADOW_BED, stamp.mesh);
   const soil = heightMap(half, SOIL_HEIGHT);
   const rock = heightMap(half, ROCK_HEIGHT);
-  const leaf = heightMap(half, LEAF_HEIGHT);
+  // lamina 1:2: o texel da folha fica quadrado, sem esticar a nervura
+  const blade = Math.max(256, resolution / 2);
+  const leaf = heightMap(blade * 2, LEAF_HEIGHT, undefined, blade);
 
   const textures = {
     barkColor: derive(resolution, BARK_COLOR, true, bark),
@@ -311,8 +334,8 @@ export function createSurfaceTextures(
     }),
     rockColor: derive(half, ROCK_COLOR, true, rock),
     rockSlope: derive(half, SLOPE_AND_HEIGHT, false, rock, { uStrength: { value: 4.5 * (half / 512) } }),
-    leafColor: derive(half, LEAF_COLOR, false, leaf),
-    leafNormal: derive(half, NORMAL, false, leaf, { uStrength: { value: half / 90 } }),
+    leafColor: derive(blade * 2, LEAF_COLOR, false, leaf, {}, blade),
+    leafNormal: derive(blade * 2, NORMAL, false, leaf, { uStrength: { value: blade / 34 } }, blade),
   };
 
   stamp.dispose();

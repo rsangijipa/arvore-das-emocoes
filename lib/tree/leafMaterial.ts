@@ -95,6 +95,17 @@ float leafThin = 1.0;
 float leafRough = 1.0;
 `;
 
+/**
+ * Dentes da borda, inclinados para a ponta. Somem quando cada dente passa a caber
+ * em um pixel: dali em diante so produziriam cintilacao.
+ */
+const SERRATION = /* glsl */ `
+        float toothRow = vLeafUv.y * 19.0 - abs(vLeafUv.x * 2.0 - 1.0) * 0.8;
+        float tooth = fract(toothRow);
+        tooth = tooth < 0.76 ? tooth / 0.76 : (1.0 - tooth) / 0.24;
+        float toothSize = 0.13 * smoothstep(0.45, 0.16, fwidth(vLeafUv.y * 19.0)) * smoothstep(0.14, 0.24, vLeafUv.y);
+        if (abs(vLeafUv.x * 2.0 - 1.0) > 1.0 - toothSize * (1.0 - tooth)) discard;`;
+
 export function createLeafMaterial(options: {
   color: THREE.ColorRepresentation;
   subsurfaceColor: THREE.ColorRepresentation;
@@ -103,6 +114,8 @@ export function createLeafMaterial(options: {
   windStrength: number;
   /** geometria de raminho (varias folhas por instancia) */
   sprig?: boolean;
+  /** recorta dentes na borda: so vale o custo do descarte no perfil alto */
+  serrated?: boolean;
   /** textura de cor em meia escala com translucidez no alpha (ver surfaceTextures) */
   leafColor?: THREE.Texture;
   leafNormal?: THREE.Texture;
@@ -116,7 +129,7 @@ export function createLeafMaterial(options: {
     side: THREE.DoubleSide,
     vertexColors: true,
     normalMap: options.leafNormal ?? null,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.9, 0.9),
     emissive: new THREE.Color(options.emissive ?? "#000000"),
     emissiveIntensity: options.emissiveIntensity ?? 1,
     envMapIntensity: 0.85,
@@ -136,6 +149,7 @@ export function createLeafMaterial(options: {
   };
   const define = options.sprig ? "#define LEAF_SPRIG\n" : "";
   const textured = Boolean(options.leafColor);
+  const serrated = Boolean(options.serrated);
 
   material.onBeforeCompile = (shader) => {
     attachAtmosphere(shader);
@@ -184,7 +198,8 @@ export function createLeafMaterial(options: {
         `#include <color_fragment>
         ${
           textured
-            ? `vec4 leafTexel = texture2D(uLeafMap, vLeafUv);
+            ? `${serrated ? SERRATION : ""}
+        vec4 leafTexel = texture2D(uLeafMap, vLeafUv);
         diffuseColor.rgb *= leafTexel.rgb * 2.0;
         leafThin = leafTexel.a;
         // cuticula: a lamina entre as nervuras e lisa e devolve o ceu; a nervura nao
@@ -205,7 +220,7 @@ export function createLeafMaterial(options: {
         glowTint = uSubColor * uSubIntensity * leafThin;`,
       );
   };
-  material.customProgramCacheKey = () => `leaf-v6-${options.sprig ? "sprig" : "single"}-${textured}`;
+  material.customProgramCacheKey = () => `leaf-v7-${options.sprig ? "sprig" : "single"}-${textured}-${serrated}`;
 
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depthMaterial.onBeforeCompile = (shader) => {

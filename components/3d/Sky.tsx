@@ -82,6 +82,31 @@ vec3 moon(vec3 dir, inout float cover) {
   return vec3(1.0, 0.97, 0.90) * albedo * (0.035 + phase * 1.75);
 }
 
+/**
+ * Sol: disco com borda mais escura e avermelhada (a fotosfera vista de lado e
+ * mais fria), aureola em duas escalas e raios finos que giram devagar, como a
+ * difracao nos cilios de quem olha para a luz.
+ */
+vec3 sun(vec3 dir, float mu) {
+  if (mu < 0.80) return vec3(0.0);
+  vec3 side = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(side, uSunDir);
+  vec2 p = vec2(dot(dir, side), dot(dir, up));
+  float r = length(p);
+  const float RADIUS = 0.0125;
+
+  float inside = clamp(1.0 - (r * r) / (RADIUS * RADIUS), 0.0, 1.0);
+  vec3 limb = pow(vec3(sqrt(inside)), vec3(0.42, 0.62, 0.95));
+  vec3 disc = limb * smoothstep(RADIUS, RADIUS * 0.94, r) * 9.0;
+
+  float aureole = 1.15 * exp(-r * 46.0) + 0.26 * exp(-r * 13.0);
+  float turn = atan(p.y, p.x) + uTwinkle * 0.006;
+  float spokes = pow(0.5 + 0.5 * sin(turn * 9.0 + sin(turn * 4.0) * 1.7), 6.0) * 0.6
+    + pow(0.5 + 0.5 * sin(turn * 17.0 + sin(turn * 5.0 + 1.0) * 2.1), 10.0) * 0.5;
+  float rays = spokes * exp(-r * 17.0) * smoothstep(RADIUS * 0.8, RADIUS * 2.6, r) * 0.55;
+  return uSunColor * (disc + aureole + rays);
+}
+
 void main() {
   vec3 dir = normalize(vDir);
 
@@ -113,8 +138,7 @@ void main() {
   }
 
   if (uNight < 0.99 && uProbe < 0.5) {
-    float disc = smoothstep(0.99978, 0.99990, mu);
-    color += uSunColor * disc * 5.0 * (1.0 - uNight);
+    color += sun(dir, mu) * (1.0 - uNight);
   }
 
   color = withClouds(color, dir);

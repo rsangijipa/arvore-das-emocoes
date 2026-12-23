@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { CABIN } from "@/lib/environment/landmarks";
 import { fbm2, ridged2, smoothstep } from "@/lib/environment/random";
 
 /**
@@ -77,6 +78,8 @@ export function terrainNormal(x: number, z: number, target = new THREE.Vector3()
 export function forestDensity(x: number, z: number) {
   const r = Math.hypot(x, z);
   if (r < 27) return 0;
+  // clareira da cabana, com a vista aberta para o lago
+  if (Math.hypot(x - CABIN.x, (z - CABIN.z) * 0.8) < 9.5) return 0;
   const lake = lakeDistance(x, z);
   if (lake < 1.28) return 0;
   const patches = smoothstep(0.4, 0.62, fbm2(x * 0.021 + 3.1, z * 0.021 - 7.7, 4, 71));

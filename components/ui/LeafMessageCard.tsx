@@ -163,8 +163,8 @@ export function LeafMessageCard({
               />
 
               <figcaption
-                className="relative mb-3.5 flex items-center justify-center gap-2 text-[10.5px] font-bold tracking-[0.32em] uppercase"
-                style={{ color: ink, opacity: 0.65 }}
+                className="relative mb-3.5 flex items-center justify-center gap-2 text-[10.5px] font-bold tracking-[0.32em] whitespace-nowrap uppercase max-[480px]:text-[9.5px] max-[480px]:tracking-[0.2em]"
+                style={{ color: ink, opacity: 0.78 }}
               >
                 <span className="h-px w-6 bg-current opacity-30" />
                 {LEAF_CARD_FOUND_LABEL}
@@ -221,7 +221,7 @@ export function LeafMessageCard({
                     <motion.p
                       key={readCount}
                       initial={{ opacity: 0, y: 4, scale: 0.9 }}
-                      animate={{ opacity: 0.42, y: 0, scale: 1 }}
+                      animate={{ opacity: 0.78, y: 0, scale: 1 }}
                       transition={SPRING_FAST}
                       className="text-[9px] tracking-[0.18em] uppercase"
                       style={{ color: ink }}
@@ -296,6 +296,7 @@ export function LeafMessageCard({
                     }}
                     icon={<Share2 className="h-3.5 w-3.5" aria-hidden />}
                     label="Compartilhar"
+                    iconOnlyOnPhone
                   />
                 )}
 
@@ -327,6 +328,7 @@ function ControlButton({
   active = false,
   disabled = false,
   ariaPressed,
+  iconOnlyOnPhone = false,
 }: {
   onClick: () => void;
   icon: React.ReactNode;
@@ -334,6 +336,8 @@ function ControlButton({
   active?: boolean;
   disabled?: boolean;
   ariaPressed?: boolean;
+  /** esconde o rotulo em tela estreita, para a barra inteira caber sem rolar */
+  iconOnlyOnPhone?: boolean;
 }) {
   return (
     <motion.button
@@ -359,7 +363,7 @@ function ControlButton({
       >
         {icon}
       </motion.span>
-      <span className="whitespace-nowrap">{label}</span>
+      <span className={`whitespace-nowrap ${iconOnlyOnPhone ? "max-[480px]:hidden" : ""}`}>{label}</span>
     </motion.button>
   );
 }

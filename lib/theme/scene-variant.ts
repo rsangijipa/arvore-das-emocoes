@@ -100,7 +100,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
   evening: {
     sunAzimuth: 292,
     sunElevation: 9,
-    sunColor: "#FF9E52",
+    sunColor: "#FFAE6E",
     sunIntensity: 4.9,
     skyZenith: "#2E4478",
     skyMid: "#A9809A",
@@ -115,7 +115,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     fogDensity: 0.0034,
     fogFalloff: 0.04,
     valleyMist: 0.42,
-    ambientIntensity: 1.05,
+    ambientIntensity: 1.22,
     fillIntensity: 0.85,
     leafEmissiveBoost: 0.12,
     toneMappingExposure: 1.02,

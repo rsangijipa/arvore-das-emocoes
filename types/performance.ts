@@ -13,11 +13,13 @@ export type QualityConfig = {
   // ---------------------------------------------------------------- arvore
   /** raminhos na copa (cada um carrega `sprig.leaves` folhas) */
   sprigCount: number;
-  sprig: { leaves: number; segmentsU: number; segmentsV: number };
+  sprig: { leaves: number; segmentsU: number; segmentsV: number; serrated: boolean };
   /** ordens de ramificacao lateral */
   branchOrder: number;
   /** multiplicador de tesselacao da casca (0.5 - 1) */
   detail: number;
+  /** passos de paralaxe na casca (0 = so normal map) */
+  barkRelief: number;
   /** densidade de raminhos por galho fino */
   leafDensity: number;
   windStrength: number;
@@ -40,12 +42,21 @@ export type QualityConfig = {
   flowers: number;
   rocks: number;
   shrubs: number;
+  /** samambaias na sombra da arvore e em volta do tronco caido */
+  ferns: number;
+  /** touceiras de junco e folhas de ninfeia na margem */
+  reeds: number;
+  lilies: number;
   /** folhas caidas no chao */
   litter: number;
 
   // ------------------------------------------------------------------ vida
   /** poeira de vento suspensa no ar (0 desliga) */
   windParticles: number;
+  /** sementes de dente-de-leao a deriva */
+  seeds: number;
+  /** feixes de sol que atravessam a copa */
+  sunShafts: number;
   birds: number;
   butterflies: number;
   fireflies: number;

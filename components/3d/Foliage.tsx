@@ -55,6 +55,7 @@ export function Foliage({ surfaces, leaves, crownCenter, sprig, windStrength, re
       sprig: true,
       leafColor: surfaces.leafColor,
       leafNormal: surfaces.leafNormal,
+      serrated: sprig.serrated,
     }),
   );
 
