@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { FALLEN_LOG, trailDistance } from "@/lib/environment/landmarks";
+import { FALLEN_LOG, logDistance, trailDistance } from "@/lib/environment/landmarks";
 import { addRibbon, MeshSink } from "@/lib/environment/meadowGeometry";
 import { createRandom } from "@/lib/environment/random";
 import type { PlantInstances } from "@/lib/environment/scatter";
@@ -76,7 +76,8 @@ export function scatterFerns(count: number, seed: number): PlantInstances {
     let z: number;
     if (matrices.length % 5 < 2) {
       const t = random();
-      const away = (random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.5);
+      // quase todas atras: na frente, uma ou outra, para o tronco aparecer
+      const away = (random() < 0.8 ? -1 : 1) * (0.34 + random() * 0.5);
       x = x0 + (x1 - x0) * t + away * 0.55;
       z = z0 + (z1 - z0) * t + away * 0.83;
     } else {
@@ -85,7 +86,7 @@ export function scatterFerns(count: number, seed: number): PlantInstances {
       x = Math.cos(angle) * reach;
       z = Math.sin(angle) * reach;
     }
-    if (trailDistance(x, z) < 1 || (z > 4.5 && Math.abs(x) < 1.6)) continue;
+    if (trailDistance(x, z) < 1 || logDistance(x, z) < 0.3 || (z > 4.5 && Math.abs(x) < 1.6)) continue;
     const size = 0.75 + random() * 0.75;
     matrices.push(
       new THREE.Matrix4().compose(

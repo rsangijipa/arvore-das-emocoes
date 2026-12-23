@@ -53,7 +53,7 @@ export function ForestFloor({ surfaces, quality, seed, breeze }: ForestFloorProp
     const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
     matte.onBeforeCompile = attachAtmosphere;
     return {
-      fern: createPlantMaterial({ meadow: false, glow: "#B7E05A", roughness: 0.62 }),
+      fern: createPlantMaterial({ meadow: false, glow: "#9CCB48", roughness: 0.94 }),
       matte,
       cut: createWoodMaterial(),
       bark: createBarkMaterial(

@@ -29,6 +29,7 @@ import {
 } from "@/lib/environment/waterPlants";
 import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
 import { attachAtmosphere } from "@/lib/graphics/atmosphere";
+import { GLOW_BLENDING } from "@/lib/graphics/glow";
 
 type ShoreProps = {
   reeds: number;
@@ -79,7 +80,7 @@ function createHalo(size: number, strength: number, flat: boolean) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    ...GLOW_BLENDING,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
   mesh.scale.setScalar(size);

@@ -22,6 +22,16 @@ export const CASCADE = { azimuth: -24.4, top: 236, foot: 198 };
 /** tronco caido perto da arvore, a esquerda de quem chega */
 export const FALLEN_LOG = { from: [-5.5, 1.15], to: [-3.05, -0.55], radius: 0.19 } as const;
 
+/** distancia ao eixo do tronco caido, para nada brotar por cima dele */
+export function logDistance(x: number, z: number) {
+  const [x0, z0] = FALLEN_LOG.from;
+  const [x1, z1] = FALLEN_LOG.to;
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
+}
+
 function smooth(a: number, b: number, value: number) {
   const t = Math.min(1, Math.max(0, (value - a) / (b - a)));
   return t * t * (3 - 2 * t);

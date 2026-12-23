@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { createRandom } from "@/lib/environment/random";
 import { terrainHeight } from "@/lib/environment/terrain";
 import { ATMOSPHERE } from "@/lib/graphics/atmosphere";
+import { GLOW_BLENDING } from "@/lib/graphics/glow";
 import type { SurfaceTextures } from "@/lib/graphics/surfaceTextures";
 import { createLeafGeometry } from "@/lib/tree/leafGeometry";
 import { createLeafMaterial } from "@/lib/tree/leafMaterial";
@@ -165,7 +166,7 @@ function createPointMaterial(vertexShader: string, core: number, fragmentShader 
     },
     transparent: true,
     depthWrite: false,
-    blending: fragmentShader === POINT_FRAGMENT ? THREE.AdditiveBlending : THREE.NormalBlending,
+    ...(fragmentShader === POINT_FRAGMENT ? GLOW_BLENDING : {}),
   });
 }
 

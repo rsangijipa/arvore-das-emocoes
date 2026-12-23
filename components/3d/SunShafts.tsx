@@ -6,6 +6,7 @@ import * as THREE from "three";
 
 import { createRandom } from "@/lib/environment/random";
 import { ATMOSPHERE } from "@/lib/graphics/atmosphere";
+import { GLOW_BLENDING } from "@/lib/graphics/glow";
 import { LIVE_NOISE_GLSL } from "@/lib/graphics/noise.glsl";
 
 /**
@@ -109,7 +110,7 @@ export function SunShafts({ count, crownCenter, crownRadius, seed, dimmed }: Sun
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      ...GLOW_BLENDING,
     });
     const built = new THREE.Mesh(geometry, material);
     built.frustumCulled = false;

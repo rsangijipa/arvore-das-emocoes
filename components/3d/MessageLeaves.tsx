@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { ATMOSPHERE } from "@/lib/graphics/atmosphere";
+import { GLOW_BLENDING } from "@/lib/graphics/glow";
 import type { LeafNode } from "@/lib/tree/generateTree";
 import { createLeafDetailTexture, leafCanopyColor } from "@/lib/tree/leafArtwork";
 import { createMessageLeafGeometry } from "@/lib/tree/leafGeometry";
@@ -238,7 +239,7 @@ export function MessageLeaves({
                 map={assets.halo}
                 transparent
                 depthWrite={false}
-                blending={THREE.AdditiveBlending}
+                {...GLOW_BLENDING}
                 opacity={0.4}
               />
             </sprite>
