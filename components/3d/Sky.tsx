@@ -30,7 +30,6 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp int;
 varying vec3 vDir;
-uniform float uNight;
 uniform float uTwinkle;
 uniform float uProbe;
 ${NOISE_GLSL}
@@ -156,7 +155,6 @@ function createSkyAssets(gl: THREE.WebGLRenderer, quality: QualityConfig["clouds
       uniforms: {
         ...ATMOSPHERE.uniforms,
         ...ATMOSPHERE.clouds,
-        uNight: { value: 0 },
         uTwinkle: { value: 0 },
         uProbe: { value: probe },
       },
@@ -228,7 +226,6 @@ export function Sky({ sceneVariant, clouds, animate }: SkyProps) {
     ATMOSPHERE.clouds.uCloudMix.value = assets.clouds.blend;
 
     for (const material of [assets.dome, assets.probe]) {
-      material.uniforms.uNight.value = ATMOSPHERE.night;
       if (animate) material.uniforms.uTwinkle.value = state.clock.elapsedTime;
     }
 

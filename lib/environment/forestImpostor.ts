@@ -177,13 +177,12 @@ export function createForestAtlas(renderer: THREE.WebGLRenderer, cell: number): 
 
   withRenderState(renderer, () => {
     renderer.autoClear = false;
-    // fundo na cor media da copa e alpha zero: mipmap nao cria borda preta
     for (const [target, writeNormal] of [
       [colorTarget, false],
       [normalTarget, true],
     ] as const) {
       renderer.setRenderTarget(target);
-      renderer.setClearColor(writeNormal ? new THREE.Color(0.5, 0.6, 0.9) : new THREE.Color(0.055, 0.09, 0.03), 0);
+      renderer.setClearColor(0x000000, 0);
       renderer.clear();
       uniforms.uWriteNormal.value = writeNormal;
 
@@ -281,12 +280,14 @@ export function createForestMaterial(atlas: ForestAtlas) {
         // de longe o mipmap dilui o recorte: devolve a cobertura para a copa nao sumir
         vec2 treeStep = fwidth(vCell) * vec2(textureSize(uAtlas, 0));
         float treeMip = max(0.0, 0.5 * log2(max(dot(treeStep, treeStep), 1e-6)));
-        diffuseColor.rgb *= treeTexel.rgb;
+        // o fundo do atlas e zero: dividir pela cobertura devolve a cor sem borda escura
+        diffuseColor.rgb *= treeTexel.rgb / max(treeTexel.a, 0.02);
         diffuseColor.a = treeTexel.a * (1.0 + treeMip * 0.28);`,
       )
       .replace(
         "#include <normal_fragment_maps>",
-        `vec3 treeNormal = texture2D(uAtlasNormal, vCell).xyz * 2.0 - 1.0;
+        `vec4 treeRelief = texture2D(uAtlasNormal, vCell);
+        vec3 treeNormal = treeRelief.xyz / max(treeRelief.a, 0.02) * 2.0 - 1.0;
         vec3 treeFront = normalize(vec3(-vRight.z, 0.0, vRight.x) * sign(dot(vec3(-vRight.z, 0.0, vRight.x), cameraPosition - vAtmosphereWorld)));
         vec3 treeWorld = normalize(vRight * treeNormal.x + vec3(0.0, treeNormal.y, 0.0) + treeFront * treeNormal.z);
         normal = normalize((viewMatrix * vec4(treeWorld, 0.0)).xyz);`,
@@ -299,6 +300,6 @@ export function createForestMaterial(atlas: ForestAtlas) {
         reflectedLight.directDiffuse *= treeFoot;`,
       );
   };
-  material.customProgramCacheKey = () => "forest-v1";
+  material.customProgramCacheKey = () => "forest-v2";
   return material;
 }

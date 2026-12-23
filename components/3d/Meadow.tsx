@@ -34,7 +34,7 @@ function plantMesh(mould: THREE.BufferGeometry, material: THREE.Material, plants
 /** Campo: touceiras de capim e colonias de flores, com rajadas que correm por ele. */
 export function Meadow({ grass, flowers, seed, breeze }: MeadowProps) {
   const [materials] = useState(() => ({
-    grass: createPlantMaterial({ meadow: true, glow: "#E9FF9A", roughness: 0.82 }),
+    grass: createPlantMaterial({ meadow: true, glow: "#C9EE74", roughness: 0.82 }),
     flower: createPlantMaterial({ meadow: false, glow: "#FFF2D8", roughness: 0.7 }),
   }));
 

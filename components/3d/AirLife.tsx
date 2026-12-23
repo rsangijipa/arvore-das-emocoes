@@ -73,7 +73,7 @@ void main() {
   // acende devagar, apaga mais devagar ainda: um pulso a cada 5-9 segundos
   float cycle = fract(uTime / (5.0 + aSeed.x * 4.0) + aSeed.y);
   vGlow = smoothstep(0.0, 0.18, cycle) * (1.0 - smoothstep(0.24, 0.62, cycle));
-  gl_PointSize = min(uPixels * 0.17 / -mv.z, 64.0);
+  gl_PointSize = min(uPixels * 0.2 / -mv.z, 64.0);
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -265,7 +265,7 @@ export function AirLife(props: AirLifeProps) {
     firefly.uTime.value = time;
     firefly.uPixels.value = pixels;
     firefly.uOpacity.value = presence.current * ATMOSPHERE.night;
-    firefly.uColor.value.setRGB(1.5, 1.75, 0.42);
+    firefly.uColor.value.setRGB(3.2, 3.6, 0.8);
     clouds.fireflies.visible = firefly.uOpacity.value > 0.01;
 
     const { node, matrix } = scratch;

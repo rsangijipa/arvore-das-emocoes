@@ -34,7 +34,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     windParticles: 320,
     birds: 9,
     butterflies: 5,
-    fireflies: 70,
+    fireflies: 130,
   },
   medium: {
     profile: "medium",
@@ -61,7 +61,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     windParticles: 190,
     birds: 6,
     butterflies: 3,
-    fireflies: 44,
+    fireflies: 84,
   },
   safe: {
     profile: "safe",
@@ -88,7 +88,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     windParticles: 90,
     birds: 3,
     butterflies: 2,
-    fireflies: 22,
+    fireflies: 48,
   },
 };
 

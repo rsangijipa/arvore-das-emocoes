@@ -35,29 +35,29 @@ export type SurfaceTextures = {
 
 /** r = altura, g = tom da placa, b = liquen, a = grao */
 const BARK_HEIGHT = /* glsl */ `
-const vec2 PLATES = vec2(5.0, 3.0);
+const vec2 PLATES = vec2(7.0, 2.0);
 
 void main() {
-  // placas alongadas na vertical, com contorno torto (dominio deformado)
-  vec2 warp = vec2(fbmT(vUv * 4.0, vec2(4.0), 4, 3), fbmT(vUv * 4.0, vec2(4.0), 4, 9));
-  vec3 cell = worleyT(vUv * PLATES + warp * vec2(0.62, 0.95), PLATES, 21);
-  float plate = smoothstep(0.02, 0.34, cell.y - cell.x);
+  // cristas compridas na vertical que se bifurcam e se reencontram
+  vec2 warp = vec2(fbmT(vUv * vec2(3.0, 5.0), vec2(3.0, 5.0), 4, 3), fbmT(vUv * 4.0, vec2(4.0), 4, 9));
+  vec3 cell = worleyT(vUv * PLATES + warp * vec2(1.25, 0.55), PLATES, 21);
+  float plate = smoothstep(0.0, 0.42, cell.y - cell.x);
 
-  // fissuras secundarias, mais finas, dentro de cada placa
-  vec3 cell2 = worleyT(vUv * vec2(14.0, 7.0) + warp * 1.6, vec2(14.0, 7.0), 33);
-  float crack = smoothstep(0.0, 0.16, cell2.y - cell2.x);
+  // lascas: cada crista se parte em escamas desiguais
+  vec3 cell2 = worleyT(vUv * vec2(13.0, 9.0) + warp * vec2(2.2, 1.4), vec2(13.0, 9.0), 33);
+  float crack = smoothstep(0.0, 0.2, cell2.y - cell2.x);
 
-  float fiber = fbmT(vUv * vec2(40.0, 5.0) + warp * 2.0, vec2(40.0, 5.0), 4, 51) * 0.5 + 0.5;
+  float fiber = fbmT(vUv * vec2(46.0, 5.0) + warp * 2.4, vec2(46.0, 5.0), 4, 51) * 0.5 + 0.5;
   float grain = fbmT(vUv * 64.0, vec2(64.0), 3, 71) * 0.5 + 0.5;
 
-  float height = plate * (0.62 + cell.z * 0.16);
-  height *= mix(0.72, 1.0, crack);
-  height += (fiber - 0.5) * 0.26 * (0.35 + plate);
-  height += (grain - 0.5) * 0.09;
+  float height = plate * (0.60 + cell2.z * 0.2);
+  height *= mix(0.80, 1.0, crack);
+  height += (fiber - 0.5) * 0.42 * (0.45 + plate);
+  height += (grain - 0.5) * 0.12;
 
   float tone = fbmT(vUv * 3.0, vec2(3.0), 3, 5) * 0.5 + 0.5;
   float lichen = fbmT(vUv * 7.0, vec2(7.0), 4, 61) * 0.5 + 0.5;
-  gl_FragColor = vec4(clamp(height, 0.0, 1.0), tone, lichen, fiber * 0.5 + grain * 0.5);
+  gl_FragColor = vec4(clamp(height, 0.0, 1.0), tone, lichen, fiber * 0.62 + grain * 0.38);
 }
 `;
 

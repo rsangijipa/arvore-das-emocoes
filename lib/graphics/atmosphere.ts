@@ -19,6 +19,8 @@ export type AtmosphereUniforms = {
   uSkyGlow: { value: THREE.Color };
   uFogDensity: { value: number };
   uFogFalloff: { value: number };
+  /** 0 = dia, 1 = noite */
+  uNight: { value: number };
 };
 
 /** nuvens assadas pelo `CloudBaker`; o domo do ceu e o reflexo do lago leem daqui */
@@ -65,6 +67,7 @@ export const ATMOSPHERE: Atmosphere = {
     uSkyGlow: { value: new THREE.Color() },
     uFogDensity: { value: 0.004 },
     uFogFalloff: { value: 0.03 },
+    uNight: { value: 0 },
   },
   clouds: {
     uCloudA: { value: null },
@@ -106,6 +109,7 @@ export function stepAtmosphere(variant: SceneVariant, rate: number, target: Atmo
   target.sunTint.lerp(scratch.set(tokens.sunColor), rate);
   target.cloudCover = mix(target.cloudCover, tokens.cloudCover);
   target.night = mix(target.night, tokens.night);
+  uniforms.uNight.value = target.night;
   target.sunIntensity = mix(target.sunIntensity, tokens.sunIntensity);
   target.ambientIntensity = mix(target.ambientIntensity, tokens.ambientIntensity);
   target.fillIntensity = mix(target.fillIntensity, tokens.fillIntensity);
@@ -133,6 +137,7 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGlow;
 uniform float uFogDensity;
 uniform float uFogFalloff;
+uniform float uNight;
 
 vec3 skyRadiance(vec3 dir) {
   float up = clamp(dir.y, 0.0, 1.0);
@@ -148,6 +153,11 @@ vec3 skyRadiance(vec3 dir) {
 }
 
 vec3 applyAtmosphere(vec3 color, vec3 worldPos, vec3 eye) {
+  // efeito Purkinje: na penumbra o olho perde a cor e puxa para o azul; o que
+  // brilha de verdade (folhas com mensagem, vagalumes) continua colorido
+  float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = mix(color, luma * vec3(0.86, 1.02, 1.42), uNight * 0.62 * (1.0 - smoothstep(0.06, 0.4, luma)));
+
   vec3 ray = worldPos - eye;
   float dist = length(ray);
   vec3 dir = ray / max(dist, 1e-4);

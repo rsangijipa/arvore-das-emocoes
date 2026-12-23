@@ -72,7 +72,7 @@ export function ExperienceRoot() {
   const [introLocked, setIntroLocked] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
-  /** ambiente visual: Manhã, Tarde, Noite */
+  /** ambiente visual: Manhã, Dia, Tarde, Noite */
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>(() => {
     if (typeof window === "undefined") return "morning";
     const saved = window.localStorage.getItem("arvore-scene-variant");

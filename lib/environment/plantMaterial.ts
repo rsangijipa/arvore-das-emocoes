@@ -74,7 +74,7 @@ export function createPlantMaterial(options: { meadow: boolean; glow: THREE.Colo
         ${
           options.meadow
             ? `vec3 ground = meadowTint(plantRoot.xz);
-        vec3 fresh = ground * mix(vec3(0.92, 0.95, 0.9), vec3(1.55, 1.62, 1.28), aPlant.y);
+        vec3 fresh = ground * mix(vec3(0.92, 0.95, 0.9), vec3(1.30, 1.52, 1.02), aPlant.y);
         vec3 straw = vec3(0.34, 0.285, 0.125);
         vPlantColor = mix(fresh, straw, step(0.94, fract(aPlant.x * 3.17)) * 0.55);`
             : "vPlantColor = vec3(1.0);"

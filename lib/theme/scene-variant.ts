@@ -119,7 +119,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     sunAzimuth: 238,
     sunElevation: 27,
     sunColor: "#A9C4F2",
-    sunIntensity: 1.5,
+    sunIntensity: 2.1,
     skyZenith: "#060C1E",
     skyMid: "#0F1D3A",
     skyHorizon: "#24395A",
@@ -135,6 +135,6 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     ambientIntensity: 1.5,
     fillIntensity: 0.34,
     leafEmissiveBoost: 0.32,
-    toneMappingExposure: 1.18,
+    toneMappingExposure: 1.38,
   },
 };
