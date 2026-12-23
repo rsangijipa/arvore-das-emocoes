@@ -76,13 +76,28 @@ export function useLeafFlow({
     [leafCount, onLeafPick, phase],
   );
 
+  /** sorteia entre as ainda nao lidas; `leaving` e a folha que acabou de voltar */
+  const drawLeaf = useCallback(
+    (leaving: number | null) => {
+      const others = Array.from({ length: leafCount }, (_, index) => index).filter((index) => index !== leaving);
+      const unread = others.filter((index) => !read.includes(index));
+      const pool = unread.length > 0 ? unread : others;
+      return pool[Math.floor(Math.random() * pool.length)];
+    },
+    [leafCount, read],
+  );
+
+  /** "Outra folha" pedida enquanto a anterior ainda volta: espera, nao se perde */
+  const queuedRef = useRef(false);
+
   const pickRandomLeaf = useCallback(() => {
     if (leafCount === 0) return;
-    const all = Array.from({ length: leafCount }, (_, index) => index);
-    const unread = all.filter((index) => !read.includes(index));
-    const pool = unread.length > 0 ? unread : all;
-    pickLeaf(pool[Math.floor(Math.random() * pool.length)]);
-  }, [leafCount, pickLeaf, read]);
+    if (phase === "returning") {
+      queuedRef.current = true;
+      return;
+    }
+    pickLeaf(drawLeaf(null));
+  }, [drawLeaf, leafCount, phase, pickLeaf]);
 
   useEffect(() => {
     onSceneApi({ pickRandomLeaf, pickLeaf });
@@ -95,10 +110,19 @@ export function useLeafFlow({
 
   const handleReturned = useCallback(() => {
     setRead((current) => (active !== null && !current.includes(active) ? [...current, active] : current));
+    onLeafReleased();
+    if (queuedRef.current && leafCount > 1) {
+      queuedRef.current = false;
+      const next = drawLeaf(active);
+      setActive(next);
+      setPhase("flying");
+      onLeafPick(next);
+      return;
+    }
+    queuedRef.current = false;
     setActive(null);
     setPhase("idle");
-    onLeafReleased();
-  }, [active, onLeafReleased]);
+  }, [active, drawLeaf, leafCount, onLeafPick, onLeafReleased]);
 
   // a cena pode remontar no meio da leitura (troca de perfil, contexto WebGL
   // restaurado): avisa a interface para ela nao esperar uma folha que ja nao existe
