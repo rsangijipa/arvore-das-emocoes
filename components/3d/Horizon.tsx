@@ -18,7 +18,7 @@ import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 const BALLOONS = [
   { at: [84, 47, -172], size: 6.8, colors: ["#D9512C", "#F2B33D"], phase: 0 },
   { at: [84, 43, -212], size: 4.6, colors: ["#2F6FA8", "#7FC4C9"], phase: 2.1 },
-  { at: [-97, 47, -176], size: 4.8, colors: ["#8E3F7D", "#E88C6B"], phase: 4.4 },
+  { at: [-97, 53, -176], size: 4.8, colors: ["#8E3F7D", "#E88C6B"], phase: 4.4 },
 ] as const;
 
 function build() {
