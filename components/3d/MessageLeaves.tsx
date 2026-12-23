@@ -6,14 +6,16 @@ import * as THREE from "three";
 
 import { ATMOSPHERE } from "@/lib/graphics/atmosphere";
 import type { LeafNode } from "@/lib/tree/generateTree";
-import { createLeafDetailTexture, messageLeafTone } from "@/lib/tree/leafArtwork";
+import { createLeafDetailTexture, leafCanopyColor } from "@/lib/tree/leafArtwork";
 import { createMessageLeafGeometry } from "@/lib/tree/leafGeometry";
 import { createLeafMaterial } from "@/lib/tree/leafMaterial";
+import type { LeafStyle } from "@/lib/tree/leafStyle";
 import { composePlantMatrix, withPlantAttributes } from "@/lib/tree/sprigs";
 import { BRANCH_SWAY_GAIN, windFieldAt } from "@/lib/tree/windSway";
 
 type MessageLeavesProps = {
   leaves: LeafNode[];
+  styles: LeafStyle[];
   windStrength: number;
   reduceMotion: boolean;
   isMobile: boolean;
@@ -26,12 +28,11 @@ type MessageLeavesProps = {
 };
 
 /**
- * Folhas com mensagem: tons terrosos claros sorteados pela MESMA formula que
- * pinta o cartao SVG. A folha que brilha na copa e a folha que abre na tela,
- * so muda a resolucao.
+ * Folhas com mensagem: a cor de cada uma e a do cartao que ela abre. Lida, a folha
+ * perde o vico mas guarda a matiz, e da para reconhecer qual ja foi aberta.
  */
-const HOVER_TONE = new THREE.Color("#FBEAC0");
-const READ_TONE = new THREE.Color("#7A6A57");
+const HOVER_TONE = new THREE.Color("#FFF6DC");
+const READ_TONE = new THREE.Color("#6E6456");
 
 /** quanto maior, mais o brilho se recolhe para perto da folha */
 const HALO_FALLOFF = 6.5;
@@ -64,6 +65,7 @@ function createHaloTexture() {
 
 export function MessageLeaves({
   leaves,
+  styles,
   windStrength,
   reduceMotion,
   isMobile,
@@ -91,8 +93,9 @@ export function MessageLeaves({
     // uma textura so, em tons de cinza, multiplicada pela cor de cada instancia:
     // as dez folhas compartilham o desenho vetorial e mantem tons diferentes
     const detail = createLeafDetailTexture(1024);
-    if (detail) detail.anisotropy = 8;
     leaf.material.map = detail;
+    leaf.material.bumpMap = detail;
+    leaf.material.bumpScale = 1.6;
     return { leaf, detail, halo: createHaloTexture() };
   });
 
@@ -121,7 +124,11 @@ export function MessageLeaves({
       const hovered = hoveredIndex === index;
       const scale = hiddenIndex === index ? 0 : hovered ? 1.18 : 1;
       mesh.setMatrixAt(index, composePlantMatrix(leaf, scale, matrix));
-      mesh.setColorAt(index, color.copy(hovered ? HOVER_TONE : read.has(index) ? READ_TONE : messageLeafTone(index)));
+      const style = styles[index % Math.max(1, styles.length)];
+      if (style) leafCanopyColor(style.hue, color);
+      if (read.has(index)) color.lerp(READ_TONE, 0.62);
+      if (hovered) color.lerp(HOVER_TONE, 0.45);
+      mesh.setColorAt(index, color);
 
       matrix.makeScale(hitRadius, hitRadius, hitRadius);
       matrix.setPosition(
@@ -137,7 +144,7 @@ export function MessageLeaves({
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     hit.computeBoundingSphere();
-  }, [hiddenIndex, hitRadius, hoveredIndex, leaves, readIndices]);
+  }, [hiddenIndex, hitRadius, hoveredIndex, leaves, readIndices, styles]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(

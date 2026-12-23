@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 
+import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
 import { ATMOSPHERE, stepAtmosphere } from "@/lib/graphics/atmosphere";
 import type { SceneVariant } from "@/lib/theme/scene-variant";
 import type { QualityConfig } from "@/types/performance";
@@ -83,6 +84,7 @@ export function Lighting({
     <>
       <directionalLight
         ref={sunRef}
+        layers-mask={REFLECTED_MASK}
         castShadow
         shadow-mapSize-width={shadowMapSize}
         shadow-mapSize-height={shadowMapSize}
@@ -96,7 +98,7 @@ export function Lighting({
         shadow-normalBias={0.03}
         shadow-radius={shadowMapSize >= 4096 ? 2.2 : 1.4}
       />
-      <directionalLight ref={fillRef} />
+      <directionalLight ref={fillRef} layers-mask={REFLECTED_MASK} />
     </>
   );
 }

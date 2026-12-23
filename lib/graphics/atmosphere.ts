@@ -19,6 +19,8 @@ export type AtmosphereUniforms = {
   uSkyGlow: { value: THREE.Color };
   uFogDensity: { value: number };
   uFogFalloff: { value: number };
+  /** bruma parada no fundo do vale, 0..1 */
+  uMist: { value: number };
   /** 0 = dia, 1 = noite */
   uNight: { value: number };
 };
@@ -67,6 +69,7 @@ export const ATMOSPHERE: Atmosphere = {
     uSkyGlow: { value: new THREE.Color() },
     uFogDensity: { value: 0.004 },
     uFogFalloff: { value: 0.03 },
+    uMist: { value: 0 },
     uNight: { value: 0 },
   },
   clouds: {
@@ -103,6 +106,7 @@ export function stepAtmosphere(variant: SceneVariant, rate: number, target: Atmo
   uniforms.uSkyGlow.value.lerp(scratch.set(tokens.glowColor).multiplyScalar(tokens.glowIntensity), rate);
   uniforms.uFogDensity.value = mix(uniforms.uFogDensity.value, tokens.fogDensity);
   uniforms.uFogFalloff.value = mix(uniforms.uFogFalloff.value, tokens.fogFalloff);
+  uniforms.uMist.value = mix(uniforms.uMist.value, tokens.valleyMist);
 
   target.clouds.uCloudLight.value.lerp(scratch.set(tokens.cloudLight), rate);
   target.clouds.uCloudShade.value.lerp(scratch.set(tokens.cloudShade), rate);
@@ -137,6 +141,7 @@ uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGlow;
 uniform float uFogDensity;
 uniform float uFogFalloff;
+uniform float uMist;
 uniform float uNight;
 
 vec3 skyRadiance(vec3 dir) {
@@ -168,6 +173,12 @@ vec3 applyAtmosphere(vec3 color, vec3 worldPos, vec3 eye) {
   float base = exp(-max(eye.y + 3.0, 0.0) * k);
   float path = abs(slope) < 1e-4 ? dist : (1.0 - exp(-dist * slope)) / slope;
   float amount = 1.0 - exp(-uFogDensity * base * max(path, 0.0));
+
+  // bruma do vale: o pe da floresta some, a copa fica de fora; ondula devagar no
+  // espaco para nao virar uma faixa reta
+  float level = 3.4 + 2.6 * sin(worldPos.x * 0.031 + 1.0) * sin(worldPos.z * 0.027) + 1.4 * sin(worldPos.x * 0.083 - worldPos.z * 0.061);
+  float valley = uMist * smoothstep(46.0, 150.0, dist) * exp(-pow(max(worldPos.y + 1.7, 0.0) / max(level, 0.6), 1.5));
+  amount += (1.0 - amount) * valley;
 
   vec3 haze = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.015), dir.z)));
   return mix(color, haze, clamp(amount, 0.0, 0.985));

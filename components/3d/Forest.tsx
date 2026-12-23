@@ -8,6 +8,7 @@ import { useGpuResource } from "@/hooks/useGpuResource";
 import { createForestAtlas, createForestMaterial, FOREST_SPECIES, type ForestAtlas } from "@/lib/environment/forestImpostor";
 import { scatterForest } from "@/lib/environment/groundCover";
 import { forestDensity } from "@/lib/environment/terrain";
+import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
 import type { QualityConfig } from "@/types/performance";
 
 type ForestProps = { forest: QualityConfig["forest"] };
@@ -34,6 +35,7 @@ function buildForest(atlas: ForestAtlas, count: number) {
   });
   geometry.setAttribute("aCell", new THREE.InstancedBufferAttribute(cells, 2));
   mesh.frustumCulled = false;
+  mesh.layers.mask = REFLECTED_MASK;
   mesh.raycast = () => null;
   return mesh;
 }

@@ -1,5 +1,8 @@
 import * as THREE from "three";
 
+import { LEAF_BLADE_LENGTH, leafTextureUv } from "@/lib/tree/leafArtwork";
+import { edgePoint, leafX, midribY, type LeafShape } from "@/lib/tree/leafShape";
+
 /**
  * Geometria de folha construida a mao (sem PlaneGeometry): silhueta ovalada com
  * ponta, peciolo, nervura central em relevo, dobra em "canoa", torcao e queda.
@@ -140,35 +143,67 @@ export function createLeafGeometry(options: LeafGeometryOptions): THREE.BufferGe
   return geometry;
 }
 
+/**
+ * Lamina da folha-mensagem, tirada da MESMA silhueta do cartao.
+ *
+ * Diferente da folha comum, a UV segue o desenho (e nao a largura da malha):
+ * dente, lobulo e nervura da textura caem no lugar certo da borda.
+ */
+function createDrawnLeafGeometry(shape: LeafShape, length: number, rows: number, columns: number, curl: number) {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const unit = length / LEAF_BLADE_LENGTH;
+  const stride = columns + 1;
+
+  for (let j = 0; j <= rows; j += 1) {
+    const t = j / rows;
+    const middle = midribY(t);
+    for (let i = 0; i <= columns; i += 1) {
+      const u = (i / columns) * 2 - 1;
+      const out = Math.abs(u);
+      const side = u < 0 ? -1 : 1;
+      const [edgeX, edgeY] = edgePoint(shape, t, side);
+      const x = leafX(t) + (edgeX - leafX(t)) * out;
+      const y = middle + (edgeY - middle) * out;
+
+      const along = Math.sin(Math.PI * t);
+      // canoa + nervura saltada + queda da ponta + borda que ondula fora do plano
+      const z =
+        -curl * Math.pow(out, 1.7) * along +
+        curl * 0.55 * Math.pow(1 - out, 4) * along +
+        curl * 1.2 * t * t +
+        curl * 0.28 * Math.sin(t * 17 + side * 1.4) * Math.pow(out, 3) * along;
+      // (y - 377) centraliza a lamina no peciolo; o sinal casa com a textura
+      positions.push((y - middle) * unit, (x - leafX(0)) * unit, z * length);
+      uvs.push(...leafTextureUv(x, y));
+      colors.push(1, 1, 1);
+    }
+  }
+  for (let j = 0; j < rows; j += 1) {
+    for (let i = 0; i < columns; i += 1) {
+      const a = j * stride + i;
+      indices.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 /** folha-mensagem na copa: bem tesselada porque cresce e fica em close */
-export function createMessageLeafGeometry(): THREE.BufferGeometry {
-  return createLeafGeometry({
-    length: 0.34,
-    width: 0.18,
-    segmentsU: 10,
-    segmentsV: 16,
-    cup: 0.03,
-    midrib: 0.018,
-    twist: 0.32,
-    droop: 0.04,
-    waves: 0.045,
-    veinStrength: 0.35,
-  });
+export function createMessageLeafGeometry(shape: LeafShape = "oval"): THREE.BufferGeometry {
+  return createDrawnLeafGeometry(shape, 0.34, 30, 8, 0.09);
 }
 
 /** folha em alta definicao usada na animacao de destaque */
-export function createHeroLeafGeometry(): THREE.BufferGeometry {
-  return createLeafGeometry({
-    length: 1,
-    width: 0.56,
-    segmentsU: 26,
-    segmentsV: 46,
-    cup: 0.075,
-    midrib: 0.05,
-    twist: 0.16,
-    droop: 0.1,
-    waves: 0.022,
-    veinStrength: 0.38,
-    veinColor: "#1d2c17",
-  });
+export function createHeroLeafGeometry(shape: LeafShape = "oval"): THREE.BufferGeometry {
+  return createDrawnLeafGeometry(shape, 1, shape === "serrilhada" ? 190 : 72, 24, 0.075);
 }

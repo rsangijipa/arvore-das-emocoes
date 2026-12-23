@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import * as THREE from "three";
 
 import { useGpuResource } from "@/hooks/useGpuResource";
+import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
 import { ATMOSPHERE, ATMOSPHERE_GLSL, CLOUDY_SKY_GLSL, directionFromAngles } from "@/lib/graphics/atmosphere";
 import { CloudBaker } from "@/lib/graphics/cloudBaker";
 import { NOISE_GLSL } from "@/lib/graphics/noise.glsl";
@@ -250,6 +251,7 @@ export function Sky({ sceneVariant, clouds, animate }: SkyProps) {
       material={assets.dome}
       frustumCulled={false}
       renderOrder={-1000}
+      layers-mask={REFLECTED_MASK}
       raycast={() => null}
     />
   );

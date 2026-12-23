@@ -10,6 +10,7 @@ import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
 import { Forest } from "@/components/3d/Forest";
 import { GroundCover } from "@/components/3d/GroundCover";
+import { Lake } from "@/components/3d/Lake";
 import { Meadow } from "@/components/3d/Meadow";
 import { MessageLeaves } from "@/components/3d/MessageLeaves";
 import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
@@ -17,7 +18,7 @@ import { Lighting } from "@/components/3d/scene/Lighting";
 import { useLeafFlow } from "@/components/3d/scene/useLeafFlow";
 import type { TreeSceneProps } from "@/components/3d/scene/types";
 import { Sky } from "@/components/3d/Sky";
-import { Lake, Terrain } from "@/components/3d/Terrain";
+import { Terrain } from "@/components/3d/Terrain";
 import { TreeBark } from "@/components/3d/TreeBark";
 import { useGpuResource } from "@/hooks/useGpuResource";
 import { createSurfaceTextures, type SurfaceTextures } from "@/lib/graphics/surfaceTextures";
@@ -124,7 +125,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
 
       <Sky sceneVariant={props.sceneVariant} clouds={quality.clouds} animate={animate} />
       <Terrain surfaces={surfaces} terrain={quality.terrain} receiveShadow crownRadius={tree.crownRadius} />
-      <Lake animate={animate} />
+      <Lake water={quality.water} animate={animate} />
       <Forest forest={quality.forest} />
       <Meadow
         grass={quality.grass}
@@ -179,6 +180,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
         />
         <MessageLeaves
           leaves={tree.messageLeaves}
+          styles={props.leafStyles}
           windStrength={windStrength}
           reduceMotion={reduceMotion}
           isMobile={isMobile}
@@ -192,11 +194,11 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
 
       <FlyingLeaf
         leaf={flow.active === null ? null : (tree.messageLeaves[flow.active] ?? null)}
-        leafIndex={flow.active}
+        style={flow.active === null ? null : (props.leafStyles[flow.active] ?? null)}
         treeOffset={TREE_OFFSET}
         phase={flow.phase}
         reduceMotion={reduceMotion}
-        isMobile={isMobile}
+        upright={props.leafUpright}
         onArrive={flow.handleArrive}
         onReturned={flow.handleReturned}
       />

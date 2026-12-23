@@ -38,6 +38,8 @@ export type SceneVariantTokens = {
   fogDensity: number;
   /** quanto maior, mais a névoa se prende ao vale */
   fogFalloff: number;
+  /** bruma no fundo do vale, 0..1 */
+  valleyMist: number;
 
   /** peso da iluminação vinda do próprio céu (IBL) */
   ambientIntensity: number;
@@ -66,6 +68,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     night: 0,
     fogDensity: 0.0029,
     fogFalloff: 0.045,
+    valleyMist: 0.62,
     ambientIntensity: 0.95,
     fillIntensity: 0.5,
     leafEmissiveBoost: 0,
@@ -88,6 +91,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     night: 0,
     fogDensity: 0.002,
     fogFalloff: 0.03,
+    valleyMist: 0.2,
     ambientIntensity: 0.95,
     fillIntensity: 0.45,
     leafEmissiveBoost: 0,
@@ -110,6 +114,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     night: 0,
     fogDensity: 0.0034,
     fogFalloff: 0.04,
+    valleyMist: 0.42,
     ambientIntensity: 1.05,
     fillIntensity: 0.85,
     leafEmissiveBoost: 0.12,
@@ -132,6 +137,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     night: 1,
     fogDensity: 0.0036,
     fogFalloff: 0.045,
+    valleyMist: 0.5,
     ambientIntensity: 1.5,
     fillIntensity: 0.34,
     leafEmissiveBoost: 0.32,

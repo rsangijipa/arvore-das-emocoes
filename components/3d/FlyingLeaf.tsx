@@ -5,21 +5,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import type { LeafNode } from "@/lib/tree/generateTree";
-import { createLeafDetailTexture, messageLeafTone } from "@/lib/tree/leafArtwork";
+import {
+  createLeafDetailTexture,
+  LEAF_BLADE_LENGTH,
+  LEAF_VIEW_WIDTH,
+  leafCanopyColor,
+  leafCardPixels,
+} from "@/lib/tree/leafArtwork";
 import { createHeroLeafGeometry } from "@/lib/tree/leafGeometry";
-import { createLeafMaterial, type LeafMaterialResult } from "@/lib/tree/leafMaterial";
+import { createLeafMaterial } from "@/lib/tree/leafMaterial";
+import type { LeafStyle } from "@/lib/tree/leafStyle";
 
 export type FlyingLeafPhase = "idle" | "flying" | "held" | "returning";
 
 type FlyingLeafProps = {
   leaf: LeafNode | null;
-  /** indice da folha-mensagem: define o tom terroso que ela carrega do galho */
-  leafIndex: number | null;
+  /** cor, silhueta e nervuras da mensagem que esta folha carrega */
+  style: LeafStyle | null;
   /** deslocamento do grupo da arvore, para converter a folha para o mundo */
   treeOffset: THREE.Vector3;
   phase: FlyingLeafPhase;
   reduceMotion: boolean;
-  isMobile: boolean;
+  upright: boolean;
   onArrive: () => void;
   onReturned: () => void;
 };
@@ -71,11 +78,11 @@ function easeOutBack(t: number) {
  */
 export function FlyingLeaf({
   leaf,
-  leafIndex,
+  style,
   treeOffset,
   phase,
   reduceMotion,
-  isMobile,
+  upright,
   onArrive,
   onReturned,
 }: FlyingLeafProps) {
@@ -88,52 +95,60 @@ export function FlyingLeaf({
   const arrivedRef = useRef(false);
   const returnedRef = useRef(false);
 
-  /**
-   * Geometria e material em refs: os uniforms sao escritos todo frame e valores
-   * memoizados sao tratados como imutaveis pelo React Compiler.
-   */
-  const [assets] = useState<{
-    geometry: THREE.BufferGeometry;
-    material: LeafMaterialResult;
-    texture: THREE.CanvasTexture | null;
-  }>(() => {
-    const material = createLeafMaterial({
-      color: "#C8AE7A",
+  /** o material vive com a cena: recompilar a cada folha custaria um engasgo */
+  const [leafMaterial] = useState(() => {
+    const created = createLeafMaterial({
+      color: "#ffffff",
       subsurfaceColor: "#F6EAB6",
-      subsurfaceIntensity: 1.4,
-      roughness: 0.5,
+      subsurfaceIntensity: 1.25,
+      roughness: 0.46,
       windStrength: 0.012,
       emissive: "#2A2110",
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.35,
     });
-
-    material.material.transparent = true;
-    material.uniforms.uLeafLength.value = HERO_LEAF_LENGTH;
-    material.uniforms.uWindSpeed.value = 0.75;
-
-    // mesmas nervuras do cartao vetorial: a folha nao pode trocar de desenho
-    // no meio do salto
-    const texture = createLeafDetailTexture(1024);
-    if (texture) {
-      material.material.map = texture;
-      texture.anisotropy = 8;
-      material.material.needsUpdate = true;
-    }
-
-    return { geometry: createHeroLeafGeometry(), material, texture };
+    // branco de 1 px: garante o programa com textura e relevo desde o inicio
+    const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    blank.needsUpdate = true;
+    created.material.map = blank;
+    created.material.bumpMap = blank;
+    created.material.bumpScale = 5;
+    created.material.transparent = true;
+    created.uniforms.uLeafLength.value = HERO_LEAF_LENGTH;
+    created.uniforms.uWindSpeed.value = 0.75;
+    return { ...created, blank };
   });
 
-  const geometry = assets.geometry;
-  const leafMaterial = assets.material;
+  /** malha e desenho desta mensagem: iguais aos do cartao que assume em seguida */
+  const shape = style?.shape;
+  const venation = style?.venation;
+  const drawing = useMemo(
+    () =>
+      shape && venation
+        ? { geometry: createHeroLeafGeometry(shape), texture: createLeafDetailTexture(1024, shape, venation) }
+        : null,
+    [shape, venation],
+  );
 
   useEffect(() => {
+    if (!drawing) return;
+    leafMaterial.material.map = drawing.texture ?? leafMaterial.blank;
+    leafMaterial.material.bumpMap = drawing.texture ?? leafMaterial.blank;
     return () => {
-      assets.geometry.dispose();
-      assets.material.material.dispose();
-      assets.material.depthMaterial.dispose();
-      assets.texture?.dispose();
+      leafMaterial.material.map = leafMaterial.blank;
+      leafMaterial.material.bumpMap = leafMaterial.blank;
+      drawing.geometry.dispose();
+      drawing.texture?.dispose();
     };
-  }, [assets]);
+  }, [drawing, leafMaterial]);
+
+  useEffect(
+    () => () => {
+      leafMaterial.material.dispose();
+      leafMaterial.depthMaterial.dispose();
+      leafMaterial.blank.dispose();
+    },
+    [leafMaterial],
+  );
 
   // ------------------------------------------------------ estado da origem
   const origin = useMemo(() => {
@@ -165,12 +180,8 @@ export function FlyingLeaf({
   }, [leaf, treeOffset]);
 
   useEffect(() => {
-    if (leafIndex === null) {
-      return;
-    }
-
-    assets.material.material.color.copy(messageLeafTone(leafIndex));
-  }, [assets, leafIndex]);
+    if (style) leafCanopyColor(style.hue, leafMaterial.material.color);
+  }, [leafMaterial, style]);
 
   useEffect(() => {
     if (phase === "flying") {
@@ -214,31 +225,31 @@ export function FlyingLeaf({
 
     // ---------------------------------------------- destino diante da camera
     const perspective = camera as THREE.PerspectiveCamera;
-    const distance = isMobile ? 2.05 : 2.45;
+    const distance = upright ? 2.05 : 2.45;
 
     camera.getWorldDirection(scratch.forward);
     scratch.right.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
     scratch.up.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
 
     const visibleHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(perspective.fov) * 0.5);
-    const visibleWidth = visibleHeight * (size.width / Math.max(1, size.height));
 
     // no desktop a folha pousa deitada; no retrato ela pousa em pe, igual ao
     // cartao SVG que assume logo em seguida
     // o alvo e o tamanho que o CARTAO tera: a malha nunca chega la, ela se
     // dissolve no caminho (ver HANDOFF_AT)
-    const targetSpan = isMobile ? visibleHeight * 0.9 : visibleWidth * 0.78;
+    const cardWidth = leafCardPixels(size.width, size.height, upright);
+    const targetSpan = (cardWidth / size.height) * visibleHeight * (LEAF_BLADE_LENGTH / LEAF_VIEW_WIDTH);
     const targetScale = targetSpan / HERO_LEAF_LENGTH;
 
     scratch.endPosition
       .copy(camera.position)
       .addScaledVector(scratch.forward, distance)
       // a lamina cresce em +Y a partir do peciolo, entao recentraliza
-      .addScaledVector(isMobile ? scratch.up : scratch.right, -targetSpan * 0.5);
+      .addScaledVector(upright ? scratch.up : scratch.right, -targetSpan * 0.5);
 
     scratch.landscape.setFromAxisAngle(
       new THREE.Vector3(0, 0, 1),
-      isMobile ? 0.06 : -Math.PI / 2 + 0.11,
+      upright ? 0.06 : -Math.PI / 2 + 0.11,
     );
     scratch.endQuaternion.copy(camera.quaternion).multiply(scratch.landscape);
 
@@ -246,7 +257,7 @@ export function FlyingLeaf({
     if (phase === "flying" || phase === "held") {
       const duration = reduceMotion
         ? FLIGHT_DURATION_REDUCED
-        : isMobile
+        : upright
           ? FLIGHT_DURATION_MOBILE
           : FLIGHT_DURATION;
 
@@ -346,14 +357,14 @@ export function FlyingLeaf({
     }
   });
 
-  if (!leaf || phase === "idle") {
+  if (!leaf || !drawing || phase === "idle") {
     return null;
   }
 
   return (
     <mesh
       ref={meshRef}
-      geometry={geometry}
+      geometry={drawing.geometry}
       material={leafMaterial.material}
       frustumCulled={false}
       renderOrder={10}

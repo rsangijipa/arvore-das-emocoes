@@ -8,13 +8,14 @@ import { fbm2, ridged2, smoothstep } from "@/lib/environment/random";
  * `terrainHeight` e a fonte unica do relevo: a malha, a grama, as pedras, as
  * flores e a floresta perguntam a altura para a MESMA funcao, entao nada flutua
  * nem afunda. A arvore fica no topo de uma colina suave (y = 0 no tronco); o
- * chao desce para um lago, sobe em morros arborizados e termina em montanhas.
+ * chao desce para um lago, sobe em morros arborizados e montanhas; atras delas,
+ * ja azulada pelo ar, corre uma cordilheira mais alta.
  */
 
 export const WATER_LEVEL = -1.72;
 export const LAKE_CENTER = new THREE.Vector2(16.5, -37);
 export const LAKE_RADIUS = 17.5;
-export const TERRAIN_RADIUS = 470;
+export const TERRAIN_RADIUS = 1150;
 
 /** 0 no centro do lago, 1 na margem, com contorno irregular */
 export function lakeDistance(x: number, z: number) {
@@ -42,6 +43,12 @@ export function terrainHeight(x: number, z: number) {
     const toLake = (x * LAKE_CENTER.x + z * LAKE_CENTER.y) / (r * LAKE_CENTER.length());
     const opening = 1 - 0.66 * smoothstep(0.86, 0.99, toLake);
     height += smoothstep(130, 330, r) * ridged2(x * 0.0062, z * 0.0062, 6, 41) * 150 * opening;
+  }
+
+  if (r > 380) {
+    // cordilheira do fundo: so aparece nas aberturas da primeira, e e isso que
+    // da a leitura de distancia
+    height += smoothstep(470, 980, r) * (0.16 + 0.84 * ridged2(x * 0.0026 + 5.3, z * 0.0026 - 2.1, 6, 97)) * 300;
   }
 
   const lake = lakeDistance(x, z);

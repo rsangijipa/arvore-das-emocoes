@@ -32,6 +32,8 @@ export type QualityConfig = {
   surfaceResolution: 512 | 1024 | 2048;
   clouds: { resolution: 1024 | 2048 | 3072; steps: number };
   terrain: { segments: number; growth: number };
+  /** reflexo do lago: largura em pixels e quadros entre atualizacoes */
+  water: { width: number; interval: number };
   grass: { tufts: number; blades: number; radius: number };
   /** arvores distantes (impostores) */
   forest: { count: number; cell: 256 | 512 | 1024 };

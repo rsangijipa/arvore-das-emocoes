@@ -60,7 +60,11 @@ const WIND_MAIN = /* glsl */ `
 float windSpan = clamp(transformed.y / uLeafLength, 0.0, 1.6);
 float windAmount = uWind * pow(windSpan, 1.7) * leafStiffness;
 float leafTime = uTime * uWindSpeed;
-float leafGust = 0.65 + 0.35 * sin(leafTime * 0.23 + leafPhase * 0.31);
+#ifdef USE_INSTANCING
+  float leafGust = windGust(instanceMatrix[3].xz, leafTime);
+#else
+  float leafGust = 0.8;
+#endif
 float leafSway = sin(leafTime * 1.35 + leafPhase) + 0.45 * sin(leafTime * 3.1 + leafPhase * 2.3);
 
 transformed.x += leafSway * windAmount * leafGust;
@@ -69,8 +73,10 @@ transformed.y -= abs(leafSway) * windAmount * 0.18;
 
 #ifdef LEAF_SPRIG
   // tremor individual: cada folha gira no proprio peciolo
-  float shiver = sin(leafTime * 4.6 + aFlutter.y * 9.0 + leafPhase * 3.0) * aFlutter.x * uWind * 0.85 * leafGust;
-  transformed += normal * shiver;
+  // so ergue voo na rajada; no intervalo, quase para
+  float shiverPhase = aFlutter.y * 9.0 + leafPhase * 3.0;
+  float shiver = sin(leafTime * 4.6 + shiverPhase) + 0.45 * sin(leafTime * 8.3 + shiverPhase * 1.7);
+  transformed += normal * shiver * aFlutter.x * uWind * (0.18 + 1.05 * leafGust * leafGust);
 #endif
 
 #ifdef USE_INSTANCING
@@ -86,6 +92,7 @@ uniform float uCrownBlend;
 varying vec3 vCrownNormal;
 varying vec2 vLeafUv;
 float leafThin = 1.0;
+float leafRough = 1.0;
 `;
 
 export function createLeafMaterial(options: {
@@ -180,10 +187,16 @@ export function createLeafMaterial(options: {
             ? `vec4 leafTexel = texture2D(uLeafMap, vLeafUv);
         diffuseColor.rgb *= leafTexel.rgb * 2.0;
         leafThin = leafTexel.a;
+        // cuticula: a lamina entre as nervuras e lisa e devolve o ceu; a nervura nao
+        leafRough = mix(1.22, 0.74, smoothstep(0.35, 0.95, leafThin)) * (gl_FrontFacing ? 1.0 : 1.45);
         // o verso da folha e mais palido e azulado
         if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.98, 1.04, 1.16) + 0.012, 0.6);`
             : ""
         }`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * leafRough, 0.2, 1.0);",
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -192,7 +205,7 @@ export function createLeafMaterial(options: {
         glowTint = uSubColor * uSubIntensity * leafThin;`,
       );
   };
-  material.customProgramCacheKey = () => `leaf-v5-${options.sprig ? "sprig" : "single"}-${textured}`;
+  material.customProgramCacheKey = () => `leaf-v6-${options.sprig ? "sprig" : "single"}-${textured}`;
 
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depthMaterial.onBeforeCompile = (shader) => {
@@ -201,7 +214,7 @@ export function createLeafMaterial(options: {
       .replace("#include <common>", `#include <common>\n${define}\n${WIND_PARS}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${WIND_MAIN}`);
   };
-  depthMaterial.customProgramCacheKey = () => `leaf-depth-v2-${options.sprig ? "sprig" : "single"}`;
+  depthMaterial.customProgramCacheKey = () => `leaf-depth-v3-${options.sprig ? "sprig" : "single"}`;
 
   return { material, depthMaterial, uniforms };
 }

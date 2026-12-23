@@ -1,4 +1,5 @@
 import type { SceneVariant } from "@/lib/theme/scene-variant";
+import type { LeafStyle } from "@/lib/tree/leafStyle";
 import type { QualityProfile } from "@/types/performance";
 import type { EmotionalSceneProfile, SensoryMode } from "@/types/emotional-session";
 
@@ -13,6 +14,8 @@ export type TreeSceneProps = {
   /** perfil escolhido na URL: a cena nao se rebaixa sozinha */
   qualityPinned: boolean;
   isMobile: boolean;
+  /** tela em pe: a folha pousa em pe, como o cartao que a substitui */
+  leafUpright: boolean;
   reduceMotion: boolean;
   sensoryMode: SensoryMode;
   emotionalProfile: EmotionalSceneProfile;
@@ -21,6 +24,8 @@ export type TreeSceneProps = {
   messageOpen: boolean;
   /** muda quando as frases sao redistribuidas (troca de tema): zera as "lidas" */
   quoteMappingKey: string;
+  /** letra, cor e desenho de cada folha-mensagem, na ordem da copa */
+  leafStyles: LeafStyle[];
   /** variante visual determinada pela hora do dia */
   sceneVariant: SceneVariant;
   onSuggestProfile: (profile: QualityProfile) => void;

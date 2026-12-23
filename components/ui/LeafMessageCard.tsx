@@ -4,8 +4,10 @@ import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { Heart, Share2, Shuffle, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { LeafSvg, leafInkColor } from "@/components/ui/LeafSvg";
+import { LeafSvg } from "@/components/ui/LeafSvg";
 import { LEAF_CARD_FOUND_LABEL, themeLabel, toneLabel } from "@/data/labels";
+import { buildLeafPalette, LEAF_CARD_WIDTH } from "@/lib/tree/leafArtwork";
+import { leafStyleAt, leafStyleFor } from "@/lib/tree/leafStyle";
 import { SPRING_FAST, TAP_BUTTON } from "@/lib/utils/spring";
 import type { Quote } from "@/types/quote";
 
@@ -13,6 +15,8 @@ type LeafMessageCardProps = {
   quote: Quote | null;
   open: boolean;
   isMobile: boolean;
+  /** tela em pe: a folha tambem fica em pe */
+  upright: boolean;
   reduceMotion: boolean;
   isFavorite: boolean;
   favoriteCount: number;
@@ -25,21 +29,6 @@ type LeafMessageCardProps = {
   onClose: () => void;
   onOpenFavorites: () => void;
 };
-
-const MESSAGE_FONTS = [
-  { family: "var(--font-display), Georgia, serif", size: 1.04, tracking: "0em", weight: 600 },
-  { family: "var(--font-display-alt), Georgia, serif", size: 0.94, tracking: "0.005em", weight: 500 },
-  { family: "var(--font-hand), cursive", size: 1.2, tracking: "0.01em", weight: 600 },
-] as const;
-
-function hashText(value: string) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash << 5) - hash + value.charCodeAt(index);
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
 
 /** Tenta usar a Web Share API; cai para clipboard se não suportada. */
 async function shareQuote(quote: Quote): Promise<"shared" | "copied" | "error"> {
@@ -63,6 +52,7 @@ export function LeafMessageCard({
   quote,
   open,
   isMobile,
+  upright,
   reduceMotion,
   isFavorite,
   favoriteCount,
@@ -75,17 +65,20 @@ export function LeafMessageCard({
   onClose,
   onOpenFavorites,
 }: LeafMessageCardProps) {
-  const font = MESSAGE_FONTS[quote ? hashText(quote.id) % MESSAGE_FONTS.length : 0];
+  // letra, cor, silhueta e nervuras: tudo sai da propria mensagem
+  const leaf = useMemo(() => (quote ? leafStyleFor(quote) : leafStyleAt(0)), [quote]);
+  const palette = useMemo(() => buildLeafPalette(leaf.hue, leaf.seed), [leaf]);
+  const { font } = leaf;
+  const { ink } = palette;
   const leafId = quote ? `leaf-${quote.id}` : "leaf-empty";
-  const ink = useMemo(() => leafInkColor(leafId), [leafId]);
 
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const shareFeedbackTimeout = useRef<number | null>(null);
 
-  const leafWidth = isMobile ? "min(138vh, 154vw)" : "min(88vw, 1320px)";
-  const textWidth = isMobile ? "min(72vw, 380px)" : "min(40vw, 620px)";
-  const textMarginLeft = isMobile ? "0" : "1.8%";
-  const textMarginTop = isMobile ? "0.8%" : "0.5%";
+  const leafWidth = upright ? LEAF_CARD_WIDTH.upright : LEAF_CARD_WIDTH.lying;
+  const textWidth = upright ? "min(66vw, 440px)" : "min(42vw, 90vh, 620px)";
+  const textMarginLeft = upright ? "0" : "1.8%";
+  const textMarginTop = upright ? "0.8%" : "0.5%";
 
   const dragControls = useDragControls();
   const handleDragEnd = useCallback(
@@ -140,17 +133,17 @@ export function LeafMessageCard({
             )}
 
             <div
-              className="relative flex items-center justify-center"
-              style={{ width: leafWidth, transform: isMobile ? "rotate(-90deg)" : undefined }}
+              className="relative flex shrink-0 items-center justify-center"
+              style={{ width: leafWidth, transform: upright ? "rotate(-90deg)" : undefined }}
             >
               <motion.div
                 className="w-full filter drop-shadow-[0_28px_52px_rgba(0,0,0,0.58)]"
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.54, rotate: isMobile ? 4 : -3 }}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.86, rotate: upright ? 3 : -2.5 }}
                 animate={{ opacity: 1, scale: 1, rotate: 0 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88 }}
                 transition={reduceMotion ? { duration: 0.2 } : { duration: 0.62, ease: [0.18, 1, 0.26, 1] }}
               >
-                <LeafSvg id={leafId} className="w-full" />
+                <LeafSvg id={leafId} style={leaf} className="w-full" />
               </motion.div>
             </div>
 
@@ -165,7 +158,8 @@ export function LeafMessageCard({
             >
               <span
                 aria-hidden
-                className="absolute inset-x-[-15%] inset-y-[-18%] rounded-full bg-[#FFFDF5]/28 blur-[44px]"
+                className="absolute inset-x-[-15%] inset-y-[-18%] rounded-full opacity-45 blur-[44px]"
+                style={{ background: palette.glow }}
               />
 
               <figcaption
@@ -184,13 +178,14 @@ export function LeafMessageCard({
                 className="relative px-2 antialiased"
                 style={{
                   color: ink,
-                  fontFamily: font.family,
+                  fontFamily: `var(${font.variable}), ${font.fallback}`,
+                  fontStyle: font.italic ? "italic" : "normal",
                   fontWeight: font.weight,
                   letterSpacing: font.tracking,
-                  fontSize: isMobile
-                    ? `calc(clamp(1.18rem, 4.8vw, 1.9rem) * ${font.size})`
-                    : `calc(clamp(1.5rem, 2.45vw, 2.65rem) * ${font.size})`,
-                  lineHeight: 1.42,
+                  fontSize: upright
+                    ? `calc(clamp(1.18rem, 4.9vw, 2.1rem) * ${font.size})`
+                    : `calc(clamp(1.12rem, min(2.45vw, 5vh), 2.65rem) * ${font.size})`,
+                  lineHeight: font.leading,
                   textWrap: "balance",
                   textRendering: "optimizeLegibility",
                   textShadow: "0 1px 2px rgba(255,255,255,0.8), 0 1px 14px rgba(255,255,255,0.25)",
@@ -245,7 +240,7 @@ export function LeafMessageCard({
                           }}
                           transition={SPRING_FAST}
                           className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: index < readCount ? ink : "rgba(120, 110, 95, 0.24)" }}
+                          style={{ backgroundColor: ink }}
                         />
                       ))}
                     </div>

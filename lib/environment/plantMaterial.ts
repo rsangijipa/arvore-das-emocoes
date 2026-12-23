@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { MEADOW_GLSL } from "@/lib/environment/meadow.glsl";
 import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 import { withTranslucentLights } from "@/lib/graphics/translucency";
+import { WIND_GUST_GLSL } from "@/lib/tree/windSway";
 
 /**
  * Plantas rasteiras: capim, flores e samambaias.
@@ -28,6 +29,7 @@ uniform float uGust;
 uniform float uReach;
 varying vec3 vPlantColor;
 varying float vPlantLift;
+${WIND_GUST_GLSL}
 `;
 
 const VERTEX_MAIN = /* glsl */ `
@@ -42,7 +44,9 @@ vec2 windDir = normalize(vec2(-1.0, 0.34));
 float wave = liveNoise(plantRoot.xz * 0.21 - windDir * uTime * 1.15) * 0.75
   + liveNoise(plantRoot.xz * 0.62 - windDir * uTime * 1.9) * 0.35;
 float flutter = sin(uTime * 3.4 + aPlant.x * 6.28 + position.x * 9.0) * 0.12;
-float lean = (wave * wave * 1.25 + flutter) * uGust * aPlant.z;
+// a mesma rajada que balanca a copa: o campo deita antes de a arvore responder
+float gust = windGust(plantRoot.xz, uTime);
+float lean = (wave * wave * (0.55 + 1.05 * gust) + flutter * (0.5 + gust)) * uGust * aPlant.z;
 vec3 push = inverse(mat3(instanceMatrix)) * vec3(windDir.x, 0.0, windDir.y);
 push = normalize(push) * lean * pow(plantHeight, 1.6);
 transformed += push;
@@ -108,6 +112,6 @@ export function createPlantMaterial(options: { meadow: boolean; glow: THREE.Colo
         reflectedLight.directDiffuse *= mix(1.0, rootShade, 0.75);`,
       );
   };
-  material.customProgramCacheKey = () => `plant-v1-${options.meadow}`;
+  material.customProgramCacheKey = () => `plant-v2-${options.meadow}`;
   return { material, uniforms };
 }
