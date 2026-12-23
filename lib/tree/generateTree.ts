@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { terrainHeight } from "@/lib/environment/terrain";
+
 /**
  * Gerador procedural da arvore.
  *
@@ -28,6 +30,10 @@ export type BranchSegment = {
   parentAttachRadius?: number;
   /** true quando o segmento e um galho lateral (nao continuacao apical nem tronco/raiz) */
   isLateral?: boolean;
+  /** continuacao apical deste eixo: a malha costura os dois num tubo so */
+  next?: BranchSegment;
+  /** este segmento ja e desenhado pelo eixo que o antecede */
+  isContinuation?: boolean;
 };
 
 export type LeafKind = "common" | "message";
@@ -77,7 +83,7 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 const MIN_RADIUS = 0.0045;
 const MIN_LENGTH = 0.09;
-const MAX_SEGMENTS = 1500;
+const MAX_SEGMENTS = 2200;
 
 type LevelPreset = {
   lateralsMin: number;
@@ -332,8 +338,7 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
           normal,
           scale: 0.8 + random() * 0.45,
           phase: random() * Math.PI * 2,
-          // 5 variantes comuns: larga, estreita, jovem, curvada, madura
-          // (ver COMMON_LEAF_VARIANTS em lib/tree/leafGeometry.ts)
+          // qual molde de raminho (ver SPRIG_VARIANTS em lib/tree/sprigs.ts)
           variant: Math.floor(random() * 5),
           exposure: 0,
           kind: "common",
@@ -353,9 +358,9 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     kind: BranchKind,
     parentAttachRadius?: number,
     isLateral?: boolean,
-  ) {
+  ): BranchSegment | undefined {
     if (segmentBudget <= 0 || radius < MIN_RADIUS || length < MIN_LENGTH) {
-      return;
+      return undefined;
     }
 
     segmentBudget -= 1;
@@ -400,7 +405,7 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.5);
     const radiusTop = Math.max(MIN_RADIUS * 0.4, radius * level.taper);
 
-    branches.push({
+    const segment: BranchSegment = {
       curve,
       radiusBottom: radius,
       radiusTop,
@@ -409,7 +414,8 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
       length,
       parentAttachRadius,
       isLateral,
-    });
+    };
+    branches.push(segment);
 
     // toda secao fina ganha folhas, inclusive a ponta da continuacao apical
     emitLeaves(curve, length, roll, radius, radiusTop);
@@ -420,7 +426,7 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
       length * level.continueRatio < MIN_LENGTH;
 
     if (terminal) {
-      return;
+      return segment;
     }
 
     // ---------------------------------------------------------- laterais
@@ -478,12 +484,9 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     }
 
     // -------------------------------------------------- continuacao apical
-    const tipPoint = curve.getPointAt(1);
-    const tipTangent = curve.getTangentAt(1).normalize();
-
-    growAxis(
-      tipPoint.addScaledVector(tipTangent, -radiusTop * 0.6),
-      tipTangent,
+    const continuation = growAxis(
+      curve.getPointAt(1),
+      curve.getTangentAt(1).normalize(),
       radiusTop,
       length * level.continueRatio * (0.9 + random() * 0.2),
       order,
@@ -492,6 +495,12 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
       undefined,
       false,
     );
+    if (continuation) {
+      continuation.isContinuation = true;
+      segment.next = continuation;
+    }
+
+    return segment;
   }
 
   // --------------------------------------------------------------- tronco
@@ -506,35 +515,38 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
     "trunk",
   );
 
-  // ------------------------------------------------------------ sapopemas
-  const rootCount = 4 + Math.floor(random() * 3);
+  // --------------------------------------------------------------- raizes
+  // raizes de superficie: saem do contraforte, serpenteiam rente ao terreno e
+  // mergulham na terra
+  const rootCount = 6 + Math.floor(random() * 3);
   const rootBaseRoll = random() * Math.PI * 2;
 
   for (let index = 0; index < rootCount; index += 1) {
-    const angle = rootBaseRoll + (index / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.42;
-    const outward = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const reach = options.trunkRadius * (2.3 + random() * 1.6);
+    const angle = rootBaseRoll + (index / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.5;
+    const reach = options.trunkRadius * (3.6 + random() * 3.4);
+    const radiusBottom = options.trunkRadius * (0.4 + random() * 0.16);
+    const steps = 8;
+    const points: THREE.Vector3[] = [];
+    let heading = angle;
+    let x = Math.cos(angle) * options.trunkRadius * 0.45;
+    let z = Math.sin(angle) * options.trunkRadius * 0.45;
 
-    const start = new THREE.Vector3(0, options.trunkRadius * (0.85 + random() * 0.6), 0);
-    const points = [start.clone()];
-    const position = start.clone();
-    const heading = outward.clone().addScaledVector(UP, -0.3).normalize();
-
-    const steps = 4;
-    for (let step = 1; step <= steps; step += 1) {
-      heading.addScaledVector(UP, -0.34);
-      heading.x += (random() - 0.5) * 0.18;
-      heading.z += (random() - 0.5) * 0.18;
-      heading.normalize();
-      position.addScaledVector(heading, reach / steps);
-      position.y = Math.max(position.y, -0.14);
-      points.push(position.clone());
+    for (let step = 0; step <= steps; step += 1) {
+      const t = step / steps;
+      const radius = radiusBottom * (1 - t * 0.86);
+      // comeca alta no tronco, corre meio enterrada e some no fim
+      const rise = options.trunkRadius * 0.95 * Math.pow(1 - t, 3.2);
+      const sink = radius * (0.1 + 0.5 * t) + 0.07 * Math.pow(t, 4);
+      points.push(new THREE.Vector3(x, terrainHeight(x, z) + rise - sink, z));
+      heading += (random() - 0.5) * 0.42;
+      x += (Math.cos(heading) * reach) / steps;
+      z += (Math.sin(heading) * reach) / steps;
     }
 
     roots.push({
-      curve: new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.6),
-      radiusBottom: options.trunkRadius * (0.48 + random() * 0.18),
-      radiusTop: options.trunkRadius * 0.11,
+      curve: new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.5),
+      radiusBottom,
+      radiusTop: radiusBottom * 0.14,
       depth: 0,
       kind: "root",
       length: reach,
@@ -570,9 +582,7 @@ export function generateTree(options: GenerateTreeOptions): TreeData {
   }
 
   // ------------------------------------------- selecao das folhas-mensagem
-  // o count é calculado dinamicamente com base no raio real da copa
-  const dynamicMessageCount = Math.max(6, Math.min(14, Math.round(crownRadius * 2.5)));
-  const messageLeaves = pickMessageLeaves(rawLeaves, dynamicMessageCount, random);
+  const messageLeaves = pickMessageLeaves(rawLeaves, options.messageLeafCount, random);
   const messageSources = new Set(messageLeaves.map((leaf) => leaf.position));
 
   const commonPool = rawLeaves.filter((leaf) => !messageSources.has(leaf.position));
@@ -634,8 +644,7 @@ function pickMessageLeaves(pool: LeafNode[], count: number, random: () => number
     normal: leaf.normal.clone(),
     kind: "message" as const,
     // folhas com mensagem sao visivelmente maiores
-    scale: leaf.scale * 1.65,
-    variant: 5,
+    scale: leaf.scale * 1.35,
   }));
 }
 

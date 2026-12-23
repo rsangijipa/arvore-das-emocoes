@@ -3,271 +3,242 @@ import * as THREE from "three";
 import { radiusAtParam, type BranchSegment } from "@/lib/tree/generateTree";
 
 /**
- * Constroi a madeira da arvore (tronco + galhos + sapopemas) como UMA unica
- * geometria mesclada com cores por vertice.
+ * Constroi a madeira da arvore (tronco + galhos + raizes) como UMA geometria.
  *
- * Detalhes que fazem diferenca visual:
- * - Frames de Frenet para tubos afilados, sem torcao artificial.
- * - Sapopemas/lobos na base do tronco (raiz alargada), nao um cilindro reto.
- * - Sulcos de casca deslocando os vertices no tronco e nos galhos grossos.
- * - Tampa na base do tronco e nas raizes para nao aparecer tubo oco.
+ * - Cada eixo e costurado do inicio a ponta: a continuacao apical nao e um tubo
+ *   novo encaixado no anterior, entao a casca corre sem emenda pelo tronco.
+ * - Frames de transporte paralelo (sem a torcao que o Frenet da em curvas em S).
+ * - Alargamento da base alinhado com as raizes reais, nao com lobos genericos.
+ * - UV proporcional ao raio: a placa da casca tem o mesmo desenho no tronco e no
+ *   galho, em vez de esticar.
+ * - Normais analiticas com a costura fechada: nenhum risco vertical no tronco.
  */
-
-const WOOD_DEEP = new THREE.Color("#3B2418");
-const WOOD_MID = new THREE.Color("#6A4630");
-const WOOD_LIGHT = new THREE.Color("#9C7551");
-const WOOD_YOUNG = new THREE.Color("#7C7248");
-const MOSS = new THREE.Color("#42502C");
-const LICHEN = new THREE.Color("#A8B08A");
-const BARK_CRACK = new THREE.Color("#241209");
 
 export type BarkQuality = {
   /** multiplicador de tesselacao (0.55 - 1) */
   detail: number;
 };
 
-/** hash 1D estavel para manchas de liquen e parasitas de casca */
-function hash1(n: number) {
-  const s = Math.sin(n * 127.1) * 43758.5453;
-  return s - Math.floor(s);
-}
+type Ring = {
+  point: THREE.Vector3;
+  tangent: THREE.Vector3;
+  radius: number;
+  /** distancia desde o inicio do eixo */
+  along: number;
+  depth: number;
+};
 
-/**
- * Sulcos de casca em multiplas oitavas (fBm analitico).
- * O tronco ganha estrias verticais profundas; galhos grossos herdam
- * uma versao comprimida das mesmas estrias, e os finos quase nada.
- */
-function barkNoise(theta: number, t: number, scale: number) {
-  return (
-    Math.sin(theta * scale + t * 9.5) * 0.5 +
-    Math.sin(theta * scale * 2.17 - t * 17.3) * 0.3 +
-    Math.sin(theta * scale * 4.3 + t * 31.1) * 0.2
-  );
-}
-
-function barkNoiseDetail(theta: number, t: number, scale: number) {
-  return (
-    barkNoise(theta, t, scale) * 0.72 +
-    Math.sin(theta * scale * 8.7 - t * 52.3) * 0.18 +
-    Math.sin(theta * scale * 17.3 + t * 97.7) * 0.1
-  );
-}
-
-type TubeResult = {
+type Buffers = {
   positions: number[];
   normals: number[];
   uvs: number[];
   colors: number[];
-  indices: number[];
   flex: number[];
+  moss: number[];
+  indices: number[];
 };
 
-/** transicao suave 0->1, sem quebra de derivada nas pontas (evita degrau visivel no colar) */
-function smoothstep(edge0: number, edge1: number, x: number) {
-  const v = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
-  return v * v * (3 - 2 * v);
+const TINT_OLD = new THREE.Color(1, 1, 1);
+const TINT_YOUNG = new THREE.Color(1.08, 0.98, 0.74);
+/** metros cobertos por uma repeticao da textura de casca */
+const BARK_TILE = 0.62;
+
+function collectRings(chain: BranchSegment[], detail: number): Ring[] {
+  const rings: Ring[] = [];
+  let along = 0;
+
+  chain.forEach((segment, index) => {
+    const thick = segment.kind === "trunk" || segment.depth <= 1;
+    const perMeter = segment.kind === "root" ? 16 : thick ? 15 : 11;
+    const steps = THREE.MathUtils.clamp(Math.round(segment.length * perMeter * detail), 3, 40);
+
+    for (let i = index === 0 ? 0 : 1; i <= steps; i += 1) {
+      const t = i / steps;
+      rings.push({
+        point: segment.curve.getPointAt(t),
+        tangent: segment.curve.getTangentAt(t).normalize(),
+        radius: radiusAtParam(segment.radiusBottom, segment.radiusTop, t),
+        along: along + segment.length * t,
+        depth: segment.depth,
+      });
+    }
+    along += segment.length;
+  });
+
+  return rings;
 }
 
-function buildTube(
-  segment: BranchSegment,
-  quality: BarkQuality,
+function radialSegmentsFor(chain: BranchSegment[], detail: number) {
+  const { kind, depth, radiusBottom } = chain[0];
+  if (kind === "trunk") return Math.max(14, Math.round(44 * detail));
+  if (kind === "root") return Math.max(7, Math.round(14 * detail));
+  if (radiusBottom > 0.05) return Math.max(9, Math.round(20 * detail));
+  if (depth <= 2) return Math.max(6, Math.round(11 * detail));
+  return detail > 0.7 ? 6 : 4;
+}
+
+function buildAxis(
+  chain: BranchSegment[],
+  detail: number,
   seedOffset: number,
   referenceRadius: number,
-  target: TubeResult,
+  rootAngles: number[],
+  out: Buffers,
 ) {
-  const { curve, radiusBottom, radiusTop, depth, kind, parentAttachRadius, isLateral } = segment;
+  const first = chain[0];
+  const isTrunk = first.kind === "trunk";
+  const isRoot = first.kind === "root";
+  const rings = collectRings(chain, detail);
+  const radial = radialSegmentsFor(chain, detail);
+  const vertexOffset = out.positions.length / 3;
+  const stride = radial + 1;
 
-  const isTrunk = kind === "trunk" && depth === 0;
-  const isRoot = kind === "root";
-  const thick = isTrunk || isRoot || depth <= 1;
-
-  const hasCollar = Boolean(isLateral && parentAttachRadius);
-  const collarSpan = 0.15;
-  const ellipsePhase = seedOffset * 5.1;
-
-  const radialBase = isTrunk ? 16 : isRoot ? 10 : depth <= 1 ? 10 : depth <= 2 ? 8 : 5;
-  const radialSegments = Math.max(4, Math.round(radialBase * quality.detail));
-
-  const curveLength = curve.getLength();
-  const tubularBase = THREE.MathUtils.clamp(Math.round(curveLength * (isTrunk ? 12 : 9)), 3, isTrunk ? 26 : 14);
-  const tubularSegments = Math.max(2, Math.round(tubularBase * quality.detail));
-
-  const frames = curve.computeFrenetFrames(tubularSegments, false);
-  const vertexOffset = target.positions.length / 3;
-
-  const point = new THREE.Vector3();
-  const normal = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const other = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const outward = new THREE.Vector3();
   const color = new THREE.Color();
 
-  // sapopemas: lobos verticais que somem subindo pelo tronco
-  const lobeCount = 5;
-  const lobePhase = seedOffset * 2.4;
+  const reference = Math.abs(rings[0].tangent.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  side.crossVectors(rings[0].tangent, reference).normalize();
 
-  for (let i = 0; i <= tubularSegments; i += 1) {
-    const t = i / tubularSegments;
-    curve.getPointAt(t, point);
+  const baseCircumference = 2 * Math.PI * rings[0].radius;
+  const repeatU = Math.max(1, Math.round(baseCircumference / BARK_TILE));
+  let v = seedOffset * 3.7;
 
-    let radius = radiusAtParam(radiusBottom, radiusTop, t);
+  for (let i = 0; i < rings.length; i += 1) {
+    const ring = rings[i];
+    if (i > 0) {
+      const previous = rings[i - 1];
+      rotation.setFromUnitVectors(previous.tangent, ring.tangent);
+      side.applyQuaternion(rotation);
+      side.addScaledVector(ring.tangent, -side.dot(ring.tangent)).normalize();
+      const tile = Math.max(0.15, (2 * Math.PI * ring.radius) / repeatU);
+      v += (ring.along - previous.along) / tile;
+    }
+    other.crossVectors(ring.tangent, side).normalize();
 
-    if (isTrunk) {
-      // alargamento da base (raiz que abre para o solo)
-      radius *= 1 + 0.85 * Math.pow(1 - t, 6);
+    let radius = ring.radius;
+    if (first.isLateral && first.parentAttachRadius) {
+      // colar do galho: engrossa so junto ao pai e some em poucos centimetros
+      const swell = 1 + 0.85 * Math.exp(-ring.along / (first.parentAttachRadius * 1.25 + 0.004));
+      radius = Math.min(radius * swell, Math.max(radius, first.parentAttachRadius * 0.94));
     }
 
-    if (hasCollar && t < collarSpan) {
-      // colar de fusao com o pai: infla a base do lateral e funde suavemente
-      // ate o raio normal do proprio galho (smoothstep evita degrau na costura)
-      const collarRadius = (parentAttachRadius as number) * 0.9;
-      const blend = smoothstep(0, collarSpan, t);
-      radius = collarRadius + (radius - collarRadius) * blend;
-    }
+    const thickness = THREE.MathUtils.clamp(ring.radius / referenceRadius, 0, 1);
+    const flex = isRoot ? 0 : THREE.MathUtils.lerp(1.6, 0.2, Math.pow(thickness, 0.6));
+    const young = THREE.MathUtils.clamp(1 - ring.radius / 0.035, 0, 1);
+    color.copy(TINT_OLD).lerp(TINT_YOUNG, young);
 
-    const frameNormal = frames.normals[i];
-    const frameBinormal = frames.binormals[i];
-
-    for (let j = 0; j <= radialSegments; j += 1) {
-      const u = j / radialSegments;
+    for (let j = 0; j <= radial; j += 1) {
+      const u = (j % radial) / radial;
       const theta = u * Math.PI * 2;
-      const cos = Math.cos(theta);
-      const sin = Math.sin(theta);
+      outward
+        .copy(side)
+        .multiplyScalar(Math.cos(theta))
+        .addScaledVector(other, Math.sin(theta));
 
-      normal.set(
-        frameNormal.x * cos + frameBinormal.x * sin,
-        frameNormal.y * cos + frameBinormal.y * sin,
-        frameNormal.z * cos + frameBinormal.z * sin,
-      );
-
-      let localRadius = radius;
-
+      let local = radius;
       if (isTrunk) {
-        // lobos das sapopemas
-        const lobe = 0.5 + 0.5 * Math.cos(theta * lobeCount + lobePhase);
-        localRadius *= 1 + 0.34 * lobe * Math.pow(1 - t, 4.2);
-
-        // secao transversal levemente eliptica, para quebrar a simetria de tubo perfeito
-        localRadius *= 1 + 0.05 * Math.cos(theta * 2 + ellipsePhase);
-      }
-
-      let groove = 0;
-      if (thick) {
-        const amplitude = (isTrunk ? 0.055 : 0.038) * radius * (1 - t * 0.5);
-        const baseScale = isTrunk ? 7 : 5;
-        groove =
-          barkNoiseDetail(theta, t + seedOffset, baseScale) * amplitude * 0.82 +
-          // fissuras finas e irregulares (quebras verticais de casca)
-          hash1(Math.floor(theta * baseScale * 2.1) * 0.113 + Math.floor((t + seedOffset) * 24)) *
-            amplitude *
-            0.18;
-        localRadius += groove;
-      }
-
-      target.positions.push(
-        point.x + normal.x * localRadius,
-        point.y + normal.y * localRadius,
-        point.z + normal.z * localRadius,
-      );
-      target.normals.push(normal.x, normal.y, normal.z);
-      target.uvs.push(u, t * curveLength * 1.6);
-
-      // vento hierarquico: raio estrutural (sem groove/elipse) contra o raio
-      // do tronco define o quanto ESTE ponto flexiona alem da altura sozinha —
-      // tronco fica perto de 0.2 (rigido), raminhos finos chegam a ~1.6
-      const thickness = THREE.MathUtils.clamp(radius / referenceRadius, 0, 1);
-      const flexBoost = THREE.MathUtils.lerp(1.6, 0.2, Math.pow(thickness, 0.6));
-      target.flex.push(flexBoost);
-
-      // -------------------------------------------------------- cor
-      const heightMix = THREE.MathUtils.clamp(t, 0, 1);
-      if (depth <= 1) {
-        color.copy(WOOD_DEEP).lerp(WOOD_MID, heightMix);
-      } else {
-        color.copy(WOOD_MID).lerp(WOOD_YOUNG, THREE.MathUtils.clamp((depth - 1) / 3, 0, 1));
-      }
-
-      // luz batendo nas cristas da casca, sombra nos sulcos profundos
-      const grooveShade = thick ? THREE.MathUtils.clamp(groove / (radius * 0.05 + 1e-5), -1, 1) : 0;
-      color.lerp(WOOD_LIGHT, Math.max(0, grooveShade) * 0.38);
-      color.lerp(BARK_CRACK, Math.max(0, -grooveShade) * 0.44);
-
-      // manchas de liquen seco nos galhos e tronco medio
-      if (depth <= 2 && t > 0.25 && t < 0.85) {
-        const patchNoise =
-          Math.sin(theta * 4 + t * 14 + seedOffset * 3) * Math.cos(theta * 3 - t * 18);
-        if (patchNoise > 0.48) {
-          const lichenIntensity = (patchNoise - 0.48) * 1.8;
-          color.lerp(LICHEN, Math.min(0.42, lichenIntensity));
+        const height = Math.max(0, ring.point.y);
+        const angle = Math.atan2(outward.z, outward.x);
+        // base alargada; cada raiz puxa um contraforte do tronco
+        let buttress = 0;
+        for (const rootAngle of rootAngles) {
+          buttress += Math.pow(Math.max(0, Math.cos(angle - rootAngle)), 7);
         }
+        local *= 1 + 0.42 * Math.exp(-height / 0.26) + Math.min(1.1, buttress) * 0.62 * Math.exp(-height / 0.3);
+        // tronco velho nao e cilindrico: caneluras largas que se perdem na altura
+        const fluting =
+          Math.sin(theta * 3 + ring.along * 0.9 + seedOffset) * 0.034 +
+          Math.sin(theta * 5 - ring.along * 1.6 + 1.7) * 0.022 +
+          Math.sin(theta * 2 + ring.along * 2.3) * 0.026;
+        local *= 1 + fluting;
+      } else if (ring.radius > 0.012) {
+        local *=
+          1 +
+          Math.sin(theta * 2 + ring.along * 5.1 + seedOffset * 9) * 0.045 +
+          Math.sin(theta * 3 - ring.along * 8.3) * 0.03;
       }
 
-      // musgo no pe da arvore e nas raizes
-      const worldY = point.y;
-      const mossAmount = isRoot ? 0.45 : THREE.MathUtils.clamp(1 - worldY / 0.65, 0, 1) * 0.38;
-      if (mossAmount > 0) {
-        color.lerp(MOSS, mossAmount * (0.45 + 0.55 * Math.max(0, normal.y)));
-      }
+      out.positions.push(
+        ring.point.x + outward.x * local,
+        ring.point.y + outward.y * local,
+        ring.point.z + outward.z * local,
+      );
+      out.uvs.push((j / radial) * repeatU, v);
+      out.colors.push(color.r, color.g, color.b);
+      out.flex.push(flex);
 
-      target.colors.push(color.r, color.g, color.b);
+      const damp = isRoot ? 0.9 : THREE.MathUtils.clamp(1 - ring.point.y / 1.05, 0, 1);
+      const shelter = 0.35 + 0.65 * Math.max(0, outward.y) + 0.28 * Math.max(0, -outward.z);
+      const upperLimb = !isRoot && ring.radius > 0.03 ? Math.max(0, outward.y) * 0.34 : 0;
+      out.moss.push(THREE.MathUtils.clamp(damp * shelter + upperLimb, 0, 1));
     }
   }
 
-  for (let i = 0; i < tubularSegments; i += 1) {
-    for (let j = 0; j < radialSegments; j += 1) {
-      const a = vertexOffset + (radialSegments + 1) * i + j;
-      const b = vertexOffset + (radialSegments + 1) * (i + 1) + j;
-      const c = vertexOffset + (radialSegments + 1) * (i + 1) + j + 1;
-      const d = vertexOffset + (radialSegments + 1) * i + j + 1;
-
-      target.indices.push(a, b, d, b, c, d);
+  // normais pela malha ja deformada, com a costura compartilhada
+  const at = (i: number, j: number, target: THREE.Vector3) => {
+    const index = (vertexOffset + i * stride + (((j % radial) + radial) % radial)) * 3;
+    return target.set(out.positions[index], out.positions[index + 1], out.positions[index + 2]);
+  };
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  for (let i = 0; i < rings.length; i += 1) {
+    for (let j = 0; j <= radial; j += 1) {
+      at(i, j + 1, a).sub(at(i, j - 1, b));
+      at(Math.min(rings.length - 1, i + 1), j, c).sub(at(Math.max(0, i - 1), j, d));
+      a.cross(c).normalize();
+      out.normals.push(a.x, a.y, a.z);
     }
   }
 
-  // tampa na base do tronco / ponta enterrada das raizes
-  if (isTrunk || isRoot) {
-    const capT = isTrunk ? 0 : 1;
-    const ringStart = vertexOffset + (isTrunk ? 0 : (radialSegments + 1) * tubularSegments);
-    const center = curve.getPointAt(capT);
-    const centerIndex = target.positions.length / 3;
-
-    target.positions.push(center.x, center.y - (isTrunk ? 0.12 : 0), center.z);
-    target.normals.push(0, isTrunk ? -1 : 1, 0);
-    target.uvs.push(0.5, 0.5);
-    target.colors.push(WOOD_DEEP.r, WOOD_DEEP.g, WOOD_DEEP.b);
-    target.flex.push(0.2);
-
-    for (let j = 0; j < radialSegments; j += 1) {
-      if (isTrunk) {
-        target.indices.push(centerIndex, ringStart + j + 1, ringStart + j);
-      } else {
-        target.indices.push(centerIndex, ringStart + j, ringStart + j + 1);
-      }
+  for (let i = 0; i < rings.length - 1; i += 1) {
+    for (let j = 0; j < radial; j += 1) {
+      const p = vertexOffset + stride * i + j;
+      const q = p + stride;
+      out.indices.push(p, p + 1, q, p + 1, q + 1, q);
     }
   }
 }
 
-export function buildBarkGeometry(
-  segments: BranchSegment[],
-  quality: BarkQuality,
-): THREE.BufferGeometry | null {
+export function buildBarkGeometry(segments: BranchSegment[], quality: BarkQuality): THREE.BufferGeometry | null {
   if (segments.length === 0) {
     return null;
   }
 
-  const target: TubeResult = { positions: [], normals: [], uvs: [], colors: [], indices: [], flex: [] };
+  const out: Buffers = { positions: [], normals: [], uvs: [], colors: [], flex: [], moss: [], indices: [] };
+  const referenceRadius = segments.reduce((max, segment) => Math.max(max, segment.radiusBottom), 0.01);
+  const rootAngles = segments
+    .filter((segment) => segment.kind === "root")
+    .map((segment) => {
+      const end = segment.curve.getPoint(0.4);
+      return Math.atan2(end.z, end.x);
+    });
 
-  const referenceRadius = Math.max(0.01, ...segments.map((segment) => segment.radiusBottom));
-
-  for (let index = 0; index < segments.length; index += 1) {
-    buildTube(segments[index], quality, (index % 17) * 0.37, referenceRadius, target);
+  let axis = 0;
+  for (const segment of segments) {
+    if (segment.isContinuation) {
+      continue;
+    }
+    const chain: BranchSegment[] = [];
+    for (let cursor: BranchSegment | undefined = segment; cursor; cursor = cursor.next) {
+      chain.push(cursor);
+    }
+    buildAxis(chain, quality.detail, (axis % 17) * 0.37, referenceRadius, rootAngles, out);
+    axis += 1;
   }
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(target.positions, 3));
-  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(target.normals, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(target.uvs, 2));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(target.colors, 3));
-  geometry.setAttribute("aFlex", new THREE.Float32BufferAttribute(target.flex, 1));
-  geometry.setIndex(target.indices);
-  geometry.computeVertexNormals();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(out.positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(out.normals, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(out.uvs, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(out.colors, 3));
+  geometry.setAttribute("aFlex", new THREE.Float32BufferAttribute(out.flex, 1));
+  geometry.setAttribute("aMoss", new THREE.Float32BufferAttribute(out.moss, 1));
+  geometry.setIndex(out.indices);
   geometry.computeBoundingSphere();
 
   return geometry;

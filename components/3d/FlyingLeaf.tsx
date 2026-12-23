@@ -7,8 +7,7 @@ import * as THREE from "three";
 import type { LeafNode } from "@/lib/tree/generateTree";
 import { createLeafDetailTexture, messageLeafTone } from "@/lib/tree/leafArtwork";
 import { createHeroLeafGeometry } from "@/lib/tree/leafGeometry";
-import { createLeafMaterial, updateSunDirection, type LeafMaterialResult } from "@/lib/tree/leafMaterial";
-import { SUN_POSITION } from "@/lib/theme/scene-tokens";
+import { createLeafMaterial, type LeafMaterialResult } from "@/lib/tree/leafMaterial";
 
 export type FlyingLeafPhase = "idle" | "flying" | "held" | "returning";
 
@@ -103,9 +102,7 @@ export function FlyingLeaf({
       subsurfaceColor: "#F6EAB6",
       subsurfaceIntensity: 1.4,
       roughness: 0.5,
-      vertexColors: true,
       windStrength: 0.012,
-      cacheKey: "leaf-hero-v2",
       emissive: "#2A2110",
       emissiveIntensity: 0.45,
     });
@@ -116,9 +113,10 @@ export function FlyingLeaf({
 
     // mesmas nervuras do cartao vetorial: a folha nao pode trocar de desenho
     // no meio do salto
-    const texture = createLeafDetailTexture(512);
+    const texture = createLeafDetailTexture(1024);
     if (texture) {
       material.material.map = texture;
+      texture.anisotropy = 8;
       material.material.needsUpdate = true;
     }
 
@@ -132,6 +130,7 @@ export function FlyingLeaf({
     return () => {
       assets.geometry.dispose();
       assets.material.material.dispose();
+      assets.material.depthMaterial.dispose();
       assets.texture?.dispose();
     };
   }, [assets]);
@@ -212,7 +211,6 @@ export function FlyingLeaf({
 
     const time = state.clock.elapsedTime;
     leafMaterial.uniforms.uTime.value = time;
-    updateSunDirection(leafMaterial.uniforms.uSunDirView.value, SUN_POSITION, camera);
 
     // ---------------------------------------------- destino diante da camera
     const perspective = camera as THREE.PerspectiveCamera;

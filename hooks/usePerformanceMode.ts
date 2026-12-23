@@ -2,9 +2,13 @@
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 
+import { readPinnedProfile } from "@/lib/utils/scene-params";
 import type { QualityProfile } from "@/types/performance";
 
 function detectProfile(): QualityProfile {
+  const pinned = readPinnedProfile();
+  if (pinned) return pinned;
+
   const browserNavigator = navigator as Navigator & { deviceMemory?: number };
   const memory = browserNavigator.deviceMemory ?? 4;
   const cores = navigator.hardwareConcurrency ?? 4;
@@ -39,6 +43,10 @@ function getServerSnapshot(): QualityProfile {
   return "medium";
 }
 
+function getPinned() {
+  return readPinnedProfile() !== null;
+}
+
 /** sem assinatura: o valor e medido uma vez e nunca muda sozinho */
 function subscribe() {
   return () => {};
@@ -52,6 +60,9 @@ function subscribe() {
 export function usePerformanceMode() {
   const detectedProfile = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
+  /** perfil escolhido na URL: o observador de FPS nao mexe nele */
+  const pinned = useSyncExternalStore(subscribe, getPinned, () => false);
+
   // rebaixamento manual (o observador de FPS pode sugerir um perfil menor)
   const [override, setOverride] = useState<QualityProfile | null>(null);
 
@@ -59,5 +70,5 @@ export function usePerformanceMode() {
     setOverride(profile);
   }, []);
 
-  return { profile: override ?? detectedProfile, setProfile };
+  return { profile: override ?? detectedProfile, pinned, setProfile };
 }

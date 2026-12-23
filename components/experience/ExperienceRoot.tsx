@@ -23,6 +23,7 @@ import { fetchQuotesByTheme } from "@/lib/client/quote-api";
 import { createTreeSeed, MESSAGE_LEAF_COUNT } from "@/lib/theme/scene-tokens";
 import type { SceneVariant } from "@/lib/theme/scene-variant";
 import { saveFavorites } from "@/lib/utils/local-favorites";
+import { readPinnedSeed } from "@/lib/utils/scene-params";
 import { INTRO_STORAGE_KEY, migrateLegacyStorage } from "@/lib/utils/storage";
 import type { TreeSceneApi } from "@/components/3d/TreeScene";
 import { useQuoteStore } from "@/store/useQuoteStore";
@@ -62,7 +63,7 @@ export function ExperienceRoot() {
   const sessionId = useSessionId();
   const emotionalSession = useEmotionalSession(sessionId);
   useFavoritesSync(sessionId);
-  const { profile, setProfile } = usePerformanceMode();
+  const { profile, pinned: qualityPinned, setProfile } = usePerformanceMode();
   const reduceMotion = useReducedMotionPreference();
 
   const [isMobile, setIsMobile] = useState(false);
@@ -118,7 +119,7 @@ export function ExperienceRoot() {
   // -------------------------------------------------------------- bootstrap
   useEffect(() => {
     migrateLegacyStorage();
-    setTreeSeed(createTreeSeed());
+    setTreeSeed(readPinnedSeed() ?? createTreeSeed());
   }, []);
 
   useEffect(() => {
@@ -489,6 +490,7 @@ export function ExperienceRoot() {
           <TreeScene
             seed={treeSeed}
             qualityProfile={qualityProfile}
+            qualityPinned={qualityPinned}
             isMobile={isMobile}
             reduceMotion={reduceMotion}
             sensoryMode={sensoryMode}
