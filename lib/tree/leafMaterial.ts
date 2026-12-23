@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { ATMOSPHERE, attachAtmosphere } from "@/lib/graphics/atmosphere";
+import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 import { withTranslucentLights } from "@/lib/graphics/translucency";
 import { WIND_FIELD_GLSL } from "@/lib/tree/windSway";
 
@@ -205,6 +205,3 @@ export function createLeafMaterial(options: {
 
   return { material, depthMaterial, uniforms };
 }
-
-/** reexporta para quem so precisa saber de onde vem o sol */
-export const SUN_DIRECTION = ATMOSPHERE.uniforms.uSunDir.value;
