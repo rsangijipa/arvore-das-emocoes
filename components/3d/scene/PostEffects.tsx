@@ -4,6 +4,8 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three
 import { EffectPass, ToneMappingMode, type EffectComposer as EffectComposerImpl } from "postprocessing";
 import { useCallback } from "react";
 
+import { clampOcclusionEdges } from "@/lib/graphics/occlusionEdges";
+
 /**
  * Acabamento fotografico do perfil alto: oclusao de ambiente (contato entre
  * folhas, raizes e solo), brilho do que passa do branco e vinheta discreta. O
@@ -16,10 +18,13 @@ export default function PostEffects() {
       if (pass instanceof EffectPass) pass.dithering = true;
     });
   }, []);
+  const configureOcclusion = useCallback((pass: object | null) => {
+    if (pass) clampOcclusionEdges(pass);
+  }, []);
 
   return (
     <EffectComposer ref={configure} multisampling={4}>
-      <N8AO halfRes aoRadius={0.75} distanceFalloff={0.9} intensity={2.1} quality="medium" />
+      <N8AO ref={configureOcclusion} halfRes aoRadius={0.75} distanceFalloff={0.9} intensity={2.1} quality="medium" />
       <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.3} intensity={0.42} radius={0.72} />
       <Vignette offset={0.32} darkness={0.42} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
