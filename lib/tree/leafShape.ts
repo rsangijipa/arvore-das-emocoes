@@ -69,6 +69,18 @@ export function leafHalfWidth(shape: LeafShape, t: number, side: 1 | -1) {
   return width;
 }
 
+/**
+ * Quanto da folha serve para texto quando ela esta em pe: a parte mais estreita da
+ * faixa central, menos uma margem. Fracao do comprimento do desenho (1600).
+ */
+export function leafReadingWidth(shape: LeafShape) {
+  let narrowest = Infinity;
+  for (let t = 0.3; t <= 0.6; t += 0.02) {
+    narrowest = Math.min(narrowest, leafHalfWidth(shape, t, 1) + leafHalfWidth(shape, t, -1));
+  }
+  return (narrowest * 0.87) / 1600;
+}
+
 /** recuo da base: na folha cordada os lobulos passam para tras do peciolo */
 function baseSetback(shape: LeafShape, t: number) {
   return t < LOBE_END ? -PROFILES[shape].base * Math.sin((Math.PI * t) / LOBE_END) * SPAN : 0;

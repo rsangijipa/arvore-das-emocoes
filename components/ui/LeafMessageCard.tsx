@@ -7,6 +7,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { LeafSvg } from "@/components/ui/LeafSvg";
 import { LEAF_CARD_FOUND_LABEL, themeLabel, toneLabel } from "@/data/labels";
 import { buildLeafPalette, LEAF_CARD_WIDTH } from "@/lib/tree/leafArtwork";
+import { leafReadingWidth } from "@/lib/tree/leafShape";
 import { leafStyleAt, leafStyleFor } from "@/lib/tree/leafStyle";
 import { SPRING_FAST, TAP_BUTTON } from "@/lib/utils/spring";
 import type { Quote } from "@/types/quote";
@@ -76,7 +77,10 @@ export function LeafMessageCard({
   const shareFeedbackTimeout = useRef<number | null>(null);
 
   const leafWidth = upright ? LEAF_CARD_WIDTH.upright : LEAF_CARD_WIDTH.lying;
-  const textWidth = upright ? "min(66vw, 440px)" : "min(42vw, 90vh, 620px)";
+  // em pe, quem limita a linha e a largura daquela folha, nao a da tela
+  const textWidth = upright
+    ? `min(66vw, 440px, calc(${LEAF_CARD_WIDTH.upright} * ${leafReadingWidth(leaf.shape).toFixed(3)}))`
+    : "min(42vw, 90vh, 620px)";
   const textMarginLeft = upright ? "0" : "1.8%";
   const textMarginTop = upright ? "0.8%" : "0.5%";
 
@@ -255,7 +259,7 @@ export function LeafMessageCard({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
               transition={{ duration: 0.35, delay: 0.52, ease: "easeOut" }}
-              className="pointer-events-auto absolute inset-x-0 bottom-[max(0.9rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5 px-4"
+              className="pointer-events-auto absolute inset-x-0 bottom-[max(0.9rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5 px-4 max-[380px]:px-2"
             >
               <div className="min-h-[18px]" aria-live="polite">
                 <AnimatePresence>
@@ -348,7 +352,7 @@ function ControlButton({
       aria-pressed={ariaPressed}
       aria-label={label}
       whileHover={disabled ? undefined : { background: "rgba(255,255,255,0.1)" }}
-      className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[10px] font-bold tracking-[0.07em] uppercase transition-colors sm:h-9 sm:px-3.5 sm:text-[10.5px] sm:tracking-[0.08em] ${
+      className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[10px] font-bold tracking-[0.07em] uppercase transition-colors max-[480px]:px-2.5 max-[480px]:tracking-[0.04em] max-[380px]:px-2 sm:h-9 sm:px-3.5 sm:text-[10.5px] sm:tracking-[0.08em] ${
         disabled
           ? "cursor-not-allowed text-white/25"
           : active

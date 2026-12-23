@@ -17,7 +17,11 @@ Tudo o que aparece é gerado em tempo real: nenhum modelo, foto ou textura é ba
 - **Texturas PBR assadas na GPU** (`lib/graphics/surfaceTextures.ts`): cada superfície nasce de um mapa de altura, do qual saem a cor e o normal map.
 - **Nuvens volumétricas** (`lib/graphics/cloudBaker.ts`) assadas em ladrilhos, um pedaço por quadro.
 - **Relevo** (`lib/environment/terrain.ts`): `terrainHeight(x, z)` é a fonte única de altura. Capim, pedras, flores, floresta e câmera perguntam para ela, por isso nada flutua.
-- **Árvore** (`lib/tree/`): ramificação que obedece a um envelope de copa, casca contínua e raminhos com várias folhas translúcidas.
+- **Árvore** (`lib/tree/`): ramificação que obedece a um envelope de copa, casca contínua e raminhos com várias folhas translúcidas. Nos perfis alto e médio a casca tem profundidade real (`barkRelief.glsl.ts`): o raio de visão desce pelas fissuras e cada placa faz sombra na vizinha.
+- **Uma folha por mensagem** (`lib/tree/leafStyle.ts`): fonte, cor, contorno e nervuras saem do próprio texto, então a mesma mensagem volta sempre na mesma folha. A folha 3D e o cartão SVG usam o mesmo desenho (`leafShape.ts`).
+- **Lago com reflexo real** (`lib/environment/waterReflection.ts`): a paisagem é desenhada de novo vista por baixo da água. Só entra no espelho o que estiver na camada `REFLECTED_MASK`.
+- **Vale habitado**: píer, barco, banco e cabana (`shoreGeometry.ts`), juncos, ninfeias e cisnes (`waterPlants.ts`), tronco caído, fungos e samambaias (`forestFloor.ts`), cachoeira e balões (`horizonGeometry.ts`). Os lugares fixos ficam em `landmarks.ts`; o capim e a floresta consultam o mesmo arquivo para não nascer na trilha nem na cabana.
+- **Ar**: bruma do lago, fumaça e borrifo (`lib/graphics/vapor.ts`), feixes de sol pela copa (`SunShafts.tsx`), pólen, sementes de dente-de-leão e vagalumes (`AirLife.tsx`).
 - **Floresta por impostores** (`lib/environment/forestImpostor.ts`): árvores 3D desenhadas uma vez num atlas com normais e reiluminadas a cada quadro.
 
 ### Perfis de qualidade
@@ -33,12 +37,12 @@ Exemplo: `/?qualidade=alta&semente=7`
 
 ### Modos sensoriais
 
-- **Completo**: vento, bichos, pólen de dia, vagalumes à noite.
+- **Completo**: vento, bichos, pólen e sementes de dia, vagalumes à noite, bruma e feixes de sol.
 - **Calmo**: vento a 45% e cerca de um terço dos bichos e partículas.
-- **Mínimo**: cena parada, sem partículas nem animais.
-- `prefers-reduced-motion` do sistema também retira animais, partículas e giro da câmera.
+- **Mínimo**: cena parada, sem partículas, vapores nem animais; barco, balões e cachoeira ficam imóveis.
+- `prefers-reduced-motion` do sistema também retira animais, partículas, vapores e giro da câmera.
 
-Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos), bem abaixo do limite de três lampejos por segundo da WCAG 2.3.1.
+Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos), bem abaixo do limite de três lampejos por segundo da WCAG 2.3.1. Lampião, feixes de sol e balões acesos só oscilam de leve, em ciclos de vários segundos.
 
 ## Arquitetura implementada
 

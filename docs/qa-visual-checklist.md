@@ -23,6 +23,12 @@ Rodar antes de demos e releases. Use `?qualidade=alta|media|leve` para fixar o p
 - Árvores distantes não têm contorno claro nem escuro ao redor da copa.
 - Capim, pedras, flores, cogumelos e arbustos tocam o chão, sem flutuar.
 - A borda do campo de capim some aos poucos, sem linha visível.
+- O lago espelha margem, cabana, balões e céu, e o reflexo acompanha a câmera.
+- Nada nasce em cima da trilha nem dentro da cabana.
+- Tronco caído, banco e cabana assentam no chão, com sombra de contato.
+- Ao entardecer e à noite acendem lampião, janelas da cabana e balões; de dia ficam apagados.
+- Com o sol baixo de frente, os feixes de luz somem em vez de virar riscos brilhantes.
+- A cachoeira aparece inteira no penhasco, sem pedaços engolidos pela montanha.
 
 ## Vida na cena
 
@@ -30,6 +36,7 @@ Rodar antes de demos e releases. Use `?qualidade=alta|media|leve` para fixar o p
 - À noite: vagalumes no lugar deles, com pulso lento e fora de sincronia.
 - Com uma mensagem aberta, bichos e partículas se recolhem.
 - Modo Calmo reduz o movimento; modo Mínimo deixa a cena parada e sem animais.
+- Cisnes nadam sem atravessar píer nem barco.
 
 ## Folhas com mensagem
 
@@ -38,6 +45,8 @@ Rodar antes de demos e releases. Use `?qualidade=alta|media|leve` para fixar o p
 - Clicar: a folha **se solta**, rodopia e voa até a frente da câmera.
 - A folha 3D se dissolve e o cartão SVG assume, sem salto de tamanho.
 - A mensagem aparece legível sobre a folha, com fundo mais escuro.
+- Folhas diferentes trazem fonte, cor, contorno e nervuras diferentes; o contraste do texto é o mesmo em todas.
+- Reabrir a mesma mensagem (ou um favorito) mostra a mesma folha.
 - Fechar: a folha volta para a copa, agora em tom apagado (lida).
 - Clicar em "Outra folha": uma folha ainda não lida é sorteada.
 - Abrir um favorito, fechar e abrir de novo: "Outra folha" continua ativa.

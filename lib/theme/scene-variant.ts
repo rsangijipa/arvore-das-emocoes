@@ -92,7 +92,7 @@ export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
     fogDensity: 0.002,
     fogFalloff: 0.03,
     valleyMist: 0.2,
-    ambientIntensity: 0.95,
+    ambientIntensity: 1.16,
     fillIntensity: 0.45,
     leafEmissiveBoost: 0,
     toneMappingExposure: 0.98,
