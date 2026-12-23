@@ -46,12 +46,18 @@ export function World(props: WorldProps) {
   );
 }
 
-function frameTree(tree: TreeData, isMobile: boolean): Framing {
+/** metade do campo de visao vertical (38 graus), ver TreeScene */
+const HALF_VIEW = Math.tan(THREE.MathUtils.degToRad(19));
+
+/** a proporcao da tela decide a distancia: em retrato a copa tambem precisa caber */
+function frameTree(tree: TreeData, aspect: number): Framing {
   const height = Math.max(2.5, tree.height);
   const radius = Math.max(1.4, tree.crownRadius);
+  const base = Math.max(height * 1.5, radius * 2.7) * 1.12;
+  const toFitCrown = (radius * 0.86) / (HALF_VIEW * aspect);
   return {
     height,
-    distance: Math.max(height * 1.5, radius * 2.7) * (isMobile ? 1.34 : 1.12),
+    distance: THREE.MathUtils.clamp(toFitCrown, base, base * 1.75),
     targetY: height * 0.46,
     cameraY: height * 0.44,
   };
@@ -76,7 +82,9 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
       }),
     [quality.branchOrder, quality.leafDensity, quality.sprigCount, seed],
   );
-  const framing = useMemo(() => frameTree(tree, isMobile), [isMobile, tree]);
+  // arredondado: a barra do navegador movel nao pode reenquadrar a cena
+  const aspect = useThree(({ size }) => Math.round((size.width / Math.max(1, size.height)) * 5) / 5 || 0.4);
+  const framing = useMemo(() => frameTree(tree, aspect), [aspect, tree]);
 
   const flow = useLeafFlow({ ...props, leafCount: tree.messageLeaves.length });
   const busy = flow.phase !== "idle";

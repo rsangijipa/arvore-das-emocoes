@@ -28,6 +28,8 @@ type CameraRigProps = {
 
 /** folga minima entre a camera e o terreno */
 const GROUND_CLEARANCE = 0.55;
+/** alem disto a camera entraria no bosque, onde as arvores sao planas */
+const CLEARING = 27;
 
 function easeOutCubic(t: number) {
   return 1 - Math.pow(1 - t, 3);
@@ -37,6 +39,7 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
   const { camera } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const introRef = useRef({ seed, progress: 0 });
+  const distanceRef = useRef(framing.distance);
 
   useFrame((_, delta) => {
     const intro = introRef.current;
@@ -48,10 +51,17 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
     const controls = controlsRef.current;
     if (!controls) return;
 
+    // o celular girou: mantem o angulo e so recompoe a distancia
+    if (distanceRef.current !== framing.distance) {
+      const ratio = framing.distance / distanceRef.current;
+      distanceRef.current = framing.distance;
+      camera.position.sub(controls.target).multiplyScalar(ratio).add(controls.target);
+    }
+
     if (introActive && intro.progress < 1) {
       intro.progress = Math.min(1, intro.progress + delta / (reduceMotion ? 0.6 : 2.6));
       const t = easeOutCubic(intro.progress);
-      const distance = THREE.MathUtils.lerp(framing.distance * 1.85, framing.distance, t);
+      const distance = THREE.MathUtils.lerp(Math.min(CLEARING, framing.distance * 1.85), framing.distance, t);
       const angle = -0.55 + t * 0.55;
       camera.position.set(
         Math.sin(angle) * distance,
@@ -90,7 +100,7 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
       rotateSpeed={isMobile ? 0.55 : 0.75}
       zoomSpeed={0.7}
       minDistance={framing.distance * 0.42}
-      maxDistance={framing.distance * 1.75}
+      maxDistance={Math.min(CLEARING, framing.distance * 1.75)}
       minPolarAngle={0.35}
       maxPolarAngle={Math.PI * 0.535}
     />

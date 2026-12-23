@@ -56,6 +56,13 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           uniform sampler2D uRockSlope;
           uniform float uCrown;
           ${MEADOW_GLSL}
+          float cragHeight(vec3 p) {
+            vec2 q = p.xz * 0.075 + p.y * vec2(0.021, -0.017);
+            float a = 1.0 - abs(liveNoise(q) * 2.0 - 1.0);
+            float b = 1.0 - abs(liveNoise(q * 2.3 + 7.0) * 2.0 - 1.0);
+            float c = 1.0 - abs(liveNoise(q * 5.1 + 19.0) * 2.0 - 1.0);
+            return a * 0.52 + b * 0.31 + c * 0.17;
+          }
           vec2 groundTilt = vec2(0.0);
           float groundRough = 1.0;`,
         )
@@ -103,9 +110,19 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           float steep = 1.0 - normalize(vGroundNormal).y;
           float ragged = liveFbm(xz * 0.055);
           float rockMask = smoothstep(0.16, 0.36, steep + (ragged - 0.5) * 0.24) * smoothstep(16.0, 40.0, altitude + ragged * 14.0);
-          vec4 rock = mix(texture2D(uRock, xz * 0.021), texture2D(uRock, vec2(turned.x * 0.055, altitude * 0.06)), 0.5);
-          ground = mix(ground, rock.rgb * vec3(0.88, 0.94, 1.05), rockMask);
-          tilt = mix(tilt, (texture2D(uRockSlope, xz * 0.021).rg * 2.0 - 1.0) * 0.9, rockMask);
+          vec4 rock = mix(texture2D(uRock, xz * 0.083), texture2D(uRock, vec2(turned.x * 0.052, altitude * 0.07)), 0.5);
+          float crag = 0.5;
+          if (rockMask > 0.002) {
+            // escarpas: cristas de ruido dao o relevo grande que a malha nao tem
+            crag = cragHeight(vAtmosphereWorld);
+            vec2 cragTilt = vec2(
+              crag - cragHeight(vAtmosphereWorld + vec3(1.4, 0.0, 0.0)),
+              crag - cragHeight(vAtmosphereWorld + vec3(0.0, 0.0, 1.4))
+            );
+            tilt = mix(tilt, cragTilt * 2.1, rockMask);
+          }
+          vec3 stone = mix(rock.rgb, vec3(0.185, 0.178, 0.168), 0.5) * vec3(0.88, 0.94, 1.05) * (0.62 + 0.76 * crag);
+          ground = mix(ground, stone, rockMask);
           float snow = smoothstep(62.0, 84.0, altitude + ragged * 34.0 - 8.0) * smoothstep(0.62, 0.30, steep + (rock.a - 0.5) * 0.35);
           ground = mix(ground, vec3(0.78, 0.83, 0.90), snow);
           tilt *= 1.0 - snow * 0.6;
@@ -123,7 +140,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           normal = normalize((viewMatrix * vec4(tiltedNormal, 0.0)).xyz);`,
         );
     };
-    mat.customProgramCacheKey = () => "terrain-v2";
+    mat.customProgramCacheKey = () => "terrain-v3";
     return mat;
   }, [surfaces, uniforms]);
 
