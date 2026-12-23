@@ -9,6 +9,8 @@ type AdaptiveQualityProps = {
   profile: QualityProfile;
   /** fracao atual da resolucao do perfil */
   resolution: number;
+  /** mensagem aberta: nada de trocar a cena no meio da leitura */
+  paused: boolean;
   onResolution: (resolution: number) => void;
   onSuggestProfile: (profile: QualityProfile) => void;
 };
@@ -17,12 +19,15 @@ const RESOLUTION_STEPS = [1, 0.8, 0.64];
 /** compilacao de shader e texturas: os primeiros segundos nao representam o aparelho */
 const WARMUP = 3.5;
 const WINDOW = 2;
+/** abaixo disto baixar a resolucao nao resolve: o perfil esta errado para o aparelho */
+const HOPELESS_FPS = 16;
 
 /**
  * Mantem a cena fluida sem trocar o cenario na frente da pessoa: primeiro cede
  * resolucao (quase imperceptivel), e so se nao bastar sugere um perfil mais leve.
  */
-export function AdaptiveQuality({ profile, resolution, onResolution, onSuggestProfile }: AdaptiveQualityProps) {
+export function AdaptiveQuality(props: AdaptiveQualityProps) {
+  const { profile, resolution, paused, onResolution, onSuggestProfile } = props;
   const sample = useRef({ warmup: WARMUP, elapsed: 0, frames: 0, slow: 0 });
 
   useEffect(() => {
@@ -42,6 +47,11 @@ export function AdaptiveQuality({ profile, resolution, onResolution, onSuggestPr
 
   useFrame((_, delta) => {
     const state = sample.current;
+    if (paused) {
+      state.elapsed = 0;
+      state.frames = 0;
+      return;
+    }
     if (state.warmup > 0) {
       state.warmup -= delta;
       return;
@@ -53,13 +63,19 @@ export function AdaptiveQuality({ profile, resolution, onResolution, onSuggestPr
     const fps = state.frames / state.elapsed;
     state.elapsed = 0;
     state.frames = 0;
+    const lighter = profile === "high" ? "medium" : "safe";
+    if (fps < HOPELESS_FPS && profile !== "safe") {
+      onSuggestProfile(lighter);
+      return;
+    }
+
     state.slow = fps < (profile === "high" ? 42 : 27) ? state.slow + 1 : 0;
     if (state.slow < 2) return;
 
     state.slow = 0;
     const next = RESOLUTION_STEPS.find((step) => step < resolution - 0.01);
     if (next !== undefined) onResolution(next);
-    else if (profile !== "safe") onSuggestProfile(profile === "high" ? "medium" : "safe");
+    else if (profile !== "safe") onSuggestProfile(lighter);
   });
 
   return null;

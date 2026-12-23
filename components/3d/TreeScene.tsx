@@ -72,6 +72,7 @@ export default function TreeScene(props: TreeSceneProps) {
           <AdaptiveQuality
             profile={qualityProfile}
             resolution={resolution}
+            paused={props.messageOpen}
             onResolution={setResolution}
             onSuggestProfile={onSuggestProfile}
           />
