@@ -59,36 +59,45 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           ${MEADOW_GLSL}
           ${TRAIL_GLSL}
           ${CABIN_GLSL}
-          float cragHash(vec3 p) {
+          vec3 cragHash(vec3 p) {
             uvec3 q = uvec3(ivec3(p)) * uvec3(1597334673u, 3812015801u, 2798796415u);
             uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
-            return float(n ^ (n >> 15u)) * (1.0 / 4294967295.0);
+            n ^= n >> 15u;
+            return vec3(n * uvec3(1u, 3812015801u, 2798796415u)) * (2.0 / 4294967295.0) - 1.0;
           }
-          /** ruido em volume com a derivada exata: xyz = gradiente, w = valor */
+          /**
+           * Ruido de gradiente em volume com a derivada exata: xyz = inclinacao, w = valor
+           * em torno de zero. O ruido de valor, mais barato, desenhava tijolos na parede.
+           */
           vec4 cragNoise(vec3 p) {
             vec3 i = floor(p);
             vec3 f = p - i;
             vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
             vec3 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-            float a = cragHash(i);
-            float b = cragHash(i + vec3(1.0, 0.0, 0.0));
-            float c = cragHash(i + vec3(0.0, 1.0, 0.0));
-            float d = cragHash(i + vec3(1.0, 1.0, 0.0));
-            float e = cragHash(i + vec3(0.0, 0.0, 1.0));
-            float g = cragHash(i + vec3(1.0, 0.0, 1.0));
-            float h = cragHash(i + vec3(0.0, 1.0, 1.0));
-            float k = cragHash(i + vec3(1.0));
-            float k1 = b - a, k2 = c - a, k3 = e - a;
-            float k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g;
-            float k7 = -a + b + c - d + e - g - h + k;
-            return vec4(
-              du * vec3(
-                k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,
-                k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
-                k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y
-              ),
-              a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z
+            vec3 ga = cragHash(i);
+            vec3 gb = cragHash(i + vec3(1.0, 0.0, 0.0));
+            vec3 gc = cragHash(i + vec3(0.0, 1.0, 0.0));
+            vec3 gd = cragHash(i + vec3(1.0, 1.0, 0.0));
+            vec3 ge = cragHash(i + vec3(0.0, 0.0, 1.0));
+            vec3 gf = cragHash(i + vec3(1.0, 0.0, 1.0));
+            vec3 gg = cragHash(i + vec3(0.0, 1.0, 1.0));
+            vec3 gh = cragHash(i + vec3(1.0));
+            float a = dot(ga, f);
+            float b = dot(gb, f - vec3(1.0, 0.0, 0.0));
+            float c = dot(gc, f - vec3(0.0, 1.0, 0.0));
+            float d = dot(gd, f - vec3(1.0, 1.0, 0.0));
+            float e = dot(ge, f - vec3(0.0, 0.0, 1.0));
+            float g = dot(gf, f - vec3(1.0, 0.0, 1.0));
+            float h = dot(gg, f - vec3(0.0, 1.0, 1.0));
+            float k = dot(gh, f - vec3(1.0));
+            float value = mix(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), mix(mix(e, g, u.x), mix(h, k, u.x), u.y), u.z);
+            vec3 slope = mix(mix(mix(ga, gb, u.x), mix(gc, gd, u.x), u.y), mix(mix(ge, gf, u.x), mix(gg, gh, u.x), u.y), u.z);
+            slope += du * vec3(
+              mix(mix(b - a, d - c, u.y), mix(g - e, k - h, u.y), u.z),
+              mix(mix(c - a, d - b, u.x), mix(h - e, k - g, u.x), u.z),
+              mix(mix(e - a, g - b, u.x), mix(h - c, k - d, u.x), u.y)
             );
+            return vec4(slope, value) * 1.7;
           }
           /**
            * Relevo da escarpa: xyz = inclinacao, w = altura em 0..1. Cristas dentro de
@@ -108,12 +117,12 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
               float seen = 1.0 - smoothstep(0.17, 0.55, pixel * frequency);
               vec4 n = cragNoise(q * frequency + float(i) * 17.3);
               // crista arredondada na largura de um pixel: gume vivo sem serrilhado
-              float side = n.w * 2.0 - 1.0;
+              float side = n.w;
               float blunt = sqrt(side * side + 0.005 + 3.0 * pixel * pixel * frequency * frequency);
               float ridge = max(0.0, 1.0 - blunt);
               float gain = amplitude * carry * seen;
               total += mix(0.4, ridge * ridge, seen * carry) * amplitude;
-              slope += -4.0 * ridge * (side / blunt) * n.xyz * frequency * gain;
+              slope += -2.0 * ridge * (side / blunt) * n.xyz * frequency * gain;
               weight += amplitude;
               // a crista quebra em cristas menores; o fundo da grota fica liso
               carry = clamp(0.35 + ridge * 0.9, 0.0, 1.0);
@@ -272,7 +281,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
         );
     };
     mat.defines = { ...mat.defines, CRAG_OCTAVES: terrain.crag };
-    mat.customProgramCacheKey = () => "terrain-v9";
+    mat.customProgramCacheKey = () => "terrain-v10";
     return mat;
   }, [surfaces, terrain.crag, uniforms]);
 
