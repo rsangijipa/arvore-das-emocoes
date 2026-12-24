@@ -27,7 +27,7 @@
       "executableName": "ArvoreDasEmocoes",
       "target": ["portable", "nsis"]
     },
-    "portable": { "artifactName": "Arvore-das-Emocoes-Portatil.exe", "splashImage": "resources/splash.bmp" },
+    "portable": { "artifactName": "Arvore-das-Emocoes-Portatil.exe" },
     "nsis": {
       "artifactName": "Arvore-das-Emocoes-Instalador.exe",
       "oneClick": false,
