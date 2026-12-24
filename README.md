@@ -84,6 +84,18 @@ No Linux e no Mac o instalador precisa do [Wine](https://www.winehq.org) para se
 
 `F11` alterna a tela cheia. As frases são as de `data/quotes.ts` e as favoritas ficam só no computador. Os executáveis não têm assinatura digital: na primeira vez o Windows SmartScreen pede confirmação ("Mais informações", "Executar assim mesmo").
 
+## App para Android
+
+`android/` embrulha o mesmo site exportado num APK que funciona sem internet (o app nem pede a permissão). Precisa do JDK 17+, do Android SDK (plataforma 35) e do Gradle 8.13+.
+
+```bash
+npm run build:desktop
+cd android
+gradle assembleDebug
+```
+
+O arquivo sai em `android/app/build/outputs/apk/debug/app-debug.apk`. Ele é assinado com a chave de teste: serve para instalar direto no aparelho (Android 8 ou mais novo), mas não para publicar na Play Store.
+
 ## Variaveis de ambiente
 
 Copie `.env.example` para `.env.local` e preencha:

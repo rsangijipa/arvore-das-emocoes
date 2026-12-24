@@ -1,0 +1,33 @@
+plugins { id "com.android.application" }
+
+// site exportado por `npm run build:desktop`, copiado para assets/web a cada build
+def webAssets = layout.buildDirectory.dir("webAssets")
+def copyWeb = tasks.register("copyWeb", Sync) {
+    def out = rootProject.file("../out")
+    doFirst {
+        if (!new File(out, "index.html").exists()) throw new GradleException("Rode antes: npm run build:desktop")
+    }
+    from(out)
+    into(webAssets.map { it.dir("web") })
+}
+
+android {
+    namespace "br.com.arvoredasemocoes"
+    compileSdk 35
+    defaultConfig {
+        applicationId "br.com.arvoredasemocoes"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+    sourceSets { main { assets.srcDir(webAssets) } }
+    // o aapt ignora por padrao pastas com "_", e o Next guarda tudo em _next
+    androidResources { ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~" }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named("preBuild") { dependsOn copyWeb }
