@@ -38,6 +38,12 @@ const BED_ACTIONS: Record<string, ActionId[]> = {
   orquideas: ["mist", "dry", "bloom"],
   cosmos: ["breeze", "dew", "pollen"],
   suculentas: ["mist", "dry"],
+  "flor-rosa": ["breeze", "dew", "pollen", "bloom"],
+  espinhosas: ["mist", "dry"],
+  "primavera-1": ["breeze", "dew", "bloom"],
+  "primavera-2": ["breeze", "dew", "bloom"],
+  "hibiscos-estufa": ["breeze", "pollinate", "pollen", "bloom"],
+  "roseiras-estufa": ["breeze", "dew", "pollen", "bloom"],
 };
 export type Specimen = {
   id: string;
@@ -58,6 +64,12 @@ const BED_NAMES: Record<string, [string, number]> = {
   orquideas: ["Orquídeas", 0.55],
   cosmos: ["Cosmos", 0.95],
   suculentas: ["Suculentas", 0.15],
+  "flor-rosa": ["Flor rosa", 0.55],
+  espinhosas: ["Suculentas espinhosas", 0.3],
+  "primavera-1": ["Primavera (buganvília)", 1.6],
+  "primavera-2": ["Primavera (buganvília)", 1.6],
+  "hibiscos-estufa": ["Hibiscos da estufa", 1.15],
+  "roseiras-estufa": ["Roseiras da estufa", 0.75],
 };
 
 // a folha mais perto da arvore: e a que se alcanca pela margem

@@ -39,7 +39,8 @@ function resize(group: THREE.Group, size: number) {
 }
 
 function buildBed(bed: Bed, count: number, seed: number, material: THREE.Material, detail: "low" | "high") {
-  const all = scatterBed(bed, count, seed);
+  // planta grande ocupa o canteiro com poucos pes
+  const all = scatterBed(bed, bed.species === "bougainvillea" ? 4 : bed.species === "spiny" || bed.species === "pinkbloom" ? Math.ceil(count / 6) : count, seed);
   const group = new THREE.Group();
   for (let mould = 0; mould < MOULDS; mould += 1) {
     group.add(

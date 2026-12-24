@@ -6,7 +6,7 @@ import * as THREE from "three";
 
 import { useFocus } from "@/lib/garden/focus";
 import { specimenById, viewPose } from "@/lib/garden/specimens";
-import { walkerPose } from "@/lib/garden/walker";
+import { walkerPose, zoomFov } from "@/lib/garden/walker";
 
 const FOCUS_FOV = 40;
 const ORBIT_FOV = 38;
@@ -14,6 +14,7 @@ const ORBIT_FOV = 38;
 /** leva a camera ate a planta escolhida; quem caminha fica onde estava */
 export function FocusRig({ reduceMotion }: { reduceMotion: boolean }) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+  const canvas = useThree((state) => state.gl.domElement);
   const [aim] = useState(() => ({
     target: camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2).add(camera.position),
     goal: new THREE.Vector3(),
@@ -23,11 +24,18 @@ export function FocusRig({ reduceMotion }: { reduceMotion: boolean }) {
   useEffect(() => {
     camera.fov = FOCUS_FOV;
     camera.updateProjectionMatrix();
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      camera.fov = zoomFov(camera.fov, event.deltaY);
+      camera.updateProjectionMatrix();
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      canvas.removeEventListener("wheel", onWheel);
       camera.fov = ORBIT_FOV;
       camera.updateProjectionMatrix();
     };
-  }, [camera]);
+  }, [camera, canvas]);
 
   useFrame((_, delta) => {
     const { focus, view } = useFocus.getState();

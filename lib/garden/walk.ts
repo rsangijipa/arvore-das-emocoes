@@ -5,8 +5,8 @@ import { lakeDistance, terrainHeight, WATER_LEVEL } from "@/lib/environment/terr
 /** Caminhada em primeira pessoa: so a conta, sem cena. */
 
 export const EYE_HEIGHT = 1.6;
-export const WALK_SPEED = 1.8;
-export const RUN_SPEED = 3.6;
+export const WALK_SPEED = 3.8;
+export const RUN_SPEED = 7;
 /** alem disto comeca o bosque, onde as arvores sao planas */
 export const CLEARING_RADIUS = 26;
 /** tronco mais o pe das raizes */

@@ -334,6 +334,13 @@ export function ExperienceRoot() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canWalk, favoritesOpen, graphicsOpen, panelOpen, setPanelOpen]);
 
+  // a lupa da arvore central devolve a orbita, onde se colhe a mensagem
+  useEffect(() => {
+    const collect = () => setWalking(false);
+    window.addEventListener("garden:collect", collect);
+    return () => window.removeEventListener("garden:collect", collect);
+  }, []);
+
   // fora da caminhada nao ha planta aberta
   useEffect(() => {
     if (!walking) useFocus.getState().close();
@@ -686,10 +693,10 @@ export function ExperienceRoot() {
           }}
           aria-pressed={walking}
           title={walking ? "WASD ou setas para andar, arraste para olhar (C)" : "Caminhar pelo jardim (C)"}
-          className="hud-panel fixed right-32 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 items-center gap-2 !rounded-full px-3.5 text-[13px] font-medium text-[#E7EEF7] sm:right-36"
+          aria-label={walking ? "Voltar à órbita" : "Caminhar"}
+          className="hud-panel fixed right-14 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-9 w-9 items-center justify-center !rounded-full text-[#E7EEF7]"
         >
           <Footprints className="h-[18px] w-[18px]" aria-hidden />
-          {walking ? "Voltar à órbita" : "Caminhar"}
         </button>
       ) : null}
       {barVisible && !graphicsOpen ? (
@@ -700,10 +707,11 @@ export function ExperienceRoot() {
             setGraphicsOpen(true);
           }}
           aria-haspopup="dialog"
-          className="hud-panel fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 items-center gap-2 !rounded-full px-3.5 text-[13px] font-medium text-[#E7EEF7] sm:right-5"
+          aria-label="Gráficos"
+          title="Gráficos"
+          className="hud-panel fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-9 w-9 items-center justify-center !rounded-full text-[#E7EEF7]"
         >
           <Gauge className="h-[18px] w-[18px]" aria-hidden />
-          Gráficos
         </button>
       ) : null}
       <GraphicsPanel open={graphicsOpen && barVisible} isMobile={isMobile} onClose={() => setGraphicsOpen(false)} />

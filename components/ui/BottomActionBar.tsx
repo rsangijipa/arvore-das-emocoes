@@ -130,21 +130,21 @@ export function BottomActionBar({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 84, transition: { duration: 0.18, ease: "easeIn" } }}
       transition={BAR_TRANSITION}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40"
+      className="pointer-events-none fixed bottom-0 left-0 z-40"
     >
       <div
         ref={wrapRef}
-        className="pointer-events-auto mx-auto w-[calc(100%-1.5rem)] max-w-[680px] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-auto max-w-[calc(100vw-1.5rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-3"
       >
         <div className="relative">
           <AnimatePresence mode="wait">
             {menu ? (
               <motion.div
                 key={menu}
-                initial={{ opacity: 0, y: 12, scale: 0.96, x: "-50%" }}
-                animate={{ opacity: 1, y: 0, scale: 1, x: "-50%", transition: POPOVER_TRANSITION }}
-                exit={{ opacity: 0, y: 8, scale: 0.97, x: "-50%", transition: { duration: 0.14, ease: "easeIn" } }}
-                className="hud-panel absolute bottom-[calc(100%+0.5rem)] left-1/2 z-10 w-[min(92vw,460px)] p-4"
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1, transition: POPOVER_TRANSITION }}
+                exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.14, ease: "easeIn" } }}
+                className="hud-panel absolute bottom-[calc(100%+0.5rem)] left-0 z-10 w-[min(92vw,360px)] p-3"
                 role="group"
                 aria-label={
                   menu === "theme" ? "Filtro de temas" : menu === "emotions" ? "Check-in emocional" : "Modo sensorial"
@@ -295,7 +295,7 @@ export function BottomActionBar({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.14, ease: "easeIn" } }}
                 transition={POPOVER_TRANSITION}
-                className="hud-panel mx-auto flex h-12 w-12 items-center justify-center rounded-full text-[#E7EEF7]"
+                className="hud-panel flex h-10 w-10 items-center justify-center rounded-full text-[#E7EEF7]"
               >
                 <Sparkles className="h-5 w-5" aria-hidden />
               </motion.button>
@@ -306,13 +306,13 @@ export function BottomActionBar({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.14, ease: "easeIn" } }}
                 transition={POPOVER_TRANSITION}
-                className="hud-panel flex items-center gap-1 rounded-full py-2 pl-2 pr-2.5"
+                className="hud-panel flex items-center gap-0.5 rounded-full py-1 pl-1 pr-1.5"
               >
                 <motion.button
                   {...TAP_BUTTON}
                   type="button"
                   onClick={onPrimary}
-                  className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#F2EFE8] pl-3.5 pr-4 text-[11.5px] font-bold tracking-[0.04em] text-[#1C1A17] hover:bg-white"
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#F2EFE8] pl-2.5 pr-3 text-[11.5px] font-bold tracking-[0.04em] text-[#1C1A17] hover:bg-white"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden />
                   <span className="max-sm:hidden">{primaryLabel}</span>
@@ -433,7 +433,7 @@ function BarIconButton({
       onClick={onClick}
       aria-label={label}
       aria-expanded={expanded}
-      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
+      className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
         active ? "bg-white/16 text-white" : "text-[#C7D6E6] hover:bg-white/10 hover:text-white"
       }`}
     >

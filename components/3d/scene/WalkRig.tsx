@@ -6,7 +6,7 @@ import * as THREE from "three";
 
 import { createKeyState } from "@/lib/garden/keys";
 import { EYE_HEIGHT, floorHeight, stepWalk } from "@/lib/garden/walk";
-import { WALKER, walkerPose } from "@/lib/garden/walker";
+import { WALKER, walkerPose, zoomFov } from "@/lib/garden/walker";
 
 /** o mesmo da camera de orbita, definido em TreeScene */
 const ORBIT_FOV = 38;
@@ -49,6 +49,13 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
       last = null;
     };
 
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      camera.fov = zoomFov(camera.fov, event.deltaY);
+      camera.updateProjectionMatrix();
+    };
+
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
     window.addEventListener("blur", release);
@@ -57,6 +64,7 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     return () => {
+      canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
       window.removeEventListener("blur", release);
@@ -66,7 +74,7 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
       window.removeEventListener("pointerup", onPointerUp);
       keys.clear();
     };
-  }, [canvas, keys]);
+  }, [camera, canvas, keys]);
 
   useEffect(() => {
     camera.fov = WALK_FOV;

@@ -15,7 +15,7 @@ const rim = (bed: (typeof BEDS)[number]) =>
   });
 
 test("os canteiros cabem na clareira, secos e fora da trilha", () => {
-  expect(BEDS.map((bed) => bed.species).sort()).toEqual(["cosmos", "hibiscus", "orchid", "rose", "succulent"]);
+  expect([...new Set(BEDS.map((bed) => bed.species))].sort()).toEqual(["bougainvillea", "cosmos", "hibiscus", "orchid", "pinkbloom", "rose", "spiny", "succulent"]);
   for (const bed of BEDS) {
     expect(trailDistance(bed.x, bed.z)).toBeGreaterThan(bed.radius);
     for (const spot of rim(bed)) {

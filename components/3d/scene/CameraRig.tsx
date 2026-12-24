@@ -111,8 +111,8 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
       enableDamping
       dampingFactor={0.06}
       rotateSpeed={isMobile ? 0.55 : 0.75}
-      zoomSpeed={0.7}
-      minDistance={framing.distance * 0.42}
+      zoomSpeed={1.6}
+      minDistance={framing.distance * 0.2}
       maxDistance={Math.min(CLEARING, framing.distance * 1.75)}
       minPolarAngle={0.35}
       maxPolarAngle={Math.PI * 0.535}

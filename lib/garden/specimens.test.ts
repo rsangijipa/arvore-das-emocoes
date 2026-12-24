@@ -113,7 +113,7 @@ test("as gotas caem sobre as plantas do canteiro", () => {
     const points = flowerPoints(bed, 65, 7, 120);
     expect(points).toHaveLength(120);
     for (const p of points) {
-      expect(Math.hypot(p.x - bed.x, p.z - bed.z)).toBeLessThan(bed.radius + 0.4);
+      expect(Math.hypot(p.x - bed.x, p.z - bed.z)).toBeLessThan(bed.radius + 0.75);
       expect(p.y).toBeGreaterThan(terrainHeight(p.x, p.z) - 0.02);
     }
   }

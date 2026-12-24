@@ -323,6 +323,77 @@ function createPassionVine(random: Random, sink: MeshSink) {
   }
 }
 
+/** flor rosa de perto: poucas hastes, corolas grandes em tres aneis e miolo cheio */
+function createPinkBloom(random: Random, sink: MeshSink) {
+  const [stem, leaf, pale, pink, deep, gold] = colors("#4E6A2E", "#2F5E26", "#F9D5E9", "#FFB9DF", "#D6689F", "#FFE588");
+  addLeaves(sink, random, 30, 0.14, 0.26, 0.11, leaf);
+  for (let stalk = 0; stalk < 3; stalk += 1) {
+    const angle = stalk * 2.2 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.3 + random() * 0.22, stalk === 0 ? 0.02 : 0.14, 0.012, stem);
+    const size = 0.1 + random() * 0.03;
+    for (let ring = 0; ring < 3; ring += 1) {
+      for (let i = 0; i < 9 - ring; i += 1) {
+        addBlade(sink, {
+          base: top, turn: (i / (9 - ring)) * Math.PI * 2 + ring * 0.35, tilt: 0.22 + ring * 0.38, length: size * (1 - ring * 0.22), width: size * 0.55,
+          curl: -0.14 + ring * 0.14, cup: 0.45, from: deep, to: ring === 0 ? pale : pink, profile: petalShape,
+        });
+      }
+    }
+    for (let i = 0; i < 36; i += 1) {
+      addBlade(sink, { base: top, turn: i * 2.39996, tilt: 0.6 + random() * 0.9, length: 0.018 + random() * 0.016, width: 0.0045, curl: 0.1, cup: 0, from: pink, to: gold, profile: petalShape });
+    }
+  }
+}
+
+/** suculenta espinhosa: folhas longas e gordas com dentes claros nas bordas */
+function createSpiny(random: Random, sink: MeshSink) {
+  const [dark, body, light, spine] = colors("#253817", "#5E7032", "#A9CF6C", "#EEF5BE");
+  for (let rosette = 0; rosette < 3; rosette += 1) {
+    const around = rosette * 2.3 + random();
+    const out = rosette === 0 ? 0 : 0.2;
+    const center = new THREE.Vector3(Math.cos(around) * out, 0.02, Math.sin(around) * out);
+    const size = rosette === 0 ? 0.34 : 0.16 + random() * 0.05;
+    for (let i = 0; i < 20; i += 1) {
+      const t = i / 20;
+      const turn = i * 2.39996;
+      const tilt = 0.25 + t * 1.05;
+      const length = size * (1 - t * 0.4);
+      const width = size * 0.18;
+      addBlade(sink, { base: center, turn, tilt, length, width, curl: 0.16, cup: 0.8, from: dark, to: t > 0.5 ? light : body, profile: (u) => 1 - u * 0.92 });
+      for (let k = 1; k < 7; k += 1) {
+        const u = k / 7;
+        for (const side of [-1, 1]) {
+          const half = (width * (1 - u * 0.92)) / 2;
+          const at = new THREE.Vector3(
+            center.x + Math.cos(turn) * Math.cos(tilt) * length * u - Math.sin(turn) * half * side,
+            center.y + Math.sin(tilt) * length * u + 0.16 * length * u * u + half * 0.6,
+            center.z + Math.sin(turn) * Math.cos(tilt) * length * u + Math.cos(turn) * half * side,
+          );
+          addBlade(sink, { base: at, turn: turn + side * 1.2, tilt: tilt * 0.6, length: size * 0.05, width: size * 0.018, curl: 0, cup: 0, from: light, to: spine, profile: (v) => 1 - v });
+        }
+      }
+    }
+  }
+}
+
+/** buganvilia: arbusto alto, ramos arqueados e cachos de bracteas de tres em tres */
+function createBougainvillea(random: Random, sink: MeshSink) {
+  const [wood, leaf, deep, hot, soft, cream] = colors("#6A4A2C", "#475A29", "#A60D49", "#EB308D", "#E746A3", "#F3F1DC");
+  addLeaves(sink, random, 130, 0.5, 1.45, 0.085, leaf);
+  for (let branch = 0; branch < 9; branch += 1) {
+    const angle = branch * 2.39996 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.9 + random() * 0.85, 0.2 + random() * 0.35, 0.02, wood);
+    for (let cluster = 0; cluster < (thin ? 16 : 26); cluster += 1) {
+      const at = top.clone().add(new THREE.Vector3((random() - 0.5) * 0.34, (random() - 0.7) * 0.36, (random() - 0.5) * 0.34));
+      const tone = random() < 0.6 ? hot : soft;
+      for (let i = 0; i < 3; i += 1) {
+        addBlade(sink, { base: at, turn: (i / 3) * Math.PI * 2 + cluster, tilt: 0.3 + random() * 0.4, length: 0.072, width: 0.066, curl: -0.14, cup: 0.3, from: deep, to: tone, profile: petalShape });
+      }
+      addStem(sink, at, angle, 0.02, 0.004, 0.004, cream);
+    }
+  }
+}
+
 export function createGardenFlower(species: GardenSpecies, seed: number, detail: "low" | "high" = "high"): THREE.BufferGeometry {
   // de longe: laminas com 2 gomos e metade das folhas; de perto: 9 gomos
   thin = detail === "low";
@@ -335,6 +406,9 @@ export function createGardenFlower(species: GardenSpecies, seed: number, detail:
   else if (species === "succulent") createSucculent(random, sink);
   else if (species === "heliconia") createHeliconia(random, sink);
   else if (species === "passion") createPassionVine(random, sink);
+  else if (species === "pinkbloom") createPinkBloom(random, sink);
+  else if (species === "spiny") createSpiny(random, sink);
+  else if (species === "bougainvillea") createBougainvillea(random, sink);
   else if (species !== "orchid") createNectarPlant(random, sink, species);
   else createOrchid(random, sink);
   return sink.build();

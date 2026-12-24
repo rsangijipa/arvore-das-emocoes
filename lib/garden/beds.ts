@@ -11,6 +11,7 @@ import { terrainHeight } from "@/lib/environment/terrain";
 
 export type GardenSpecies =
   | "orchid" | "rose" | "hibiscus" | "cosmos" | "succulent"
+  | "pinkbloom" | "spiny" | "bougainvillea"
   | "milkweed" | "lantana" | "pentas" | "heliconia" | "verbena" | "passion";
 export type Bed = { id: string; x: number; z: number; radius: number; species: GardenSpecies; lift?: number };
 
@@ -20,6 +21,13 @@ export const BEDS: readonly Bed[] = [
   { id: "orquideas", x: -4, z: -14.5, radius: 1.4, species: "orchid" },
   { id: "cosmos", x: -7, z: -10.5, radius: 1.5, species: "cosmos" },
   { id: "suculentas", x: -3.2, z: -7.2, radius: 1.1, species: "succulent" },
+  { id: "flor-rosa", x: 2.8, z: -9, radius: 0.8, species: "pinkbloom" },
+  { id: "espinhosas", x: -5.6, z: -6, radius: 0.8, species: "spiny" },
+  // em volta da estufa: a primavera ladeia a porta, hibiscos e roseiras as paredes
+  { id: "primavera-1", x: -11.1, z: -6.6, radius: 0.7, species: "bougainvillea" },
+  { id: "primavera-2", x: -11.4, z: -1, radius: 0.55, species: "bougainvillea" },
+  { id: "hibiscos-estufa", x: -16, z: 1.2, radius: 1.1, species: "hibiscus" },
+  { id: "roseiras-estufa", x: -16, z: -9.2, radius: 1.1, species: "rose" },
 ];
 
 export function bedAt(x: number, z: number): Bed | null {
