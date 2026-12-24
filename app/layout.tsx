@@ -1,43 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Cormorant_Garamond, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 
+import { fontVariables } from "./fonts";
 import "./globals.css";
-
-// tres familias para as mensagens: cada folha traz uma caligrafia diferente
-// preload: true garante que o Next.js injete <link rel="preload"> no <head>
-// para evitar o flash de fonte genérica ao abrir o card pela primeira vez
-const display = Cormorant_Garamond({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  display: "swap",
-  preload: true,
-});
-
-const displayAlt = Playfair_Display({
-  variable: "--font-display-alt",
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  display: "swap",
-  preload: true,
-});
-
-const hand = Caveat({
-  variable: "--font-hand",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  display: "swap",
-  preload: true,
-});
-
-const sans = Plus_Jakarta_Sans({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Árvore das Emoções",
@@ -65,9 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body
-        className={`${display.variable} ${displayAlt.variable} ${hand.variable} ${sans.variable} antialiased`}
-      >
+      <body className={`${fontVariables} antialiased`}>
         {children}
         <ServiceWorkerRegistration />
       </body>

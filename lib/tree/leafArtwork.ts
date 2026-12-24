@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { leafMidrib, leafOutline, leafVeins, leafX, type LeafShape, type Venation } from "@/lib/tree/leafShape";
+
 /**
  * Arte da folha — fonte unica.
  *
@@ -20,112 +22,17 @@ import * as THREE from "three";
 export const LEAF_VIEW_WIDTH = 1600;
 export const LEAF_VIEW_HEIGHT = 700;
 
-/** caixa util da lamina dentro do viewBox (sem o peciolo) */
-export const LEAF_BLADE_BOX = { x: 205, y: 68, width: 1330, height: 590 };
+/**
+ * Tamanho do cartao na tela, em CSS e em pixels.
+ *
+ * As duas formas dizem a mesma conta: o cartao usa a de CSS, o voo da folha 3D
+ * usa a de pixels para pousar exatamente do tamanho do cartao que a substitui.
+ */
+export const LEAF_CARD_WIDTH = { upright: "min(118vh, 205vw)", lying: "min(88vw, 190vh, 1320px)" };
 
-export const LEAF_OUTLINE =
-  "M220 352C247 232 328 158 464 121C633 76 788 103 955 147C1115 189 1269 230 1448 337C1489 361 1510 377 1529 394C1501 421 1462 446 1405 475C1248 554 1094 580 925 614C753 648 592 647 458 611C333 578 254 518 224 423C211 382 210 365 220 352Z";
-
-export const LEAF_MIDRIB = "M219 359C515 358 819 366 1096 376C1266 381 1408 386 1527 394";
-export const LEAF_MIDRIB_HIGHLIGHT =
-  "M219 357C513 356 817 363 1094 372C1265 377 1407 381 1526 390";
-
-/** nervuras primarias: [path, espessura] */
-export const LEAF_VEINS_UPPER: [string, number][] = [
-  ["M431 354C552 289 694 224 842 165", 4.6],
-  ["M500 355C626 291 760 225 900 169", 4.4],
-  ["M575 357C699 293 820 231 961 179", 4.2],
-  ["M653 360C769 298 879 240 1022 191", 4.0],
-  ["M736 363C841 305 945 250 1086 205", 3.8],
-  ["M826 367C918 314 1011 266 1155 224", 3.6],
-  ["M920 371C1000 324 1082 282 1221 247", 3.4],
-  ["M1019 375C1088 334 1161 300 1285 273", 3.2],
-  ["M1120 379C1177 345 1238 318 1344 297", 3.0],
-  ["M1224 382C1268 356 1316 337 1392 325", 2.8],
-  ["M1326 386C1360 367 1396 355 1449 350", 2.5],
-];
-
-export const LEAF_VEINS_LOWER: [string, number][] = [
-  ["M432 357C554 429 694 510 841 598", 4.6],
-  ["M501 359C627 429 759 505 901 591", 4.4],
-  ["M576 361C701 428 820 497 962 578", 4.2],
-  ["M654 364C770 425 883 490 1024 559", 4.0],
-  ["M738 367C843 423 949 483 1089 538", 3.8],
-  ["M828 370C920 421 1014 474 1158 514", 3.6],
-  ["M922 373C1002 418 1086 460 1224 492", 3.4],
-  ["M1020 377C1090 416 1164 448 1287 474", 3.2],
-  ["M1122 380C1180 413 1241 438 1346 456", 3.0],
-  ["M1225 383C1271 408 1319 425 1393 435", 2.8],
-  ["M1327 387C1362 404 1397 415 1450 420", 2.5],
-];
-
-export const LEAF_VEINLETS_UPPER = [
-  "M514 292L474 251",
-  "M545 279L507 238",
-  "M584 289L544 243",
-  "M621 275L584 233",
-  "M661 286L620 241",
-  "M700 274L664 236",
-  "M741 286L704 246",
-  "M783 276L746 238",
-  "M825 289L788 250",
-  "M870 281L834 244",
-  "M916 296L882 258",
-  "M962 290L930 255",
-  "M1007 305L976 271",
-  "M1053 301L1025 270",
-  "M1097 318L1071 289",
-  "M1143 316L1119 289",
-  "M1188 334L1165 309",
-  "M1234 336L1213 313",
-  "M1280 352L1261 331",
-  "M1326 357L1308 338",
-];
-
-export const LEAF_VEINLETS_LOWER = [
-  "M514 422L475 468",
-  "M545 435L507 481",
-  "M585 425L545 471",
-  "M622 439L585 482",
-  "M663 428L622 472",
-  "M702 440L666 478",
-  "M743 429L707 470",
-  "M784 439L747 478",
-  "M827 426L790 466",
-  "M871 434L835 472",
-  "M916 421L883 458",
-  "M963 427L930 461",
-  "M1008 413L977 447",
-  "M1054 417L1025 450",
-  "M1098 400L1072 430",
-  "M1144 404L1120 432",
-  "M1189 388L1166 414",
-  "M1235 387L1214 411",
-  "M1281 372L1262 394",
-  "M1327 369L1309 389",
-];
-
-/** malha terciaria: o que separa "folha desenhada" de "folha observada" */
-export const LEAF_VEIN_MESH = [
-  "M560 285C578 278 591 267 607 252",
-  "M639 284C655 277 668 267 685 252",
-  "M719 286C734 279 747 270 761 256",
-  "M801 291C816 284 828 275 842 262",
-  "M885 300C899 294 911 286 925 274",
-  "M969 310C983 304 995 296 1008 285",
-  "M1051 323C1065 317 1078 310 1091 300",
-  "M1134 338C1147 333 1159 327 1171 319",
-  "M1216 353C1228 349 1240 344 1251 336",
-  "M563 424C580 431 593 441 609 456",
-  "M642 425C658 432 671 442 688 456",
-  "M722 428C737 435 749 444 764 457",
-  "M804 433C818 440 831 448 845 461",
-  "M887 440C901 447 913 455 927 467",
-  "M971 449C985 455 997 463 1011 474",
-  "M1053 456C1067 462 1079 470 1093 480",
-  "M1136 462C1149 467 1160 474 1173 482",
-  "M1218 465C1231 469 1242 474 1254 481",
-];
+export function leafCardPixels(width: number, height: number, upright: boolean) {
+  return upright ? Math.min(height * 1.18, width * 2.05) : Math.min(width * 0.88, height * 1.9, 1320);
+}
 
 // -------------------------------------------------------------------- paleta
 
@@ -148,112 +55,111 @@ export function createLeafRandom(seed: number) {
 }
 
 function hsl(hue: number, saturation: number, lightness: number) {
-  return `hsl(${hue.toFixed(1)} ${saturation.toFixed(1)}% ${lightness.toFixed(1)}%)`;
+  return `hsl(${(((hue % 360) + 360) % 360).toFixed(1)} ${Math.max(0, saturation).toFixed(1)}% ${lightness.toFixed(1)}%)`;
 }
 
 export type LeafPalette = ReturnType<typeof buildLeafPalette>;
 
 /**
- * Tons terrosos CLAROS.
+ * Doze matizes, UMA escada de luminosidade.
  *
- * A matiz passeia entre a argila (31deg) e o trigo (47deg) e a luminosidade
- * nunca desce do patamar claro: a mensagem e impressa em tinta escura sobre a
- * lamina, entao o contraste precisa estar garantido por construcao, nao por
- * sorte. A variacao mora no croma.
+ * A mensagem e impressa em tinta escura sobre a lamina. Como a claridade de cada
+ * degrau e fixa e so a matiz muda, o contraste do texto e o mesmo na folha azul e
+ * na folha dourada: legibilidade garantida por construcao, nao por sorte.
  */
-export function buildLeafPalette(seed: number) {
+export function buildLeafPalette(tint: { hue: number; saturation: number }, seed: number) {
   const random = createLeafRandom(seed);
-  const hue = 31 + random() * 16;
-  const saturation = 34 + random() * 16;
-  const lift = random() * 4;
+  const hue = tint.hue + (random() - 0.5) * 7;
+  const saturation = tint.saturation * (0.92 + random() * 0.16);
+  // folha de verdade nunca tem uma cor so: a borda puxa para a matiz vizinha
+  const drift = hue > 40 && hue < 190 ? -13 : 11;
 
   return {
-    hue,
-    saturation,
-    glow: hsl(hue + 6, saturation + 14, 91 + lift * 0.4),
-    light: hsl(hue + 3, saturation + 8, 85 + lift * 0.5),
-    base: hsl(hue, saturation, 76 + lift * 0.5),
-    mid: hsl(hue - 2, saturation + 2, 67 + lift * 0.4),
-    deep: hsl(hue - 4, saturation + 4, 54 + lift * 0.3),
-    edge: hsl(hue - 7, saturation + 6, 38),
-    vein: hsl(hue - 8, saturation + 5, 32),
-    veinSoft: hsl(hue - 8, saturation + 3, 42),
-    stem: hsl(hue - 10, saturation + 4, 30),
-    /** tinta do texto: contraste aprimorado e nitidez superior */
-    ink: hsl(hue - 14, saturation - 10, 12),
-    blotch: hsl(hue - 5, saturation + 2, 48),
-    goldAccent: hsl(hue + 8, saturation + 28, 62),
+    glow: hsl(hue + drift * 0.3, saturation + 16, 92),
+    light: hsl(hue + drift * 0.2, saturation + 8, 85),
+    base: hsl(hue, saturation + 2, 72),
+    mid: hsl(hue - drift * 0.2, saturation, 58),
+    deep: hsl(hue + drift, saturation + 6, 41),
+    rim: hsl(hue + drift * 1.5, saturation + 8, 32),
+    edge: hsl(hue + drift, saturation, 24),
+    /** fundo do sulco */
+    groove: hsl(hue + drift * 0.6, saturation - 2, 27),
+    vein: hsl(hue + 4, saturation + 14, 88),
+    stem: hsl(hue + drift, saturation - 4, 30),
+    ink: hsl(hue + drift * 0.4, Math.min(34, saturation * 0.6), 11),
+    blotch: hsl(hue + drift * 1.8, saturation + 6, 44),
   };
 }
 
-/**
- * Cor da folha na copa, no espaco linear do three.
- *
- * Faixa mais larga que a do cartao (que precisa ficar sempre clara e legivel
- * sob texto escuro): aqui a folha e vista de longe, entao pode variar mais —
- * de ambar profundo a palha clara — sem perder a familia "dourada".
- */
-export function leafCanopyColor(seed: number, target = new THREE.Color()) {
-  const random = createLeafRandom(seed);
-  const hue = (24 + random() * 34) / 360;
-  const saturation = (30 + random() * 32) / 100;
-  const lightness = (44 + random() * 20) / 100;
-  return target.setHSL(hue, Math.min(0.68, saturation + 0.1), lightness);
+/** cor da folha vista na copa: mesma matiz do cartao, em luz de cena */
+export function leafCanopyColor(tint: { hue: number; saturation: number }, target = new THREE.Color()) {
+  return target.setHSL(tint.hue / 360, Math.min(0.78, (tint.saturation + 14) / 100), 0.56);
 }
 
 // ------------------------------------------------------------------- textura
 
+/** caixa da lamina que vira textura: a malha 3D usa a mesma caixa nas UVs */
+export const LEAF_TEXTURE_BOX = { x: 130, y: 68, width: 1410, height: 600 };
+
 /**
- * SVG monocromatico com as nervuras e o volume da folha, sem cor propria.
+ * SVG monocromatico com sulcos, nervuras e estufado da lamina.
  *
- * Branco = lamina, cinza = nervura. O material multiplica isso pela cor da
- * instancia, entao a mesma textura serve as dez folhas-mensagem e cada uma
- * mantem o proprio tom terroso.
+ * Serve de cor (multiplicada pelo tom da folha) E de relevo: escuro = sulco,
+ * claro = lamina estufada. Por isso a nervura e um risco fundo com fio de luz.
  */
-function buildDetailSvg() {
-  const veins = [...LEAF_VEINS_UPPER, ...LEAF_VEINS_LOWER]
-    .map(([path, width]) => `<path d="${path}" stroke="#6E655A" stroke-width="${width * 1.5}"/>`)
+function buildDetailSvg(shape: LeafShape, venation: Venation) {
+  const veins = leafVeins(shape, venation, createLeafRandom);
+  const primary = veins.primary
+    .map(
+      ({ path, width }) =>
+        `<path d="${path}" stroke="#4C463D" stroke-width="${(width * 2.6).toFixed(1)}" stroke-opacity="0.55"/>` +
+        `<path d="${path}" stroke="#F4EFE4" stroke-width="${(width * 0.9).toFixed(1)}"/>`,
+    )
     .join("");
-
-  const veinlets = [...LEAF_VEINLETS_UPPER, ...LEAF_VEINLETS_LOWER]
-    .map((path) => `<path d="${path}" stroke="#8B8378" stroke-width="3"/>`)
-    .join("");
-
-  const mesh = LEAF_VEIN_MESH.map(
-    (path) => `<path d="${path}" stroke="#9A9288" stroke-width="2"/>`,
-  ).join("");
+  const outline = leafOutline(shape);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LEAF_VIEW_WIDTH}" height="${LEAF_VIEW_HEIGHT}" viewBox="0 0 ${LEAF_VIEW_WIDTH} ${LEAF_VIEW_HEIGHT}">
   <defs>
-    <radialGradient id="lit" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(705 334) rotate(7.8) scale(512 248)">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
-      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.35"/>
+    <radialGradient id="lit" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 360) scale(620 250)">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.3"/>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
   </defs>
-  <rect width="${LEAF_VIEW_WIDTH}" height="${LEAF_VIEW_HEIGHT}" fill="#C9C2B8"/>
+  <rect width="${LEAF_VIEW_WIDTH}" height="${LEAF_VIEW_HEIGHT}" fill="#B9B2A7"/>
   <rect width="${LEAF_VIEW_WIDTH}" height="${LEAF_VIEW_HEIGHT}" fill="url(#lit)"/>
-  <path d="M275 273C479 170 759 162 1055 218C886 208 675 235 474 327C404 360 315 346 275 273Z" fill="#FFFFFF" opacity="0.4"/>
-  <path d="M278 470C548 564 889 572 1218 489C1070 524 897 545 716 543C545 541 397 514 278 470Z" fill="#5A544B" opacity="0.18"/>
-  <g fill="none" stroke-linecap="round" opacity="0.9">${veins}${veinlets}${mesh}</g>
-  <path d="${LEAF_MIDRIB}" fill="none" stroke="#5F574C" stroke-width="18" stroke-linecap="round"/>
-  <path d="${LEAF_MIDRIB_HIGHLIGHT}" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.7" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="34" filter="url(#soft)">
+    <path d="${veins.quilt.join("")}"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="${veins.mesh.join("")}" stroke="#6F675B" stroke-width="1.7" stroke-opacity="0.5"/>
+    <path d="${veins.secondary.join("")}" stroke="#5F574B" stroke-width="3.2" stroke-opacity="0.55"/>
+    ${primary}
+    <path d="${outline}" stroke="#4A4338" stroke-width="16" stroke-opacity="0.5"/>
+    <path d="${leafMidrib()}" stroke="#4A4338" stroke-width="24" stroke-opacity="0.6"/>
+    <path d="${leafMidrib(-1)}" stroke="#FBF7EC" stroke-width="9"/>
+  </g>
 </svg>`;
 }
 
 /**
- * Textura da folha-mensagem na copa.
+ * Textura da folha-mensagem.
  *
  * A malha 3D cresce em +Y (peciolo -> ponta) e o desenho corre em +X, entao o
  * recorte da lamina entra girado 90deg: sem isso as nervuras apareceriam
  * atravessadas na folha.
  */
-export function createLeafDetailTexture(resolution = 512): THREE.CanvasTexture | null {
+export function createLeafDetailTexture(
+  resolution: number,
+  shape: LeafShape = "oval",
+  venation: Venation = "penada",
+): THREE.CanvasTexture | null {
   if (typeof document === "undefined") {
     return null;
   }
 
-  const box = LEAF_BLADE_BOX;
+  const box = LEAF_TEXTURE_BOX;
   const scale = resolution / box.height;
 
   const canvas = document.createElement("canvas");
@@ -271,7 +177,7 @@ export function createLeafDetailTexture(resolution = 512): THREE.CanvasTexture |
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
 
   const image = new Image();
   image.onload = () => {
@@ -282,21 +188,16 @@ export function createLeafDetailTexture(resolution = 512): THREE.CanvasTexture |
     context.setTransform(1, 0, 0, 1, 0, 0);
     texture.needsUpdate = true;
   };
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildDetailSvg())}`;
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildDetailSvg(shape, venation))}`;
 
   return texture;
 }
 
-/**
- * Tons das folhas-mensagem na copa.
- *
- * Um por indice, estaveis: a folha que voa precisa carregar exatamente a cor
- * da folha que estava no galho.
- */
-const MESSAGE_LEAF_TONES = Array.from({ length: 24 }, (_, index) =>
-  leafCanopyColor(Math.imul(index + 1, 2654435761) ^ 0x1f2b3c),
-);
-
-export function messageLeafTone(index: number) {
-  return MESSAGE_LEAF_TONES[((index % MESSAGE_LEAF_TONES.length) + MESSAGE_LEAF_TONES.length) % MESSAGE_LEAF_TONES.length];
+/** converte um ponto do desenho para a UV da textura acima */
+export function leafTextureUv(x: number, y: number): [number, number] {
+  const box = LEAF_TEXTURE_BOX;
+  return [(y - box.y) / box.height, (x - box.x) / box.width];
 }
+
+/** comprimento da lamina no desenho, para a malha usar a mesma proporcao */
+export const LEAF_BLADE_LENGTH = leafX(1) - leafX(0);

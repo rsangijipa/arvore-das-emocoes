@@ -21,8 +21,10 @@ import { soundscape } from "@/lib/audio/soundscape";
 import { postFavorite, postInteraction } from "@/lib/client/interactions-api";
 import { fetchQuotesByTheme } from "@/lib/client/quote-api";
 import { createTreeSeed, MESSAGE_LEAF_COUNT } from "@/lib/theme/scene-tokens";
+import { leafStyleAt, leafStyleFor, preloadMessageFont } from "@/lib/tree/leafStyle";
 import type { SceneVariant } from "@/lib/theme/scene-variant";
 import { saveFavorites } from "@/lib/utils/local-favorites";
+import { readPinnedSeed } from "@/lib/utils/scene-params";
 import { INTRO_STORAGE_KEY, migrateLegacyStorage } from "@/lib/utils/storage";
 import type { TreeSceneApi } from "@/components/3d/TreeScene";
 import { useQuoteStore } from "@/store/useQuoteStore";
@@ -55,23 +57,44 @@ function buildLeafQuoteMap(quotes: Quote[], seed: number, slots: number): (Quote
     order[swap] = current;
   }
 
-  return Array.from({ length: slots }, (_, index) => quotes[order[index % order.length]] ?? null);
+  // na mesma arvore, folhas com letra E cor diferentes: a cada vaga entra a
+  // primeira frase sorteada que menos repete o que ja esta na copa
+  const seen = new Map<string, number>();
+  const ranked: number[] = [];
+  const waiting = [...order];
+  while (ranked.length < slots && waiting.length > 0) {
+    let best = 0;
+    let lowest = Infinity;
+    for (let index = 0; index < waiting.length && lowest > 0; index += 1) {
+      const { font, hue } = leafStyleFor(quotes[waiting[index]]);
+      const repeats = (seen.get(font.variable) ?? 0) + (seen.get(hue.name) ?? 0);
+      if (repeats < lowest) [best, lowest] = [index, repeats];
+    }
+    const [chosen] = waiting.splice(best, 1);
+    const { font, hue } = leafStyleFor(quotes[chosen]);
+    seen.set(font.variable, (seen.get(font.variable) ?? 0) + 1);
+    seen.set(hue.name, (seen.get(hue.name) ?? 0) + 1);
+    ranked.push(chosen);
+  }
+
+  return Array.from({ length: slots }, (_, index) => quotes[ranked[index % ranked.length]] ?? null);
 }
 
 export function ExperienceRoot() {
   const sessionId = useSessionId();
   const emotionalSession = useEmotionalSession(sessionId);
   useFavoritesSync(sessionId);
-  const { profile, setProfile } = usePerformanceMode();
+  const { profile, pinned: qualityPinned, setProfile } = usePerformanceMode();
   const reduceMotion = useReducedMotionPreference();
 
   const [isMobile, setIsMobile] = useState(false);
+  const [upright, setUpright] = useState(false);
   const [loadingQuotes, setLoadingQuotes] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
   const [introLocked, setIntroLocked] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
-  /** ambiente visual: Manhã, Tarde, Noite */
+  /** ambiente visual: Manhã, Dia, Tarde, Noite */
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>(() => {
     if (typeof window === "undefined") return "morning";
     const saved = window.localStorage.getItem("arvore-scene-variant");
@@ -118,7 +141,7 @@ export function ExperienceRoot() {
   // -------------------------------------------------------------- bootstrap
   useEffect(() => {
     migrateLegacyStorage();
-    setTreeSeed(createTreeSeed());
+    setTreeSeed(readPinnedSeed() ?? createTreeSeed());
   }, []);
 
   useEffect(() => {
@@ -160,11 +183,19 @@ export function ExperienceRoot() {
   }, [profile, setQualityProfile]);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 1023px)");
-    const handleChange = () => setIsMobile(media.matches);
+    const narrow = window.matchMedia("(max-width: 1023px)");
+    const portrait = window.matchMedia("(max-width: 1023px) and (orientation: portrait)");
+    const handleChange = () => {
+      setIsMobile(narrow.matches);
+      setUpright(portrait.matches);
+    };
     handleChange();
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
+    narrow.addEventListener("change", handleChange);
+    portrait.addEventListener("change", handleChange);
+    return () => {
+      narrow.removeEventListener("change", handleChange);
+      portrait.removeEventListener("change", handleChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -206,6 +237,11 @@ export function ExperienceRoot() {
     [treeSeed, visibleQuotes],
   );
 
+  const leafStyles = useMemo(
+    () => leafQuotes.map((quote, index) => (quote ? leafStyleFor(quote) : leafStyleAt(index))),
+    [leafQuotes],
+  );
+
   const quoteById = useMemo(() => {
     const map = new Map<string, Quote>();
 
@@ -243,8 +279,9 @@ export function ExperienceRoot() {
 
   const closePanel = useCallback(() => {
     setPanelOpen(false);
-    setIsLeafReturning(true);
-  }, [setPanelOpen]);
+    // mensagem reaberta pelos Favoritos nao tem folha em voo para esperar
+    setIsLeafReturning(pendingQuote !== null);
+  }, [pendingQuote, setPanelOpen]);
 
   const showFavoriteMessage = useCallback((message: string) => {
     setFavoriteFeedback(message);
@@ -284,6 +321,7 @@ export function ExperienceRoot() {
   const handleLeafPick = useCallback(
     (leafIndex: number) => {
       const quote = leafQuotes[leafIndex] ?? visibleQuotes[0] ?? null;
+      if (quote) preloadMessageFont(leafStyleFor(quote));
       setPendingQuote(quote);
       markIntroSeen();
       setFavoritesOpen(false);
@@ -489,13 +527,16 @@ export function ExperienceRoot() {
           <TreeScene
             seed={treeSeed}
             qualityProfile={qualityProfile}
+            qualityPinned={qualityPinned}
             isMobile={isMobile}
+            leafUpright={upright}
             reduceMotion={reduceMotion}
             sensoryMode={sensoryMode}
             emotionalProfile={emotionalProfile}
             introActive={introLocked}
             messageOpen={panelOpen}
             quoteMappingKey={themeFilter}
+            leafStyles={leafStyles}
             sceneVariant={sceneVariant}
             onSuggestProfile={handleQualitySuggestion}
             onSceneApi={handleSceneApi}
@@ -563,6 +604,7 @@ export function ExperienceRoot() {
         quote={activeQuote}
         open={panelOpen}
         isMobile={isMobile}
+        upright={upright}
         reduceMotion={reduceMotion}
         isFavorite={isFavorite}
         favoriteCount={favorites.length}

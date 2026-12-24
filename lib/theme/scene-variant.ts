@@ -1,84 +1,146 @@
 /**
  * Variação visual da cena (período do dia).
  *
- * O usuário escolhe a variante manualmente pela top bar (Sol/Tarde/Noite). A
- * árvore sempre abre em "morning" — variante fixa de bootstrap, sem botão
- * próprio no seletor — até o usuário trocar.
+ * O usuário escolhe a variante na barra inferior. A árvore abre em "morning"
+ * até a primeira troca; depois disso a última escolha é lembrada.
+ *
+ * Todas as cores são de luz (HDR linear depois de convertidas): céu, neblina,
+ * nuvens, água e luz ambiente leem os MESMOS tokens, então a cena inteira muda
+ * de hora junto, sem emendas entre fundo pintado e geometria.
  */
 
 export type SceneVariant = "morning" | "day" | "evening" | "night";
 
-/** Tokens visuais por variante */
 export type SceneVariantTokens = {
-  /** cor do céu difuso (hemisphereLight) */
-  skyColor: string;
-  /** cor do solo refletido (hemisphereLight groundColor) */
-  groundColor: string;
-  /** cor da luz ambiente */
-  ambientColor: string;
-  /** intensidade da luz ambiente */
-  ambientIntensity: number;
-  /** cor do sol */
+  /** direção do sol/lua: graus a partir de +X (sentido +Z) e graus acima do horizonte */
+  sunAzimuth: number;
+  sunElevation: number;
   sunColor: string;
-  /** intensidade do sol */
   sunIntensity: number;
-  /** intensidade emissiva extra das folhas-mensagem (halo mais quente à noite) */
+
+  skyZenith: string;
+  skyMid: string;
+  skyHorizon: string;
+  /** multiplicador de radiância do céu inteiro */
+  skyIntensity: number;
+  /** halo atmosférico em torno do astro */
+  glowColor: string;
+  glowIntensity: number;
+
+  cloudLight: string;
+  cloudShade: string;
+  /** 0 = céu limpo, 1 = encoberto */
+  cloudCover: number;
+
+  /** 1 mostra lua e estrelas; 0 mostra o disco solar */
+  night: number;
+
+  fogDensity: number;
+  /** quanto maior, mais a névoa se prende ao vale */
+  fogFalloff: number;
+  /** bruma no fundo do vale, 0..1 */
+  valleyMist: number;
+
+  /** peso da iluminação vinda do próprio céu (IBL) */
+  ambientIntensity: number;
+  /** luz de preenchimento junto da câmera, para a árvore nunca virar um recorte preto */
+  fillIntensity: number;
+  /** brilho extra dos halos das folhas-mensagem */
   leafEmissiveBoost: number;
-  /** multiplicador de opacidade do panorama — noite escurece o fundo */
-  fogDensityMultiplier: number;
-  /** cor de neblina */
-  fogColor: string;
-  /** exposição do tone mapping */
   toneMappingExposure: number;
 };
 
 export const SCENE_VARIANT_TOKENS: Record<SceneVariant, SceneVariantTokens> = {
   morning: {
-    skyColor: "#B8D8F0",
-    groundColor: "#5C7A42",
-    ambientColor: "#C8DDF0",
-    ambientIntensity: 0.42,
-    sunColor: "#FFE8C8",
-    sunIntensity: 2.4,
+    sunAzimuth: 184,
+    sunElevation: 27,
+    sunColor: "#FFE2B8",
+    sunIntensity: 6.2,
+    skyZenith: "#2C68B4",
+    skyMid: "#74A9DC",
+    skyHorizon: "#D9E4E8",
+    skyIntensity: 1.02,
+    glowColor: "#FFDCA6",
+    glowIntensity: 0.62,
+    cloudLight: "#FFF3E0",
+    cloudShade: "#93A9C6",
+    cloudCover: 0.47,
+    night: 0,
+    fogDensity: 0.0029,
+    fogFalloff: 0.045,
+    valleyMist: 0.62,
+    ambientIntensity: 0.95,
+    fillIntensity: 0.5,
     leafEmissiveBoost: 0,
-    fogDensityMultiplier: 1.1,   // névoa ligeiramente mais densa de manhã
-    fogColor: "#D8EAF5",
-    toneMappingExposure: 0.88,
+    toneMappingExposure: 1.06,
   },
   day: {
-    skyColor: "#CFE2F2",
-    groundColor: "#6B7C4A",
-    ambientColor: "#D7E6F3",
-    ambientIntensity: 0.38,
-    sunColor: "#FFE7BE",
-    sunIntensity: 3.1,
+    sunAzimuth: 146,
+    sunElevation: 48,
+    sunColor: "#FFF3DF",
+    sunIntensity: 6,
+    skyZenith: "#1F5CB0",
+    skyMid: "#5F9FDD",
+    skyHorizon: "#CFE2EE",
+    skyIntensity: 1.05,
+    glowColor: "#FFF0D0",
+    glowIntensity: 0.4,
+    cloudLight: "#FFFFFF",
+    cloudShade: "#9DB4D0",
+    cloudCover: 0.42,
+    night: 0,
+    fogDensity: 0.002,
+    fogFalloff: 0.03,
+    valleyMist: 0.2,
+    ambientIntensity: 1.16,
+    fillIntensity: 0.45,
     leafEmissiveBoost: 0,
-    fogDensityMultiplier: 1.0,
-    fogColor: "#E6F2F8",
-    toneMappingExposure: 0.85,
+    toneMappingExposure: 0.98,
   },
   evening: {
-    skyColor: "#E8C882",
-    groundColor: "#7A5C32",
-    ambientColor: "#F0D8A8",
-    ambientIntensity: 0.34,
-    sunColor: "#FFAA44",
-    sunIntensity: 2.6,
-    leafEmissiveBoost: 0.12,     // folhas douradas no entardecer
-    fogDensityMultiplier: 0.92,  // horizonte mais limpo no fim do dia
-    fogColor: "#F5DEB0",
-    toneMappingExposure: 0.92,
+    sunAzimuth: 292,
+    sunElevation: 9,
+    sunColor: "#FFAE6E",
+    sunIntensity: 4.9,
+    skyZenith: "#2E4478",
+    skyMid: "#A9809A",
+    skyHorizon: "#F4B274",
+    skyIntensity: 0.86,
+    glowColor: "#FF8A3C",
+    glowIntensity: 1.25,
+    cloudLight: "#FFB27A",
+    cloudShade: "#6B5A80",
+    cloudCover: 0.5,
+    night: 0,
+    fogDensity: 0.0034,
+    fogFalloff: 0.04,
+    valleyMist: 0.42,
+    ambientIntensity: 1.22,
+    fillIntensity: 0.85,
+    leafEmissiveBoost: 0.12,
+    toneMappingExposure: 1.02,
   },
   night: {
-    skyColor: "#1A2A4A",
-    groundColor: "#2A3A28",
-    ambientColor: "#1E2D4A",
-    ambientIntensity: 0.22,
-    sunColor: "#7088A0",          // lua fria
-    sunIntensity: 1.4,
-    leafEmissiveBoost: 0.28,     // halos brilham mais no escuro
-    fogDensityMultiplier: 0.8,
-    fogColor: "#0E1824",
-    toneMappingExposure: 0.75,
+    sunAzimuth: 238,
+    sunElevation: 27,
+    sunColor: "#A9C4F2",
+    sunIntensity: 2.1,
+    skyZenith: "#060C1E",
+    skyMid: "#0F1D3A",
+    skyHorizon: "#24395A",
+    skyIntensity: 1.35,
+    glowColor: "#8FB0E8",
+    glowIntensity: 0.09,
+    cloudLight: "#7D97C4",
+    cloudShade: "#141F38",
+    cloudCover: 0.4,
+    night: 1,
+    fogDensity: 0.0036,
+    fogFalloff: 0.045,
+    valleyMist: 0.5,
+    ambientIntensity: 1.5,
+    fillIntensity: 0.34,
+    leafEmissiveBoost: 0.32,
+    toneMappingExposure: 1.38,
   },
 };

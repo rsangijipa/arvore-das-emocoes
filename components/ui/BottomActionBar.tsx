@@ -13,6 +13,7 @@ import {
   Smile,
   Sparkles,
   Sun,
+  Sunrise,
   Sunset,
   Volume2,
   VolumeX,
@@ -60,7 +61,8 @@ const SENSORY_OPTIONS: { value: SensoryMode; label: string; description: string 
 ];
 
 const DAYTIME_OPTIONS: { value: SceneVariant; label: string; description: string; icon: typeof Sun }[] = [
-  { value: "morning", label: "Manhã", description: "Luz suave e horizonte claro", icon: Sun },
+  { value: "morning", label: "Manhã", description: "Luz suave e horizonte claro", icon: Sunrise },
+  { value: "day", label: "Dia", description: "Sol alto e cores vivas", icon: Sun },
   { value: "evening", label: "Tarde", description: "Céu dourado e atmosfera calorosa", icon: Sunset },
   { value: "night", label: "Noite", description: "Céu estrelado e folhas luminosas", icon: Moon },
 ];
@@ -370,11 +372,13 @@ export function BottomActionBar({
                         <Moon className="h-[18px] w-[18px]" aria-hidden />
                       ) : sceneVariant === "evening" ? (
                         <Sunset className="h-[18px] w-[18px]" aria-hidden />
+                      ) : sceneVariant === "morning" ? (
+                        <Sunrise className="h-[18px] w-[18px]" aria-hidden />
                       ) : (
                         <Sun className="h-[18px] w-[18px]" aria-hidden />
                       )
                     }
-                    label="Alterar período do dia (Manhã, Tarde, Noite)"
+                    label="Alterar período do dia (Manhã, Dia, Tarde, Noite)"
                     onClick={() => toggleMenu("daytime")}
                     active={menu === "daytime"}
                     expanded={menu === "daytime"}
