@@ -2,9 +2,11 @@
 
 import { useEffect } from "react";
 
+import { IS_DESKTOP } from "@/lib/client/desktop";
+
 export function ServiceWorkerRegistration() {
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) {
+    if (IS_DESKTOP || !("serviceWorker" in navigator)) {
       return;
     }
 

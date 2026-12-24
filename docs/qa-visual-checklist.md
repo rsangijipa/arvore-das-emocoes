@@ -1,6 +1,6 @@
 # Checklist visual de QA
 
-Rodar antes de demos e releases. Use `?qualidade=alta|media|leve` para fixar o perfil e `?semente=N` para repetir a mesma árvore.
+Rodar antes de demos e releases. Use `?qualidade=ultra|alta|media|leve` para fixar o perfil e `?semente=N` para repetir a mesma árvore.
 
 ## Geração da árvore
 
@@ -51,9 +51,19 @@ Rodar antes de demos e releases. Use `?qualidade=alta|media|leve` para fixar o p
 - Clicar em "Outra folha": uma folha ainda não lida é sorteada.
 - Abrir um favorito, fechar e abrir de novo: "Outra folha" continua ativa.
 
+## Carregamento e gráficos
+
+- A barra de carregamento sobe sem voltar atrás e a árvore da tela cresce junto.
+- Ao sair o carregamento, a cena já está completa: nada aparece depois.
+- Trocar a qualidade no menu Gráficos: a copa, os arbustos e as folhas no chão continuam verdes (preto = textura descartada em uso).
+- Resolução, limite de quadros e contador valem na hora, sem carregar de novo.
+- O menu mostra o nome da placa de vídeo e avisa quando o desenho está no processador.
+- Montanhas: rocha com relevo e neve nos patamares, sem quadriculado nem chiado ao girar a câmera.
+- Seixos na margem do lago e capim até o bosque.
+
 ## Interface
 
-- `Escape` fecha o painel de mensagem e a gaveta de favoritas.
+- `Escape` fecha o painel de mensagem, a gaveta de favoritas e o menu Gráficos.
 - Anel de foco visível em todos os botões e chips.
 - O retorno de "guardada/removida" é anunciado por `aria-live`.
 - Tabular a partir do topo alcança as 10 folhas (lista fora da tela).

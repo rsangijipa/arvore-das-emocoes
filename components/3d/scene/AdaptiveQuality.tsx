@@ -3,7 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 
-import type { QualityProfile } from "@/types/performance";
+import { useSceneStatus } from "@/store/useSceneStatus";
+import type { FrameCap, QualityProfile } from "@/types/performance";
 
 type AdaptiveQualityProps = {
   profile: QualityProfile;
@@ -11,6 +12,8 @@ type AdaptiveQualityProps = {
   resolution: number;
   /** mensagem aberta: nada de trocar a cena no meio da leitura */
   paused: boolean;
+  /** limite de quadros escolhido: atingi-lo nao e lentidao */
+  frameCap: FrameCap;
   onResolution: (resolution: number) => void;
   onSuggestProfile: (profile: QualityProfile) => void;
 };
@@ -19,6 +22,8 @@ const RESOLUTION_STEPS = [1, 0.8, 0.64];
 /** compilacao de shader e texturas: os primeiros segundos nao representam o aparelho */
 const WARMUP = 3.5;
 const WINDOW = 2;
+/** perfil abaixo do atual */
+const LIGHTER: Record<QualityProfile, QualityProfile> = { ultra: "high", high: "medium", medium: "safe", safe: "safe" };
 /** abaixo disto baixar a resolucao nao resolve: o perfil esta errado para o aparelho */
 const HOPELESS_FPS = 16;
 
@@ -27,7 +32,7 @@ const HOPELESS_FPS = 16;
  * resolucao (quase imperceptivel), e so se nao bastar sugere um perfil mais leve.
  */
 export function AdaptiveQuality(props: AdaptiveQualityProps) {
-  const { profile, resolution, paused, onResolution, onSuggestProfile } = props;
+  const { profile, resolution, paused, frameCap, onResolution, onSuggestProfile } = props;
   const sample = useRef({ warmup: WARMUP, elapsed: 0, frames: 0, slow: 0 });
 
   useEffect(() => {
@@ -47,9 +52,10 @@ export function AdaptiveQuality(props: AdaptiveQualityProps) {
 
   useFrame((_, delta) => {
     const state = sample.current;
-    if (paused) {
+    if (paused || !useSceneStatus.getState().ready) {
       state.elapsed = 0;
       state.frames = 0;
+      if (!paused) state.warmup = WARMUP;
       return;
     }
     if (state.warmup > 0) {
@@ -63,13 +69,15 @@ export function AdaptiveQuality(props: AdaptiveQualityProps) {
     const fps = state.frames / state.elapsed;
     state.elapsed = 0;
     state.frames = 0;
-    const lighter = profile === "high" ? "medium" : "safe";
+    const lighter = LIGHTER[profile];
     if (fps < HOPELESS_FPS && profile !== "safe") {
       onSuggestProfile(lighter);
       return;
     }
 
-    state.slow = fps < (profile === "high" ? 42 : 27) ? state.slow + 1 : 0;
+    const wanted = profile === "high" || profile === "ultra" ? 42 : 27;
+    const enough = frameCap > 0 ? Math.min(wanted, frameCap * 0.85) : wanted;
+    state.slow = fps < enough ? state.slow + 1 : 0;
     if (state.slow < 2) return;
 
     state.slow = 0;

@@ -20,6 +20,10 @@
 # production
 /build
 
+# programa de Windows (npm run dist em desktop/)
+/desktop/node_modules
+/desktop/dist
+
 # misc
 .DS_Store
 *.pem

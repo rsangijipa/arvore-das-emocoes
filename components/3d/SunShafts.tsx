@@ -64,7 +64,7 @@ void main() {
   float breath = 0.7 + 0.3 * sin(uTime * 0.5 + vPhase * 6.28);
   float a = across * along * strands * breath * vStrength * uOpacity;
   if (a < 0.002) discard;
-  gl_FragColor = vec4(uSunColor * a * 0.04, 1.0);
+  gl_FragColor = vec4(uSunColor * a * 0.025, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -88,7 +88,7 @@ export function SunShafts({ count, crownCenter, crownRadius, seed, dimmed }: Sun
       const angle = random() * Math.PI * 2;
       const reach = Math.sqrt(random()) * crownRadius * 0.95;
       from.push(Math.cos(angle) * reach, (random() - 0.35) * crownRadius * 0.7, Math.sin(angle) * reach);
-      beam.push(0.28 + random() * 0.75, 5.5 + random() * 4.5, random());
+      beam.push(0.45 + random() * 1.05, 5.5 + random() * 4.5, random());
     }
     const geometry = new THREE.InstancedBufferGeometry();
     const quad = new THREE.PlaneGeometry(1, 1, 1, 4);

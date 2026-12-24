@@ -1,4 +1,4 @@
-import type { QualityConfig, QualityProfile } from "@/types/performance";
+import type { GraphicsDial, QualityConfig, QualityProfile } from "@/types/performance";
 
 /**
  * Quantidade de folhas que carregam mensagem.
@@ -9,11 +9,47 @@ import type { QualityConfig, QualityProfile } from "@/types/performance";
 export const MESSAGE_LEAF_COUNT = 10;
 
 export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
-  high: {
-    profile: "high",
+  ultra: {
     dpr: 2,
     mobileDpr: 2,
     postprocessing: true,
+    occlusion: "high",
+    sprigCount: 10500,
+    sprig: { leaves: 8, segmentsU: 2, segmentsV: 5, serrated: true },
+    branchOrder: 4,
+    detail: 1,
+    barkRelief: 32,
+    leafDensity: 2.3,
+    windStrength: 0.021,
+    shadowMapSize: 4096,
+    shadowInterval: 1,
+    surfaceResolution: 4096,
+    anisotropy: 16,
+    clouds: { resolution: 4096, steps: 72 },
+    terrain: { segments: 512, growth: 0.02, crag: 7 },
+    water: { width: 1920, interval: 1 },
+    grass: { tufts: 27000, blades: 11, radius: 28 },
+    farGrass: { tufts: 42000, radius: 96 },
+    forest: { count: 2400, cell: 2048 },
+    flowers: 620,
+    rocks: 20,
+    shrubs: 12,
+    ferns: 46,
+    reeds: 60,
+    lilies: 120,
+    litter: 380,
+    windParticles: 420,
+    seeds: 54,
+    sunShafts: 22,
+    birds: 12,
+    butterflies: 7,
+    fireflies: 170,
+  },
+  high: {
+    dpr: 2,
+    mobileDpr: 2,
+    postprocessing: true,
+    occlusion: "medium",
     sprigCount: 7600,
     sprig: { leaves: 8, segmentsU: 2, segmentsV: 4, serrated: true },
     branchOrder: 4,
@@ -24,10 +60,12 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     shadowMapSize: 4096,
     shadowInterval: 2,
     surfaceResolution: 2048,
+    anisotropy: 16,
     clouds: { resolution: 3072, steps: 56 },
-    terrain: { segments: 320, growth: 0.03 },
+    terrain: { segments: 384, growth: 0.026, crag: 6 },
     water: { width: 1280, interval: 1 },
     grass: { tufts: 15000, blades: 9, radius: 24 },
+    farGrass: { tufts: 21000, radius: 82 },
     forest: { count: 1700, cell: 1024 },
     flowers: 420,
     rocks: 16,
@@ -44,10 +82,10 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     fireflies: 130,
   },
   medium: {
-    profile: "medium",
     dpr: 1.75,
     mobileDpr: 1.75,
     postprocessing: false,
+    occlusion: "low",
     sprigCount: 5200,
     sprig: { leaves: 7, segmentsU: 2, segmentsV: 3, serrated: false },
     branchOrder: 4,
@@ -58,11 +96,13 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     shadowMapSize: 2048,
     shadowInterval: 2,
     surfaceResolution: 1024,
+    anisotropy: 8,
     clouds: { resolution: 2048, steps: 40 },
-    terrain: { segments: 224, growth: 0.04 },
+    terrain: { segments: 288, growth: 0.033, crag: 5 },
     water: { width: 768, interval: 2 },
     grass: { tufts: 7000, blades: 8, radius: 20 },
-    forest: { count: 1000, cell: 512 },
+    farGrass: { tufts: 9000, radius: 62 },
+    forest: { count: 1000, cell: 1024 },
     flowers: 240,
     rocks: 11,
     shrubs: 6,
@@ -78,10 +118,10 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     fireflies: 84,
   },
   safe: {
-    profile: "safe",
     dpr: 1.25,
     mobileDpr: 1.25,
     postprocessing: false,
+    occlusion: "low",
     sprigCount: 2800,
     sprig: { leaves: 7, segmentsU: 2, segmentsV: 2, serrated: false },
     branchOrder: 4,
@@ -91,12 +131,14 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     windStrength: 0.016,
     shadowMapSize: 1024,
     shadowInterval: 0,
-    surfaceResolution: 512,
+    surfaceResolution: 1024,
+    anisotropy: 4,
     clouds: { resolution: 1024, steps: 28 },
-    terrain: { segments: 144, growth: 0.055 },
+    terrain: { segments: 192, growth: 0.045, crag: 4 },
     water: { width: 448, interval: 3 },
     grass: { tufts: 2400, blades: 7, radius: 15 },
-    forest: { count: 460, cell: 256 },
+    farGrass: { tufts: 2200, radius: 40 },
+    forest: { count: 460, cell: 512 },
     flowers: 110,
     rocks: 7,
     shrubs: 3,
@@ -112,6 +154,35 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     fireflies: 48,
   },
 };
+
+/** campos da configuracao que cada ajuste individual governa */
+const DIAL_FIELDS: Record<GraphicsDial, ReadonlyArray<keyof QualityConfig>> = {
+  textures: ["dpr", "mobileDpr", "surfaceResolution", "anisotropy", "barkRelief"],
+  shadows: ["shadowMapSize", "shadowInterval"],
+  foliage: ["sprigCount", "sprig", "leafDensity", "detail", "branchOrder", "windStrength"],
+  meadow: ["grass", "farGrass", "flowers", "rocks", "shrubs", "ferns", "reeds", "lilies", "litter"],
+  landscape: ["terrain", "forest"],
+  water: ["water"],
+  sky: ["clouds"],
+  effects: ["postprocessing", "occlusion", "sunShafts"],
+  life: ["windParticles", "seeds", "birds", "butterflies", "fireflies"],
+};
+
+export const GRAPHICS_DIALS = Object.keys(DIAL_FIELDS) as GraphicsDial[];
+
+export function uniformDials(profile: QualityProfile): Record<GraphicsDial, QualityProfile> {
+  return Object.fromEntries(GRAPHICS_DIALS.map((dial) => [dial, profile])) as Record<GraphicsDial, QualityProfile>;
+}
+
+/** monta a cena pegando cada grupo de campos do perfil escolhido para ele */
+export function composeQuality(dials: Record<GraphicsDial, QualityProfile>): QualityConfig {
+  const config: QualityConfig = { ...SCENE_QUALITY_CONFIGS.high };
+  for (const dial of GRAPHICS_DIALS) {
+    const source = SCENE_QUALITY_CONFIGS[dials[dial]];
+    for (const field of DIAL_FIELDS[dial]) Object.assign(config, { [field]: source[field] });
+  }
+  return config;
+}
 
 /**
  * Semente da arvore.

@@ -17,13 +17,14 @@ type FoliageProps = {
   surfaces: SurfaceTextures;
   leaves: LeafNode[];
   crownCenter: THREE.Vector3;
+  crownRadius: number;
   sprig: QualityConfig["sprig"];
   windStrength: number;
   reduceMotion: boolean;
 };
 
 /** Copa: milhares de raminhos instanciados, com sombra propria e vento na GPU. */
-export function Foliage({ surfaces, leaves, crownCenter, sprig, windStrength, reduceMotion }: FoliageProps) {
+export function Foliage({ surfaces, leaves, crownCenter, crownRadius, sprig, windStrength, reduceMotion }: FoliageProps) {
   const meshRefs = useRef<Array<THREE.InstancedMesh | null>>([]);
 
   const groups = useMemo(() => {
@@ -94,6 +95,7 @@ export function Foliage({ surfaces, leaves, crownCenter, sprig, windStrength, re
     uniforms.uWind.value = reduceMotion ? windStrength * 0.35 : windStrength;
     uniforms.uSway.value = reduceMotion ? 0 : windStrength * BRANCH_SWAY_GAIN;
     uniforms.uCrownCenter.value.copy(crownCenter);
+    uniforms.uCrownRadius.value = crownRadius;
     uniforms.uCrownBlend.value = 0.42;
     // de noite a folha quase nao transmite: o luar e fraco demais para isso
     uniforms.uSubIntensity.value = 1.55 - ATMOSPHERE.night * 0.7;

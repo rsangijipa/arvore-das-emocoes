@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // processo principal do Electron: CommonJS, fora do projeto Next
+    "desktop/**",
     // copia antiga do projeto que ficou dentro da pasta principal;
     // ela resolve "@/..." para a raiz e quebra o type-check/lint do build.
     "arvore-das-emocoes-main/**",

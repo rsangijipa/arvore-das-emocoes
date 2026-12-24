@@ -59,14 +59,88 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           ${MEADOW_GLSL}
           ${TRAIL_GLSL}
           ${CABIN_GLSL}
-          float cragHeight(vec3 p) {
-            vec2 q = p.xz * 0.075 + p.y * vec2(0.021, -0.017);
-            float a = 1.0 - abs(liveNoise(q) * 2.0 - 1.0);
-            float b = 1.0 - abs(liveNoise(q * 2.3 + 7.0) * 2.0 - 1.0);
-            float c = 1.0 - abs(liveNoise(q * 5.1 + 19.0) * 2.0 - 1.0);
-            return a * 0.52 + b * 0.31 + c * 0.17;
+          float cragHash(vec3 p) {
+            uvec3 q = uvec3(ivec3(p)) * uvec3(1597334673u, 3812015801u, 2798796415u);
+            uint n = (q.x ^ q.y ^ q.z) * 1597334673u;
+            return float(n ^ (n >> 15u)) * (1.0 / 4294967295.0);
+          }
+          /** ruido em volume com a derivada exata: xyz = gradiente, w = valor */
+          vec4 cragNoise(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = p - i;
+            vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+            vec3 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+            float a = cragHash(i);
+            float b = cragHash(i + vec3(1.0, 0.0, 0.0));
+            float c = cragHash(i + vec3(0.0, 1.0, 0.0));
+            float d = cragHash(i + vec3(1.0, 1.0, 0.0));
+            float e = cragHash(i + vec3(0.0, 0.0, 1.0));
+            float g = cragHash(i + vec3(1.0, 0.0, 1.0));
+            float h = cragHash(i + vec3(0.0, 1.0, 1.0));
+            float k = cragHash(i + vec3(1.0));
+            float k1 = b - a, k2 = c - a, k3 = e - a;
+            float k4 = a - b - c + d, k5 = a - c - e + h, k6 = a - b - e + g;
+            float k7 = -a + b + c - d + e - g - h + k;
+            return vec4(
+              du * vec3(
+                k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,
+                k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
+                k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y
+              ),
+              a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z
+            );
+          }
+          /**
+           * Relevo da escarpa: xyz = inclinacao, w = altura em 0..1. Cristas dentro de
+           * cristas, medidas em volume para a parede ingreme nao escorrer. Cada oitava
+           * some quando passa a caber em um pixel; dali em diante so faria chiado.
+           */
+          const mat3 CRAG_TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+          vec4 cragRelief(vec3 p, float pixel) {
+            vec3 q = CRAG_TURN * p;
+            vec3 slope = vec3(0.0);
+            float frequency = 0.034;
+            float total = 0.0;
+            float weight = 0.0;
+            float amplitude = 1.0;
+            float carry = 1.0;
+            for (int i = 0; i < CRAG_OCTAVES; i += 1) {
+              float seen = 1.0 - smoothstep(0.17, 0.55, pixel * frequency);
+              vec4 n = cragNoise(q * frequency + float(i) * 17.3);
+              // crista arredondada na largura de um pixel: gume vivo sem serrilhado
+              float side = n.w * 2.0 - 1.0;
+              float blunt = sqrt(side * side + 0.005 + 3.0 * pixel * pixel * frequency * frequency);
+              float ridge = max(0.0, 1.0 - blunt);
+              float gain = amplitude * carry * seen;
+              total += mix(0.4, ridge * ridge, seen * carry) * amplitude;
+              slope += -4.0 * ridge * (side / blunt) * n.xyz * frequency * gain;
+              weight += amplitude;
+              // a crista quebra em cristas menores; o fundo da grota fica liso
+              carry = clamp(0.35 + ridge * 0.9, 0.0, 1.0);
+              frequency *= 2.17;
+              amplitude *= 0.56;
+            }
+            return vec4(slope * CRAG_TURN, total / weight);
+          }
+          /** seixos soltos: x = altura, y = tom; duas pedras vizinhas nunca iguais */
+          vec2 pebbles(vec2 p) {
+            vec2 cell = floor(p);
+            vec2 best = vec2(0.0);
+            for (int y = -1; y <= 1; y += 1) {
+              for (int x = -1; x <= 1; x += 1) {
+                vec2 at = cell + vec2(x, y);
+                float id = liveHash(at);
+                vec2 d = p - at - 0.25 - 0.5 * vec2(id, liveHash(at + 41.0));
+                float size = 0.22 + 0.36 * liveHash(at + 97.0);
+                d.x *= 0.7 + 0.5 * id;
+                float dome = 1.0 - dot(d, d) / (size * size);
+                if (dome > best.x) best = vec2(dome, id);
+              }
+            }
+            return vec2(sqrt(best.x), best.y);
           }
           vec2 groundTilt = vec2(0.0);
+          vec3 groundBump = vec3(0.0);
           float groundRough = 1.0;`,
         )
         .replace(
@@ -76,6 +150,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           float altitude = vAtmosphereWorld.y;
           float eyeDistance = length(vAtmosphereWorld - cameraPosition);
           float radius = length(xz);
+          float pixel = sqrt(length(dFdx(vAtmosphereWorld)) * length(dFdy(vAtmosphereWorld)));
           float farBlend = smoothstep(9.0, 42.0, eyeDistance);
           vec2 turned = mat2(0.809, 0.588, -0.588, 0.809) * xz;
 
@@ -85,6 +160,15 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           vec3 relief = blades.rgb / vec3(0.088, 0.142, 0.033);
           vec3 ground = tint * mix(relief, vec3(1.0), 0.25 + farBlend * 0.45) * (0.86 + 0.14 * farBlend);
           vec2 tilt = (texture2D(uSlope, xz * 0.42).rg * 2.0 - 1.0) * 0.9 * (1.0 - farBlend * 0.75);
+
+          // meio do campo: moitas e depressoes que a textura ja nao mostra a essa distancia
+          float midField = smoothstep(9.0, 26.0, eyeDistance) * (1.0 - smoothstep(0.35, 1.1, pixel));
+          if (midField > 0.01) {
+            float clumps = liveNoise(xz * 1.25) * 0.6 + liveNoise(turned * 3.1) * 0.4;
+            float fine = liveNoise(xz * 9.0) * (1.0 - smoothstep(0.04, 0.12, pixel));
+            ground *= mix(1.0, 0.52 + 0.78 * clumps + 0.24 * fine, midField);
+            tilt += (vec2(liveNoise(xz * 1.25 + vec2(0.35, 0.0)), liveNoise(xz * 1.25 + vec2(0.0, 0.35))) - liveNoise(xz * 1.25)) * -0.28 * midField;
+          }
 
           // terra, raizes e folhas secas ao pe da arvore
           vec4 soil = texture2D(uSoil, xz * 0.55);
@@ -111,10 +195,24 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
 
           // margem do lago: areia molhada escurece e brilha
           float above = altitude - (${WATER_LEVEL.toFixed(2)});
-          float shoreNoise = liveFbm(xz * 0.8) * 0.28;
+          float shoreNoise = liveFbm(xz * 0.8) * 0.28 + (liveNoise(xz * 3.4) - 0.5) * 0.16;
           float sand = smoothstep(0.42 + shoreNoise, 0.10 + shoreNoise * 0.5, above) * smoothstep(80.0, 60.0, radius);
           float wet = smoothstep(0.16, 0.0, above) * sand;
           vec3 sandColor = mix(vec3(0.33, 0.275, 0.19), vec3(0.21, 0.19, 0.15), soil.a) * (0.75 + 0.5 * soil.a);
+          if (sand > 0.01) {
+            // seixos: graudos junto da agua, miudos subindo a margem
+            vec2 stones = pebbles(xz * 4.6);
+            vec2 gravel = pebbles(turned * 11.0);
+            float stoneBand = smoothstep(0.34, 0.06, above) * smoothstep(0.42, 0.62, liveNoise(xz * 0.7) + 0.24);
+            float stoneMask = smoothstep(0.05, 0.3, stones.x) * stoneBand * (1.0 - smoothstep(0.1, 0.3, pixel));
+            float gravelMask = smoothstep(0.05, 0.35, gravel.x) * 0.75 * (1.0 - smoothstep(0.04, 0.12, pixel));
+            vec3 gravelColor = mix(vec3(0.16, 0.15, 0.135), vec3(0.36, 0.32, 0.27), gravel.y);
+            vec3 stoneColor = mix(vec3(0.12, 0.125, 0.13), vec3(0.34, 0.31, 0.275), stones.y);
+            sandColor = mix(sandColor, gravelColor * (0.45 + 0.65 * gravel.x), gravelMask);
+            sandColor = mix(sandColor * mix(1.0, 0.6, stoneBand * 0.6), stoneColor * (0.4 + 0.7 * stones.x), stoneMask);
+            vec2 lump = vec2(dFdx(stones.x * stoneMask), dFdy(stones.x * stoneMask));
+            tilt += clamp(lump, -0.3, 0.3) * sand;
+          }
           ground = mix(ground, sandColor * mix(1.0, 0.42, wet), sand);
           groundRough = mix(1.0, 0.38, wet);
 
@@ -126,27 +224,38 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           float steep = 1.0 - normalize(vGroundNormal).y;
           float ragged = liveFbm(xz * 0.055);
           float rockMask = smoothstep(0.16, 0.36, steep + (ragged - 0.5) * 0.24) * smoothstep(16.0, 40.0, altitude + ragged * 14.0);
-          vec4 rock = mix(texture2D(uRock, xz * 0.083), texture2D(uRock, vec2(turned.x * 0.052, altitude * 0.07)), 0.5);
+          // rocha projetada pelos tres eixos: na parede ingreme a textura nao estica
+          vec3 rockAxis = pow(abs(normalize(vGroundNormal)), vec3(4.0));
+          rockAxis /= rockAxis.x + rockAxis.y + rockAxis.z;
+          vec3 rockAt = vAtmosphereWorld * 0.083;
+          vec4 rock = texture2D(uRock, rockAt.zy) * rockAxis.x + texture2D(uRock, rockAt.xz) * rockAxis.y + texture2D(uRock, rockAt.xy) * rockAxis.z;
+          rock = mix(rock, texture2D(uRock, vec2(turned.x, altitude * 1.6) * 0.017), 0.35);
           float crag = 0.5;
           if (rockMask > 0.002) {
             // escarpas: cristas de ruido dao o relevo grande que a malha nao tem
-            crag = cragHeight(vAtmosphereWorld);
-            vec2 cragTilt = vec2(
-              crag - cragHeight(vAtmosphereWorld + vec3(1.4, 0.0, 0.0)),
-              crag - cragHeight(vAtmosphereWorld + vec3(0.0, 0.0, 1.4))
-            );
-            tilt = mix(tilt, cragTilt * 2.1, rockMask);
+            vec4 relief3 = cragRelief(vAtmosphereWorld, pixel);
+            crag = relief3.w;
+            groundBump = relief3.xyz * -3.4 * rockMask;
+            tilt *= 1.0 - rockMask;
           }
-          vec3 stone = mix(rock.rgb, vec3(0.185, 0.178, 0.168), 0.5) * vec3(0.88, 0.94, 1.05) * (0.62 + 0.76 * crag);
+          // camadas de sedimento, entortadas e interrompidas, so na parede ingreme
+          float bed = altitude * 0.42 + liveFbm(xz * 0.018) * 16.0 + crag * 2.5;
+          float strata = liveNoise(vec2(bed, 3.0)) * 0.65 + liveNoise(vec2(bed * 3.3, 9.0)) * 0.35;
+          vec3 stone = mix(rock.rgb, vec3(0.185, 0.178, 0.168), 0.38) * vec3(0.88, 0.94, 1.05) * (0.34 + 1.35 * crag);
+          stone *= mix(vec3(1.0), mix(vec3(0.70, 0.74, 0.82), vec3(1.24, 1.16, 1.04), strata), smoothstep(0.22, 0.5, steep) * 0.75);
           ground = mix(ground, stone, rockMask);
           // a neve segura nas grotas e descola das cristas: o limite acompanha o relevo
           float drift = altitude + ragged * 34.0 - 8.0 - (crag - 0.45) * 26.0 * rockMask;
           // na cordilheira do fundo a linha da neve sobe com a altura dos picos
           float snowLine = mix(60.0, 118.0, smoothstep(420.0, 720.0, radius));
-          float snow = smoothstep(snowLine, snowLine + 22.0, drift) * smoothstep(0.66, 0.34, steep + (rock.a - 0.5) * 0.35 + (crag - 0.5) * 0.22);
+          // a neve pousa nos patamares do relevo fino e deixa a parede exposta
+          vec3 ledge = normalize(vGroundNormal);
+          ledge = normalize(ledge + groundBump - ledge * dot(groundBump, ledge));
+          float snow = smoothstep(snowLine, snowLine + 14.0, drift) * smoothstep(0.60, 0.42, mix(steep, 1.0 - ledge.y, 0.62) + (rock.a - 0.5) * 0.2);
           float powder = liveFbm(xz * 0.021 + altitude * 0.013);
           ground = mix(ground, mix(vec3(0.70, 0.77, 0.88), vec3(0.88, 0.90, 0.93), powder), snow);
           tilt *= 1.0 - snow * 0.45;
+          groundBump *= 1.0 - snow * 0.6;
 
           // oclusao larga sob a copa: a sombra projetada cuida do detalhe
           ground *= mix(0.7, 1.0, smoothstep(0.15, uCrown * 0.7, radius));
@@ -157,13 +266,15 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = groundRough;")
         .replace(
           "#include <normal_fragment_maps>",
-          `vec3 tiltedNormal = normalize(normalize(vGroundNormal) + vec3(groundTilt.x, 0.0, groundTilt.y));
+          `vec3 plainNormal = normalize(vGroundNormal);
+          vec3 tiltedNormal = normalize(plainNormal + vec3(groundTilt.x, 0.0, groundTilt.y) + groundBump - plainNormal * dot(groundBump, plainNormal));
           normal = normalize((viewMatrix * vec4(tiltedNormal, 0.0)).xyz);`,
         );
     };
-    mat.customProgramCacheKey = () => "terrain-v5";
+    mat.defines = { ...mat.defines, CRAG_OCTAVES: terrain.crag };
+    mat.customProgramCacheKey = () => "terrain-v9";
     return mat;
-  }, [surfaces, uniforms]);
+  }, [surfaces, terrain.crag, uniforms]);
 
   useEffect(() => {
     uniforms.uCrown.value = crownRadius;

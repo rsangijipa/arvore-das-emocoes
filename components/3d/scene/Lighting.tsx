@@ -18,6 +18,8 @@ type LightingProps = {
   shadowExtent: number;
   targetY: number;
   ambientScale: number;
+  /** a paisagem ainda esta chegando: a sombra se refaz a cada quadro */
+  assembling: boolean;
 };
 
 /** distancia do sol: longe o bastante para sombras rasantes caberem no volume */
@@ -36,11 +38,14 @@ export function Lighting({
   shadowExtent,
   targetY,
   ambientScale,
+  assembling,
 }: LightingProps) {
   const { gl, scene, camera } = useThree();
   const sunRef = useRef<THREE.DirectionalLight | null>(null);
   const fillRef = useRef<THREE.DirectionalLight | null>(null);
   const frameRef = useRef(0);
+  /** quadros desde que a ultima parte da cena chegou */
+  const settledRef = useRef(0);
   const firstVariant = useRef(sceneVariant);
 
   useLayoutEffect(() => {
@@ -63,11 +68,12 @@ export function Lighting({
       sun.target.position.set(0, targetY, 0);
       sun.target.updateMatrixWorld();
 
-      // os primeiros quadros sempre desenham: malhas e texturas ainda chegam
+      // com a sombra congelada, quem chegasse depois ficaria sem sombra
+      settledRef.current = assembling ? 0 : settledRef.current + 1;
       frameRef.current += 1;
       const due = shadowInterval > 0 && frameRef.current % shadowInterval === 0;
       sun.shadow.autoUpdate = false;
-      if (due || moving || frameRef.current < 12) sun.shadow.needsUpdate = true;
+      if (due || moving || settledRef.current < 12) sun.shadow.needsUpdate = true;
     }
 
     const fill = fillRef.current;

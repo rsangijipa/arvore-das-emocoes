@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { bakeTexture } from "@/lib/graphics/bakeTexture";
 import { createGrassStamp } from "@/lib/graphics/grassStamp";
+import type { QualityConfig } from "@/types/performance";
 
 /**
  * Biblioteca de superficies PBR da cena (casca, solo, rocha, folha).
@@ -278,13 +279,21 @@ void main() {
 
 // ---------------------------------------------------------------- fabricacao
 
-export function createSurfaceTextures(
+/**
+ * Assa as texturas UMA por vez: cada `yield` devolve o controle para a tela
+ * respirar e para a barra de carregamento andar de verdade. Quem abandona no meio
+ * chama `return()` no gerador e o que ja foi criado e liberado.
+ */
+export function* bakeSurfaceTextures(
   renderer: THREE.WebGLRenderer,
-  resolution: 512 | 1024 | 2048,
-): SurfaceTextures {
+  resolution: QualityConfig["surfaceResolution"],
+  anisotropy: QualityConfig["anisotropy"],
+): Generator<number, SurfaceTextures, void> {
   const half = Math.max(512, resolution / 2);
   const kept: THREE.WebGLRenderTarget[] = [];
   const working: THREE.WebGLRenderTarget[] = [];
+  const stamp = createGrassStamp(9000, 77);
+  let finished = false;
 
   const heightMap = (size: number, fragment: string, overlay?: THREE.Object3D, width = size) => {
     const target = bakeTexture(renderer, { width, height: size, fragment, overlay, working: true });
@@ -304,6 +313,7 @@ export function createSurfaceTextures(
       height: size,
       fragment,
       srgb,
+      anisotropy,
       uniforms: {
         uHeight: { value: height },
         uTexel: { value: new THREE.Vector2(1 / width, 1 / size) },
@@ -314,32 +324,63 @@ export function createSurfaceTextures(
     return target.texture;
   };
 
-  const stamp = createGrassStamp(9000, 77);
-  const bark = heightMap(resolution, BARK_HEIGHT);
-  const meadow = heightMap(resolution, MEADOW_BED, stamp.mesh);
-  const soil = heightMap(half, SOIL_HEIGHT);
-  const rock = heightMap(half, ROCK_HEIGHT);
-  // lamina 1:2: o texel da folha fica quadrado, sem esticar a nervura
-  const blade = Math.max(256, resolution / 2);
-  const leaf = heightMap(blade * 2, LEAF_HEIGHT, undefined, blade);
+  let done = 0;
+  const step = () => (done += 1) / 14;
 
-  const textures = {
-    barkColor: derive(resolution, BARK_COLOR, true, bark),
-    barkNormal: derive(resolution, NORMAL, false, bark, { uStrength: { value: resolution / 70 } }),
-    meadowColor: derive(resolution, MEADOW_COLOR, true, meadow),
-    soilColor: derive(half, SOIL_COLOR, true, soil),
-    groundSlope: derive(half, PAIRED_SLOPE, false, meadow, {
+  try {
+    const bark = heightMap(resolution, BARK_HEIGHT);
+    yield step();
+    const meadow = heightMap(resolution, MEADOW_BED, stamp.mesh);
+    yield step();
+    const soil = heightMap(half, SOIL_HEIGHT);
+    yield step();
+    const rock = heightMap(resolution, ROCK_HEIGHT);
+    yield step();
+    // lamina 1:2: o texel da folha fica quadrado, sem esticar a nervura. Acima de
+    // 1024 a folha ja tem mais texels do que a tela consegue mostrar
+    const blade = Math.min(1024, Math.max(256, resolution / 2));
+    const leaf = heightMap(blade * 2, LEAF_HEIGHT, undefined, blade);
+    yield step();
+
+    const barkColor = derive(resolution, BARK_COLOR, true, bark);
+    yield step();
+    const barkNormal = derive(resolution, NORMAL, false, bark, { uStrength: { value: resolution / 70 } });
+    yield step();
+    const meadowColor = derive(resolution, MEADOW_COLOR, true, meadow);
+    yield step();
+    const soilColor = derive(half, SOIL_COLOR, true, soil);
+    yield step();
+    const groundSlope = derive(half, PAIRED_SLOPE, false, meadow, {
       uSecond: { value: soil },
       uStrength: { value: new THREE.Vector2(1.1, 3.4 * (half / 512)) },
-    }),
-    rockColor: derive(half, ROCK_COLOR, true, rock),
-    rockSlope: derive(half, SLOPE_AND_HEIGHT, false, rock, { uStrength: { value: 4.5 * (half / 512) } }),
-    leafColor: derive(blade * 2, LEAF_COLOR, false, leaf, {}, blade),
-    leafNormal: derive(blade * 2, NORMAL, false, leaf, { uStrength: { value: blade / 34 } }, blade),
-  };
+    });
+    yield step();
+    const rockColor = derive(resolution, ROCK_COLOR, true, rock);
+    yield step();
+    const rockSlope = derive(resolution, SLOPE_AND_HEIGHT, false, rock, {
+      uStrength: { value: 4.5 * (resolution / 512) },
+    });
+    yield step();
+    const leafColor = derive(blade * 2, LEAF_COLOR, false, leaf, {}, blade);
+    yield step();
+    const leafNormal = derive(blade * 2, NORMAL, false, leaf, { uStrength: { value: blade / 34 } }, blade);
 
-  stamp.dispose();
-  working.forEach((target) => target.dispose());
-
-  return { ...textures, dispose: () => kept.forEach((target) => target.dispose()) };
+    finished = true;
+    return {
+      barkColor,
+      barkNormal,
+      meadowColor,
+      soilColor,
+      groundSlope,
+      rockColor,
+      rockSlope,
+      leafColor,
+      leafNormal,
+      dispose: () => kept.forEach((target) => target.dispose()),
+    };
+  } finally {
+    stamp.dispose();
+    working.forEach((target) => target.dispose());
+    if (!finished) kept.forEach((target) => target.dispose());
+  }
 }

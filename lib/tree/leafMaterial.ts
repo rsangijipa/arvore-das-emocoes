@@ -25,6 +25,8 @@ export type LeafMaterialUniforms = {
   uSway: { value: number };
   uCrownCenter: { value: THREE.Vector3 };
   uCrownBlend: { value: number };
+  /** raio da copa para a oclusao do miolo; 0 desliga (arbusto, folha solta) */
+  uCrownRadius: { value: number };
 };
 
 export type LeafMaterialResult = {
@@ -90,6 +92,7 @@ uniform vec3 uSubColor;
 uniform float uSubIntensity;
 uniform float uCrownBlend;
 varying vec3 vCrownNormal;
+varying float vCrownShade;
 varying vec2 vLeafUv;
 float leafThin = 1.0;
 float leafRough = 1.0;
@@ -146,6 +149,7 @@ export function createLeafMaterial(options: {
     uSway: { value: 0 },
     uCrownCenter: { value: new THREE.Vector3(0, 3, 0) },
     uCrownBlend: { value: 0 },
+    uCrownRadius: { value: 0 },
   };
   const define = options.sprig ? "#define LEAF_SPRIG\n" : "";
   const textured = Boolean(options.leafColor);
@@ -162,7 +166,9 @@ export function createLeafMaterial(options: {
         ${define}
         uniform vec3 uCrownCenter;
         uniform vec3 uSunDir;
+        uniform float uCrownRadius;
         varying vec3 vCrownNormal;
+        varying float vCrownShade;
         varying vec2 vLeafUv;
         ${WIND_PARS}`,
       )
@@ -183,7 +189,11 @@ export function createLeafMaterial(options: {
       .replace(
         "#include <fog_vertex>",
         `#include <fog_vertex>
-        vCrownNormal = normalize((viewMatrix * vec4(vAtmosphereWorld - uCrownCenter, 0.0)).xyz);`,
+        vCrownNormal = normalize((viewMatrix * vec4(vAtmosphereWorld - uCrownCenter, 0.0)).xyz);
+        // o miolo e a barriga da copa veem pouco ceu; a casca de fora ve quase tudo
+        vec3 crownAt = (vAtmosphereWorld - uCrownCenter) / max(uCrownRadius, 0.001);
+        float crownOpen = smoothstep(0.18, 0.95, length(crownAt * vec3(1.0, 1.35, 1.0)));
+        vCrownShade = uCrownRadius > 0.0 ? mix(0.36, 1.0, crownOpen) * mix(0.72, 1.0, smoothstep(-0.75, 0.25, crownAt.y)) : 1.0;`,
       );
 
     shader.fragmentShader = withTranslucentLights(shader.fragmentShader)
@@ -218,9 +228,16 @@ export function createLeafMaterial(options: {
         `#include <normal_fragment_maps>
         normal = normalize(mix(normal, normalize(vCrownNormal), uCrownBlend));
         glowTint = uSubColor * uSubIntensity * leafThin;`,
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= vCrownShade;
+        reflectedLight.indirectSpecular *= vCrownShade;
+        reflectedLight.directDiffuse *= mix(1.0, vCrownShade, 0.25);`,
       );
   };
-  material.customProgramCacheKey = () => `leaf-v7-${options.sprig ? "sprig" : "single"}-${textured}-${serrated}`;
+  material.customProgramCacheKey = () => `leaf-v8-${options.sprig ? "sprig" : "single"}-${textured}-${serrated}`;
 
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depthMaterial.onBeforeCompile = (shader) => {

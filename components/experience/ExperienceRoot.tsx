@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Gauge } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -9,9 +10,11 @@ import { EmotionalCheckIn } from "@/components/experience/EmotionalCheckIn";
 import { BreathingLeaf } from "@/components/experience/BreathingLeaf";
 import { LeafMessageCard } from "@/components/ui/LeafMessageCard";
 import { BottomActionBar } from "@/components/ui/BottomActionBar";
+import { FrameCounter } from "@/components/ui/FrameCounter";
+import { GraphicsPanel } from "@/components/ui/GraphicsPanel";
+import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { themeLabel } from "@/data/labels";
 import { THEMES } from "@/data/themes";
-import { usePerformanceMode } from "@/hooks/usePerformanceMode";
 import { useReducedMotionPreference } from "@/hooks/useReducedMotionPreference";
 import { useSessionId } from "@/hooks/useSessionId";
 import { useEmotionalSession } from "@/hooks/useEmotionalSession";
@@ -20,6 +23,7 @@ import { useSoundscape } from "@/hooks/useSoundscape";
 import { soundscape } from "@/lib/audio/soundscape";
 import { postFavorite, postInteraction } from "@/lib/client/interactions-api";
 import { fetchQuotesByTheme } from "@/lib/client/quote-api";
+import { readGpu } from "@/lib/graphics/gpuInfo";
 import { createTreeSeed, MESSAGE_LEAF_COUNT } from "@/lib/theme/scene-tokens";
 import { leafStyleAt, leafStyleFor, preloadMessageFont } from "@/lib/tree/leafStyle";
 import type { SceneVariant } from "@/lib/theme/scene-variant";
@@ -27,8 +31,9 @@ import { saveFavorites } from "@/lib/utils/local-favorites";
 import { readPinnedSeed } from "@/lib/utils/scene-params";
 import { INTRO_STORAGE_KEY, migrateLegacyStorage } from "@/lib/utils/storage";
 import type { TreeSceneApi } from "@/components/3d/TreeScene";
+import { useGraphicsStore } from "@/store/useGraphicsStore";
 import { useQuoteStore } from "@/store/useQuoteStore";
-import type { QualityProfile } from "@/types/performance";
+import { useSceneStatus } from "@/store/useSceneStatus";
 import type { Quote } from "@/types/quote";
 import { getEmotionalSceneProfile, type Emotion, type SensoryMode } from "@/types/emotional-session";
 
@@ -84,15 +89,15 @@ export function ExperienceRoot() {
   const sessionId = useSessionId();
   const emotionalSession = useEmotionalSession(sessionId);
   useFavoritesSync(sessionId);
-  const { profile, pinned: qualityPinned, setProfile } = usePerformanceMode();
   const reduceMotion = useReducedMotionPreference();
 
   const [isMobile, setIsMobile] = useState(false);
   const [upright, setUpright] = useState(false);
   const [loadingQuotes, setLoadingQuotes] = useState(true);
-  const [sceneReady, setSceneReady] = useState(false);
+  const sceneReady = useSceneStatus((state) => state.ready);
   const [introLocked, setIntroLocked] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
   /** ambiente visual: Manhã, Dia, Tarde, Noite */
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>(() => {
@@ -111,6 +116,8 @@ export function ExperienceRoot() {
   const [checkOutOpen, setCheckOutOpen] = useState(false);
   const [sensoryMode, setSensoryMode] = useState<SensoryMode>("default");
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  /** o navegador nao tem WebGL2: sem isto a tela de carregamento nunca terminaria */
+  const [webglMissing, setWebglMissing] = useState(false);
   const [breathingOpen, setBreathingOpen] = useState(false);
 
   // a árvore é sorteada a cada abertura (nunca durante o render do servidor)
@@ -130,17 +137,21 @@ export function ExperienceRoot() {
   const themeFilter = useQuoteStore((state) => state.themeFilter);
   const favorites = useQuoteStore((state) => state.favorites);
   const panelOpen = useQuoteStore((state) => state.panelOpen);
-  const qualityProfile = useQuoteStore((state) => state.qualityProfile);
   const setQuotes = useQuoteStore((state) => state.setQuotes);
   const setActiveQuote = useQuoteStore((state) => state.setActiveQuote);
   const setThemeFilter = useQuoteStore((state) => state.setThemeFilter);
   const toggleFavorite = useQuoteStore((state) => state.toggleFavorite);
   const setPanelOpen = useQuoteStore((state) => state.setPanelOpen);
-  const setQualityProfile = useQuoteStore((state) => state.setQualityProfile);
 
   // -------------------------------------------------------------- bootstrap
   useEffect(() => {
     migrateLegacyStorage();
+    // antes da semente: a cena ja nasce na qualidade certa, sem montar duas vezes
+    useGraphicsStore.getState().load();
+    if (!readGpu().available) {
+      setWebglMissing(true);
+      return;
+    }
     setTreeSeed(readPinnedSeed() ?? createTreeSeed());
   }, []);
 
@@ -177,10 +188,6 @@ export function ExperienceRoot() {
       }
     };
   }, []);
-
-  useEffect(() => {
-    setQualityProfile(profile);
-  }, [profile, setQualityProfile]);
 
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 1023px)");
@@ -297,6 +304,7 @@ export function ExperienceRoot() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setFavoritesOpen(false);
+        setGraphicsOpen(false);
         setPanelOpen(false);
       }
     };
@@ -402,18 +410,6 @@ export function ExperienceRoot() {
       showFavoriteMessage("Removida das favoritas.");
     },
     [sessionId, showFavoriteMessage, toggleFavorite],
-  );
-
-  const handleQualitySuggestion = useCallback(
-    (nextProfile: QualityProfile) => {
-      if (nextProfile === qualityProfile) {
-        return;
-      }
-
-      setProfile(nextProfile);
-      setQualityProfile(nextProfile);
-    },
-    [qualityProfile, setProfile, setQualityProfile],
   );
 
   const handleSelectFavorite = useCallback(
@@ -526,8 +522,6 @@ export function ExperienceRoot() {
         {treeSeed !== null ? (
           <TreeScene
             seed={treeSeed}
-            qualityProfile={qualityProfile}
-            qualityPinned={qualityPinned}
             isMobile={isMobile}
             leafUpright={upright}
             reduceMotion={reduceMotion}
@@ -538,13 +532,11 @@ export function ExperienceRoot() {
             quoteMappingKey={themeFilter}
             leafStyles={leafStyles}
             sceneVariant={sceneVariant}
-            onSuggestProfile={handleQualitySuggestion}
             onSceneApi={handleSceneApi}
             onLeafPick={handleLeafPick}
             onLeafArrive={handleLeafArrive}
             onLeafReleased={handleLeafReleased}
             onHoverChange={handleHoverChange}
-            onSceneReady={() => setSceneReady(true)}
             onContextLost={() => setWebglUnavailable(true)}
             onContextRestored={() => setWebglUnavailable(false)}
           />
@@ -553,7 +545,7 @@ export function ExperienceRoot() {
 
       <div className="pointer-events-none absolute inset-0 z-10">
         <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#0D1422]/16 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0D1422]/80 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0D1422]/35 to-transparent" />
         <AnimatePresence>
           {panelOpen && activeQuote ? (
             <motion.div
@@ -567,24 +559,9 @@ export function ExperienceRoot() {
         </AnimatePresence>
       </div>
 
-      {/*
-        Abertura silenciosa: nenhuma mensagem, painel ou dica aparece ao iniciar.
-        A cena carrega sob um véu escuro e apenas o status invisível informa
-        leitores de tela.
-      */}
       <AnimatePresence>
-        {loadingOverlayVisible ? (
-          <motion.div
-            initial={{ opacity: 1 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="pointer-events-none absolute inset-0 z-30 bg-[#0A101B]"
-          >
-            <span role="status" aria-live="polite" className="sr-only">
-              Preparando a árvore
-            </span>
-          </motion.div>
+        {loadingOverlayVisible && !webglMissing ? (
+          <LoadingScreen key="loading" waitingMessages={loadingQuotes} />
         ) : null}
       </AnimatePresence>
 
@@ -654,6 +631,39 @@ export function ExperienceRoot() {
         </div>
       ) : null}
 
+      {webglMissing ? (
+        <div role="alert" className="absolute inset-0 z-[60] flex flex-col items-center justify-center px-8 text-center">
+          <p className="max-w-[44ch] text-[15px] leading-relaxed text-[#E7EEF7]">
+            Este navegador está sem aceleração de vídeo, e a árvore é desenhada pela placa. Ative a aceleração de
+            hardware nas configurações do navegador e abra a página de novo.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="hud-btn-primary mt-5 px-5 text-sm font-semibold"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : null}
+
+      <FrameCounter />
+      {barVisible && !graphicsOpen ? (
+        <button
+          type="button"
+          onClick={() => {
+            setFavoritesOpen(false);
+            setGraphicsOpen(true);
+          }}
+          aria-haspopup="dialog"
+          className="hud-panel fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 items-center gap-2 !rounded-full px-3.5 text-[13px] font-medium text-[#E7EEF7] sm:right-5"
+        >
+          <Gauge className="h-[18px] w-[18px]" aria-hidden />
+          Gráficos
+        </button>
+      ) : null}
+      <GraphicsPanel open={graphicsOpen && barVisible} isMobile={isMobile} onClose={() => setGraphicsOpen(false)} />
+
       <FavoritesDrawer
         open={favoritesOpen}
         quotes={favoriteQuotes}
@@ -671,7 +681,10 @@ export function ExperienceRoot() {
             onThemeChange={handleThemeChange}
             favoriteCount={favorites.length}
             favoritesOpen={favoritesOpen}
-            onOpenFavorites={() => setFavoritesOpen((current) => !current)}
+            onOpenFavorites={() => {
+              setGraphicsOpen(false);
+              setFavoritesOpen((current) => !current);
+            }}
             onRegenerate={regenerateTree}
             onBreathing={() => setBreathingOpen(true)}
             onCheckIn={() => setCheckInOpen(true)}

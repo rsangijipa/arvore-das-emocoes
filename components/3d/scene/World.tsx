@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { lazy, useCallback, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { AirLife } from "@/components/3d/AirLife";
@@ -25,10 +25,11 @@ import { SunShafts } from "@/components/3d/SunShafts";
 import { Terrain } from "@/components/3d/Terrain";
 import { TreeBark } from "@/components/3d/TreeBark";
 import { Vapors } from "@/components/3d/Vapors";
-import { useGpuResource } from "@/hooks/useGpuResource";
-import { createSurfaceTextures, type SurfaceTextures } from "@/lib/graphics/surfaceTextures";
+import { useSurfaceTextures } from "@/hooks/useSurfaceTextures";
+import type { SurfaceTextures } from "@/lib/graphics/surfaceTextures";
 import { MESSAGE_LEAF_COUNT } from "@/lib/theme/scene-tokens";
 import { generateTree, type TreeData } from "@/lib/tree/generateTree";
+import { useSceneStatus } from "@/store/useSceneStatus";
 import type { QualityConfig } from "@/types/performance";
 
 /** so o perfil alto baixa o codigo de pos-processamento */
@@ -36,18 +37,68 @@ const PostEffects = lazy(() => import("@/components/3d/scene/PostEffects"));
 
 const TREE_OFFSET = new THREE.Vector3(0, 0, 0);
 
-type WorldProps = TreeSceneProps & { quality: QualityConfig };
+type WorldProps = TreeSceneProps & {
+  quality: QualityConfig;
+  /** muda quando algum ajuste exige refazer a cena */
+  buildKey: string;
+};
+
+/** parte da barra que cabe a cada fase; o resto e o download do codigo da cena */
+const BAKE_FROM = 0.1;
+const BAKE_SHARE = 0.32;
+const BUILD_FROM = BAKE_FROM + BAKE_SHARE;
+
+/**
+ * A paisagem entra em cena uma parte por quadro. Montar tudo de uma vez travaria
+ * a aba por segundos com a tela parada; assim cada parte compila o proprio shader
+ * no quadro dela e a barra de carregamento acompanha.
+ */
+const BUILD_STEPS = [
+  "Acendendo o céu",
+  "Erguendo as montanhas",
+  "Enchendo o lago",
+  "Plantando a floresta",
+  "Semeando o campo",
+  "Montando o píer e a cabana",
+  "Espalhando pedras e samambaias",
+  "Crescendo o tronco",
+  "Abrindo as folhas",
+  "Soltando os pássaros",
+] as const;
+
+/** quadros extras sob o veu: sombras, reflexo e nuvens assentam antes de aparecer */
+const SETTLE_FRAMES = 4;
 
 /** Espera as texturas assadas antes de montar qualquer coisa que dependa delas. */
 export function World(props: WorldProps) {
   const { gl } = useThree();
-  const resolution = props.quality.surfaceResolution;
-  const surfaces = useGpuResource(useCallback(() => createSurfaceTextures(gl, resolution), [gl, resolution]));
+  const { surfaceResolution, anisotropy, postprocessing, occlusion } = props.quality;
+  const advance = useSceneStatus((state) => state.advance);
+  const surfaces = useSurfaceTextures(
+    gl,
+    surfaceResolution,
+    anisotropy,
+    useCallback((part: number) => advance(BAKE_FROM + part * BAKE_SHARE, "Esculpindo casca, pedra e folha"), [advance]),
+  );
+  const [effectsReady, setEffectsReady] = useState(false);
 
   return (
     <>
-      {surfaces ? <Landscape key={props.quality.profile} {...props} surfaces={surfaces} /> : null}
-      {props.quality.postprocessing ? <PostEffects /> : null}
+      {surfaces ? (
+        // a chave muda junto com as texturas: material nenhum sobrevive a textura
+        // que ele guardou (era isso que deixava a copa preta ao trocar de perfil)
+        <Landscape
+          key={`${props.buildKey}-${surfaces.barkColor.uuid}`}
+          {...props}
+          surfaces={surfaces}
+          finishReady={!postprocessing || effectsReady}
+        />
+      ) : null}
+      {postprocessing ? (
+        <Suspense fallback={null}>
+          <PostEffects occlusion={occlusion} onReady={() => setEffectsReady(true)} />
+        </Suspense>
+      ) : null}
     </>
   );
 }
@@ -69,9 +120,10 @@ function frameTree(tree: TreeData, aspect: number): Framing {
   };
 }
 
-function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
+function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady: boolean }) {
   const { quality, surfaces, seed, isMobile, reduceMotion, sensoryMode, emotionalProfile, introActive } = props;
-  const { onSceneReady } = props;
+  const { finishReady } = props;
+  const { advance, finish } = useSceneStatus.getState();
   const still = sensoryMode === "minimal";
   const animate = !still && !reduceMotion;
 
@@ -105,12 +157,22 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
   const crowd = Math.min(1, 0.35 + emotionalProfile.particleIntensity) * (calm ? 0.35 : 1);
   const some = (count: number) => Math.max(1, Math.round(count * crowd));
 
-  // o veu de carregamento so sai depois do primeiro quadro desenhado
-  const framesRef = useRef(0);
+  const [built, setBuilt] = useState(0);
+  const settledRef = useRef(0);
+  const complete = built >= BUILD_STEPS.length;
   useFrame(() => {
-    framesRef.current += 1;
-    if (framesRef.current === 3) onSceneReady();
+    if (!complete) {
+      setBuilt((value) => Math.min(BUILD_STEPS.length, value + 1));
+      advance(BUILD_FROM + ((built + 1) / (BUILD_STEPS.length + 1)) * (1 - BUILD_FROM), BUILD_STEPS[built]);
+      return;
+    }
+    if (!finishReady || settledRef.current > SETTLE_FRAMES) return;
+    settledRef.current += 1;
+    // o veu so sai depois de a cena INTEIRA ter sido desenhada
+    if (settledRef.current === SETTLE_FRAMES) finish();
   });
+  /** a parte `step` da paisagem ja pode entrar? */
+  const has = (step: number) => built > step;
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
@@ -129,29 +191,43 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
         shadowExtent={Math.max(7, tree.crownRadius * 1.9, tree.height * 0.95)}
         targetY={framing.targetY}
         ambientScale={emotionalProfile.ambientLight}
+        assembling={!complete}
       />
 
-      <Sky sceneVariant={props.sceneVariant} clouds={quality.clouds} animate={animate} />
-      <Terrain surfaces={surfaces} terrain={quality.terrain} receiveShadow crownRadius={tree.crownRadius} />
-      <Lake water={quality.water} animate={animate} />
-      <Forest forest={quality.forest} />
-      <Meadow
-        grass={quality.grass}
-        flowers={quality.flowers}
-        seed={seed}
-        breeze={breeze}
-      />
-      <Shore reeds={quality.reeds} lilies={quality.lilies} breeze={breeze} animate={animate} />
-      <Horizon animate={animate} />
-      <ForestFloor surfaces={surfaces} quality={quality} seed={seed} breeze={breeze} />
-      <GroundCover
-        surfaces={surfaces}
-        quality={quality}
-        seed={seed}
-        crownRadius={tree.crownRadius}
-        windStrength={reduceMotion ? windStrength * 0.35 : windStrength}
-      />
-      {animate ? (
+      {has(0) ? <Sky sceneVariant={props.sceneVariant} clouds={quality.clouds} animate={animate} /> : null}
+      {has(1) ? (
+        <Terrain surfaces={surfaces} terrain={quality.terrain} receiveShadow crownRadius={tree.crownRadius} />
+      ) : null}
+      {has(2) ? <Lake water={quality.water} animate={animate} /> : null}
+      {has(3) ? <Forest forest={quality.forest} /> : null}
+      {has(4) ? (
+        <Meadow
+          grass={quality.grass}
+          farGrass={quality.farGrass}
+          flowers={quality.flowers}
+          seed={seed}
+          breeze={breeze}
+        />
+      ) : null}
+      {has(5) ? (
+        <>
+          <Shore reeds={quality.reeds} lilies={quality.lilies} breeze={breeze} animate={animate} />
+          <Horizon animate={animate} />
+        </>
+      ) : null}
+      {has(6) ? (
+        <>
+          <ForestFloor surfaces={surfaces} quality={quality} seed={seed} breeze={breeze} />
+          <GroundCover
+            surfaces={surfaces}
+            quality={quality}
+            seed={seed}
+            crownRadius={tree.crownRadius}
+            windStrength={reduceMotion ? windStrength * 0.35 : windStrength}
+          />
+        </>
+      ) : null}
+      {has(9) && animate ? (
         <>
           <Fauna
             birds={some(quality.birds)}
@@ -182,35 +258,42 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures }) {
       ) : null}
 
       <group position={TREE_OFFSET}>
-        <TreeBark
-          surfaces={surfaces}
-          branches={tree.branches}
-          roots={tree.roots}
-          detail={quality.detail}
-          reliefSteps={quality.barkRelief}
-          windStrength={windStrength}
-          reduceMotion={reduceMotion}
-        />
-        <Foliage
-          surfaces={surfaces}
-          leaves={tree.leaves}
-          crownCenter={tree.crownCenter}
-          sprig={quality.sprig}
-          windStrength={windStrength}
-          reduceMotion={reduceMotion}
-        />
-        <MessageLeaves
-          leaves={tree.messageLeaves}
-          styles={props.leafStyles}
-          windStrength={windStrength}
-          reduceMotion={reduceMotion}
-          isMobile={isMobile}
-          hiddenIndex={busy ? flow.active : null}
-          hoveredIndex={flow.hovered}
-          readIndices={flow.read}
-          onHover={flow.handleHover}
-          onSelect={flow.pickLeaf}
-        />
+        {has(7) ? (
+          <TreeBark
+            surfaces={surfaces}
+            branches={tree.branches}
+            roots={tree.roots}
+            detail={quality.detail}
+            reliefSteps={quality.barkRelief}
+            windStrength={windStrength}
+            reduceMotion={reduceMotion}
+          />
+        ) : null}
+        {has(8) ? (
+          <>
+            <Foliage
+              surfaces={surfaces}
+              leaves={tree.leaves}
+              crownCenter={tree.crownCenter}
+              crownRadius={tree.crownRadius}
+              sprig={quality.sprig}
+              windStrength={windStrength}
+              reduceMotion={reduceMotion}
+            />
+            <MessageLeaves
+              leaves={tree.messageLeaves}
+              styles={props.leafStyles}
+              windStrength={windStrength}
+              reduceMotion={reduceMotion}
+              isMobile={isMobile}
+              hiddenIndex={busy ? flow.active : null}
+              hoveredIndex={flow.hovered}
+              readIndices={flow.read}
+              onHover={flow.handleHover}
+              onSelect={flow.pickLeaf}
+            />
+          </>
+        ) : null}
       </group>
 
       <FlyingLeaf
