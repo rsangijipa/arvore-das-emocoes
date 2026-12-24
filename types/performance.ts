@@ -46,6 +46,8 @@ export type QualityConfig = {
   /** arvores distantes (impostores) */
   forest: { count: number; cell: 512 | 1024 | 2048 };
   flowers: number;
+  /** plantas em cada canteiro do jardim */
+  garden: number;
   rocks: number;
   shrubs: number;
   /** samambaias na sombra da arvore e em volta do tronco caido */

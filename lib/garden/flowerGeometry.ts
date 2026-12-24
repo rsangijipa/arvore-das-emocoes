@@ -1,0 +1,206 @@
+import * as THREE from "three";
+
+import { addRibbon, MeshSink } from "@/lib/environment/meadowGeometry";
+import { createRandom } from "@/lib/environment/random";
+import type { GardenSpecies } from "@/lib/garden/beds";
+
+/** Moldes das flores do jardim, em metros, com a base em y = 0. */
+
+type Random = () => number;
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+type Blade = {
+  base: THREE.Vector3;
+  /** para onde aponta, no plano do chao */
+  turn: number;
+  /** elevacao a partir da horizontal, em radianos */
+  tilt: number;
+  length: number;
+  width: number;
+  /** quanto a ponta curva para cima (+) ou para baixo (-), em fracao do comprimento */
+  curl: number;
+  /** quanto as bordas sobem, em fracao da largura */
+  cup: number;
+  from: THREE.Color;
+  to: THREE.Color;
+  /** largura ao longo do comprimento, 0..1 */
+  profile: (t: number) => number;
+};
+
+const petalShape = (t: number) => Math.sin(Math.PI * Math.min(1, t * 0.72 + 0.1));
+const leafShape = (t: number) => Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.07)) * (1 - t * 0.2);
+
+/** lamina com nervura central e duas bordas: petala, sepala ou folha */
+function addBlade(sink: MeshSink, blade: Blade) {
+  const { base, turn, tilt, length, width, curl, cup, from, to, profile } = blade;
+  const forward = new THREE.Vector3(Math.cos(turn) * Math.cos(tilt), Math.sin(tilt), Math.sin(turn) * Math.cos(tilt));
+  const side = new THREE.Vector3(-Math.sin(turn), 0, Math.cos(turn));
+  const normal = new THREE.Vector3().crossVectors(side, forward).normalize();
+  const point = new THREE.Vector3();
+  const color = new THREE.Color();
+  const SEGMENTS = 5;
+  let previous: number[] | null = null;
+  for (let step = 0; step <= SEGMENTS; step += 1) {
+    const t = step / SEGMENTS;
+    const half = (width * profile(t)) / 2;
+    color.copy(from).lerp(to, t);
+    const row = [-1, 0, 1].map((edge) => {
+      point
+        .copy(base)
+        .addScaledVector(forward, length * t)
+        .addScaledVector(normal, curl * length * t * t + cup * half * Math.abs(edge))
+        .addScaledVector(side, edge * half);
+      return sink.vertex(point, normal, color, edge === 0 ? 0.86 : 1);
+    });
+    if (previous) {
+      for (let k = 0; k < 2; k += 1) {
+        sink.indices.push(previous[k], row[k], previous[k + 1], previous[k + 1], row[k], row[k + 1]);
+      }
+    }
+    previous = row;
+  }
+}
+
+/** haste em duas fitas cruzadas; devolve o topo */
+function addStem(sink: MeshSink, base: THREE.Vector3, angle: number, height: number, lean: number, width: number, color: THREE.Color) {
+  for (const turn of [0, Math.PI / 2]) {
+    addRibbon(sink, { base, angle: angle + turn, height, lean: turn === 0 ? lean : 0, width, segments: 4, color, tip: color, profile: (t) => 1 - t * 0.5 });
+  }
+  return new THREE.Vector3(base.x + Math.cos(angle) * lean, base.y + height * 0.85, base.z + Math.sin(angle) * lean);
+}
+
+function addLeaves(sink: MeshSink, random: Random, count: number, reach: number, height: number, length: number, color: THREE.Color) {
+  const tip = color.clone().multiplyScalar(1.3);
+  for (let i = 0; i < count; i += 1) {
+    const turn = i * 2.39996 + random() * 0.5;
+    const out = reach * random();
+    addBlade(sink, {
+      base: new THREE.Vector3(Math.cos(turn) * out, height * (0.08 + random() * 0.8), Math.sin(turn) * out),
+      turn,
+      tilt: -0.2 + random() * 0.8,
+      length: length * (0.7 + random() * 0.6),
+      width: length * 0.55,
+      curl: -0.18,
+      cup: 0.25,
+      from: color,
+      to: tip,
+      profile: leafShape,
+    });
+  }
+}
+
+/** rosa aberta: aneis de petalas, os de dentro mais de pe e mais escuros */
+function addRose(sink: MeshSink, random: Random, center: THREE.Vector3, size: number, tone: THREE.Color) {
+  const rings = [
+    { petals: 3, tilt: 1.35, length: 0.55, shade: 0.55 },
+    { petals: 5, tilt: 1.05, length: 0.72, shade: 0.7 },
+    { petals: 6, tilt: 0.7, length: 0.88, shade: 0.85 },
+    { petals: 7, tilt: 0.3, length: 1, shade: 1 },
+  ];
+  rings.forEach((ring, index) => {
+    for (let i = 0; i < ring.petals; i += 1) {
+      addBlade(sink, {
+        base: center,
+        turn: (i / ring.petals) * Math.PI * 2 + index * 0.9 + random() * 0.3,
+        tilt: ring.tilt + (random() - 0.5) * 0.2,
+        length: size * ring.length,
+        width: size * ring.length * 1.05,
+        curl: index < 2 ? 0.28 : -0.16,
+        cup: 0.55,
+        from: tone.clone().multiplyScalar(ring.shade * 0.6),
+        to: tone.clone().multiplyScalar(ring.shade * 1.2),
+        profile: (t) => Math.sin(Math.PI * Math.min(1, t * 0.62 + 0.16)),
+      });
+    }
+  });
+}
+
+function createRoseBush(random: Random, sink: MeshSink) {
+  const wood = new THREE.Color("#3F5A22");
+  const leaf = new THREE.Color("#2E5A1F");
+  const tones = ["#B3122E", "#C81E42", "#E0607A"].map((hex) => new THREE.Color(hex));
+  addLeaves(sink, random, 46, 0.2, 0.55, 0.085, leaf);
+  for (let stalk = 0; stalk < 4; stalk += 1) {
+    const angle = stalk * 1.7 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.45 + random() * 0.3, 0.08 + random() * 0.14, 0.012, wood);
+    addRose(sink, random, top, 0.055 + random() * 0.02, tones[Math.floor(random() * tones.length)]);
+  }
+}
+
+function createHibiscus(random: Random, sink: MeshSink) {
+  const wood = new THREE.Color("#4A5C2A");
+  const leaf = new THREE.Color("#2F6A24");
+  const throat = new THREE.Color("#5A0614");
+  const rim = new THREE.Color("#E8362B");
+  const pistil = new THREE.Color("#E9A9A0");
+  const pollen = new THREE.Color("#F2C230");
+  addLeaves(sink, random, 52, 0.28, 0.85, 0.12, leaf);
+  for (let stalk = 0; stalk < 3; stalk += 1) {
+    const angle = stalk * 2.2 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.7 + random() * 0.4, 0.14 + random() * 0.14, 0.016, wood);
+    const size = 0.085 + random() * 0.025;
+    for (let i = 0; i < 5; i += 1) {
+      addBlade(sink, {
+        base: top,
+        turn: (i / 5) * Math.PI * 2 + stalk,
+        tilt: 0.42,
+        length: size,
+        width: size * 1.35,
+        curl: -0.12,
+        cup: 0.3,
+        from: throat,
+        to: rim,
+        profile: (t) => Math.sin(Math.PI * Math.min(1, t * 0.66 + 0.08)),
+      });
+    }
+    // coluna central com o polen na ponta
+    const tip = addStem(sink, top, angle, size * 1.1, size * 0.25, 0.006, pistil);
+    for (let i = 0; i < 9; i += 1) {
+      addBlade(sink, { base: tip, turn: i * 2.39996, tilt: random(), length: 0.014, width: 0.008, curl: 0, cup: 0, from: pollen, to: pollen, profile: petalShape });
+    }
+  }
+}
+
+function createOrchid(random: Random, sink: MeshSink) {
+  const stem = new THREE.Color("#6A7A34");
+  const leaf = new THREE.Color("#2F5E2A");
+  const white = new THREE.Color("#F4EEF6");
+  const violet = new THREE.Color("#A63E9E");
+  const lip = new THREE.Color("#6E1666");
+  const gold = new THREE.Color("#E8B52C");
+  // folhas largas na base
+  for (let i = 0; i < 6; i += 1) {
+    addBlade(sink, { base: new THREE.Vector3(), turn: i * 1.05 + random() * 0.4, tilt: 0.45, length: 0.2 + random() * 0.08, width: 0.065, curl: -0.4, cup: 0.3, from: leaf, to: leaf.clone().multiplyScalar(1.35), profile: leafShape });
+  }
+  const angle = random() * Math.PI * 2;
+  const height = 0.42 + random() * 0.16;
+  const lean = 0.16;
+  addStem(sink, new THREE.Vector3(), angle, height, lean, 0.007, stem);
+  const tone = random() < 0.5 ? violet : white;
+  for (let flower = 0; flower < 5; flower += 1) {
+    const t = 0.6 + flower * 0.1;
+    const center = new THREE.Vector3(Math.cos(angle) * lean * t * t, height * (t - 0.15 * t * t * t), Math.sin(angle) * lean * t * t);
+    center.addScaledVector(UP, (flower % 2) * 0.012);
+    const face = angle + (flower % 2 ? 0.7 : -0.7);
+    const size = 0.042 - flower * 0.003;
+    const petal = (turn: number, tilt: number, length: number, width: number, from: THREE.Color, to: THREE.Color) =>
+      addBlade(sink, { base: center, turn: face + turn, tilt, length, width, curl: 0.12, cup: 0.2, from, to, profile: petalShape });
+    // duas petalas largas, tres sepalas estreitas e o labelo
+    petal(-1.35, 0.25, size, size * 0.95, violet, tone);
+    petal(1.35, 0.25, size, size * 0.95, violet, tone);
+    petal(0, 1.4, size * 1.05, size * 0.5, violet, tone);
+    petal(-2.4, -0.5, size, size * 0.5, violet, tone);
+    petal(2.4, -0.5, size, size * 0.5, violet, tone);
+    petal(0, -0.6, size * 0.85, size * 0.75, gold, lip);
+  }
+}
+
+export function createGardenFlower(species: GardenSpecies, seed: number): THREE.BufferGeometry {
+  const random = createRandom(seed);
+  const sink = new MeshSink();
+  if (species === "rose") createRoseBush(random, sink);
+  else if (species === "hibiscus") createHibiscus(random, sink);
+  else createOrchid(random, sink);
+  return sink.build();
+}

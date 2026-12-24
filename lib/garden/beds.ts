@@ -1,0 +1,49 @@
+import * as THREE from "three";
+
+import type { PlantInstances } from "@/lib/environment/scatter";
+import { createRandom } from "@/lib/environment/random";
+import { terrainHeight } from "@/lib/environment/terrain";
+
+/**
+ * Canteiros do jardim: fonte unica de onde cada especie mora. O capim e as flores
+ * do campo consultam `bedAt` para nao nascer dentro deles.
+ */
+
+export type GardenSpecies = "orchid" | "rose" | "hibiscus";
+export type Bed = { id: string; x: number; z: number; radius: number; species: GardenSpecies };
+
+export const BEDS: readonly Bed[] = [
+  { id: "rosas", x: -2, z: -11, radius: 1.4, species: "rose" },
+  { id: "hibiscos", x: 1, z: -13.5, radius: 1.4, species: "hibiscus" },
+  { id: "orquideas", x: -4, z: -14.5, radius: 1.4, species: "orchid" },
+];
+
+export function bedAt(x: number, z: number): Bed | null {
+  return BEDS.find((bed) => Math.hypot(x - bed.x, z - bed.z) <= bed.radius) ?? null;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function scatterBed(bed: Bed, count: number, seed: number): PlantInstances {
+  const random = createRandom(seed ^ Math.imul(bed.x * 31 + bed.z * 17, 2654435761));
+  const matrices: THREE.Matrix4[] = [];
+  const traits: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    // espiral de Fibonacci com folga: o canteiro enche por igual, sem grade
+    const radius = bed.radius * 0.94 * Math.sqrt((i + 0.5) / count);
+    const angle = i * 2.39996 + random() * 0.6;
+    const x = bed.x + Math.cos(angle) * radius;
+    const z = bed.z + Math.sin(angle) * radius;
+    // as da borda ficam mais baixas
+    const scale = (0.8 + random() * 0.35) * (1.05 - 0.3 * (radius / bed.radius));
+    matrices.push(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(x, terrainHeight(x, z), z),
+        new THREE.Quaternion().setFromAxisAngle(UP, random() * Math.PI * 2),
+        new THREE.Vector3(scale, scale, scale),
+      ),
+    );
+    traits.push(random(), random(), 0.12 + random() * 0.15);
+  }
+  return { matrices, traits: new Float32Array(traits) };
+}

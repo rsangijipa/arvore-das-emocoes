@@ -9,6 +9,7 @@ import { Fauna } from "@/components/3d/Fauna";
 import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
 import { Forest } from "@/components/3d/Forest";
+import { GardenBeds } from "@/components/3d/GardenBeds";
 import { ForestFloor } from "@/components/3d/ForestFloor";
 import { GroundCover } from "@/components/3d/GroundCover";
 import { Horizon } from "@/components/3d/Horizon";
@@ -210,6 +211,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
           breeze={breeze}
         />
       ) : null}
+      {has(4) ? <GardenBeds count={quality.garden} seed={seed} breeze={breeze} /> : null}
       {has(5) ? (
         <>
           <Shore reeds={quality.reeds} lilies={quality.lilies} breeze={breeze} animate={animate} />
