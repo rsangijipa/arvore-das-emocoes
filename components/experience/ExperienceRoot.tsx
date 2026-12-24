@@ -99,6 +99,15 @@ export function ExperienceRoot() {
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [walking, setWalking] = useState(false);
+  /** caminhar pede teclado: depende do tipo de ponteiro, nao da largura da janela */
+  const [canWalk, setCanWalk] = useState(false);
+  useEffect(() => {
+    const touch = window.matchMedia("(pointer: coarse)");
+    const update = () => setCanWalk(!touch.matches);
+    update();
+    touch.addEventListener("change", update);
+    return () => touch.removeEventListener("change", update);
+  }, []);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
   /** ambiente visual: Manhã, Dia, Tarde, Noite */
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>(() => {
@@ -311,14 +320,14 @@ export function ExperienceRoot() {
         setPanelOpen(false);
       }
       const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [role="dialog"]');
-      if (event.code === "KeyC" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !isMobile) {
+      if (event.code === "KeyC" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && canWalk) {
         setWalking((value) => !value);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [favoritesOpen, graphicsOpen, isMobile, panelOpen, setPanelOpen]);
+  }, [canWalk, favoritesOpen, graphicsOpen, panelOpen, setPanelOpen]);
 
   // ------------------------------------------------- fluxo da folha-mensagem
   const requestRandomLeaf = useCallback(() => {
@@ -535,7 +544,7 @@ export function ExperienceRoot() {
             sensoryMode={sensoryMode}
             emotionalProfile={emotionalProfile}
             introActive={introLocked}
-            walking={walking && !isMobile}
+            walking={walking && canWalk}
             messageOpen={panelOpen}
             quoteMappingKey={themeFilter}
             leafStyles={leafStyles}
@@ -656,7 +665,7 @@ export function ExperienceRoot() {
       ) : null}
 
       <FrameCounter />
-      {barVisible && !graphicsOpen && !isMobile ? (
+      {barVisible && !graphicsOpen && canWalk ? (
         <button
           type="button"
           onClick={(event) => {
