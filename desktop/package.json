@@ -1,7 +1,7 @@
 {
   "name": "arvore-das-emocoes-desktop",
   "productName": "Árvore das Emoções",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Árvore das Emoções para Windows, desenhada pela placa de vídeo",
   "author": "Árvore das Emoções",
@@ -27,12 +27,13 @@
       "executableName": "ArvoreDasEmocoes",
       "target": ["portable", "nsis"]
     },
-    "portable": { "artifactName": "Arvore-das-Emocoes-Portatil.exe" },
+    "portable": { "artifactName": "Arvore-das-Emocoes-Portatil.exe", "splashImage": "resources/splash.bmp" },
     "nsis": {
       "artifactName": "Arvore-das-Emocoes-Instalador.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
       "shortcutName": "Árvore das Emoções",
       "language": "1046",
       "installerLanguages": ["pt_BR"],
