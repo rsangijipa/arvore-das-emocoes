@@ -1,0 +1,43 @@
+{
+  "name": "arvore-das-emocoes-desktop",
+  "productName": "Árvore das Emoções",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Árvore das Emoções para Windows, desenhada pela placa de vídeo",
+  "author": "Árvore das Emoções",
+  "main": "main.js",
+  "scripts": {
+    "web": "npm --prefix .. run build:desktop",
+    "start": "electron .",
+    "dist": "npm run web && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "br.com.arvoredasemocoes.desktop",
+    "productName": "Árvore das Emoções",
+    "directories": { "output": "dist", "buildResources": "resources" },
+    "files": ["main.js", { "from": "../out", "to": "web" }],
+    "electronLanguages": ["pt-BR", "en-US"],
+    "compression": "maximum",
+    "win": {
+      "icon": "resources/icon.ico",
+      "executableName": "ArvoreDasEmocoes",
+      "target": ["portable", "nsis"]
+    },
+    "portable": { "artifactName": "Arvore-das-Emocoes-Portatil.exe" },
+    "nsis": {
+      "artifactName": "Arvore-das-Emocoes-Instalador.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "shortcutName": "Árvore das Emoções",
+      "language": "1046",
+      "installerLanguages": ["pt_BR"],
+      "include": "resources/installer.nsh"
+    }
+  }
+}

@@ -10,6 +10,7 @@ const LEGACY_NAMESPACE = "harvore";
 
 export const SESSION_STORAGE_KEY = `${STORAGE_NAMESPACE}.sessionId`;
 export const INTRO_STORAGE_KEY = `${STORAGE_NAMESPACE}.onboarding.dismissed`;
+export const GRAPHICS_STORAGE_KEY = `${STORAGE_NAMESPACE}.graphics`;
 export const FAVORITES_PREFIX = `${STORAGE_NAMESPACE}.favorites`;
 
 let migrated = false;

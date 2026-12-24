@@ -150,7 +150,7 @@ export function createForestAtlas(renderer: THREE.WebGLRenderer, cell: number): 
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
       colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace,
-      anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()),
+      anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
     });
   const colorTarget = make(true);
   const normalTarget = make(false);
@@ -236,6 +236,8 @@ export function createForestMaterial(atlas: ForestAtlas) {
     metalness: 0,
     side: THREE.DoubleSide,
     alphaTest: 0.4,
+    // a borda da copa se dissolve nas amostras do MSAA em vez de serrilhar
+    alphaToCoverage: true,
     envMapIntensity: 0.8,
   });
 
@@ -300,6 +302,6 @@ export function createForestMaterial(atlas: ForestAtlas) {
         reflectedLight.directDiffuse *= treeFoot;`,
       );
   };
-  material.customProgramCacheKey = () => "forest-v2";
+  material.customProgramCacheKey = () => "forest-v3";
   return material;
 }

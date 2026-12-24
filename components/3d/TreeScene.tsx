@@ -1,13 +1,17 @@
 "use client";
 
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 
 import { AdaptiveQuality } from "@/components/3d/scene/AdaptiveQuality";
+import { FrameLimiter, FrameMeter } from "@/components/3d/scene/FramePacing";
 import type { TreeSceneProps } from "@/components/3d/scene/types";
 import { World } from "@/components/3d/scene/World";
-import { SCENE_QUALITY_CONFIGS } from "@/lib/theme/scene-tokens";
+import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
+import { composeQuality, uniformDials } from "@/lib/theme/scene-tokens";
+import { useGraphicsStore } from "@/store/useGraphicsStore";
+import { useSceneStatus } from "@/store/useSceneStatus";
 
 export type { TreeSceneApi, TreeSceneProps } from "@/components/3d/scene/types";
 
@@ -31,17 +35,27 @@ function ContextGuard({ onLost, onRestored }: { onLost: () => void; onRestored: 
   return null;
 }
 
-export default function TreeScene(props: TreeSceneProps) {
-  const { qualityProfile, isMobile, onContextLost, onContextRestored, onSuggestProfile } = props;
-  const quality = SCENE_QUALITY_CONFIGS[qualityProfile];
+/** acima disto a cena deixa de caber na memoria de video de quase todo mundo */
+const MAX_PIXEL_RATIO = 3;
 
-  /** fracao da resolucao do perfil; cai antes de o perfil inteiro cair */
-  const [resolution, setResolution] = useState(1);
-  const [prevProfile, setPrevProfile] = useState(qualityProfile);
-  if (prevProfile !== qualityProfile) {
-    setPrevProfile(qualityProfile);
-    setResolution(1);
-  }
+export default function TreeScene(props: TreeSceneProps) {
+  const { isMobile, onContextLost, onContextRestored } = props;
+  const settings = useGraphicsStore((state) => state.settings);
+  const autoProfile = useGraphicsStore((state) => state.autoProfile);
+  const demote = useGraphicsStore((state) => state.demote);
+  const { mode, dials, scale, frameCap, showStats } = settings;
+  const automatic = mode === "auto";
+
+  const quality = useMemo(
+    () => composeQuality(mode === "custom" ? dials : uniformDials(mode === "auto" ? autoProfile : mode)),
+    [autoProfile, dials, mode],
+  );
+  // o objeto pode renascer com os mesmos numeros: a cena so se refaz se eles mudam
+  const buildKey = useMemo(() => JSON.stringify({ ...quality, dpr: 0, mobileDpr: 0 }), [quality]);
+
+  /** fracao da resolucao cedida pelo ajuste automatico; volta a 1 em outro perfil */
+  const [eased, setEased] = useState({ buildKey, resolution: 1 });
+  const resolution = automatic && eased.buildKey === buildKey ? eased.resolution : 1;
 
   /**
    * Texturas e nuvens sao assadas em render targets, e a perda de contexto
@@ -49,7 +63,14 @@ export default function TreeScene(props: TreeSceneProps) {
    */
   const [generation, setGeneration] = useState(0);
 
-  const ceiling = (isMobile ? quality.mobileDpr : quality.dpr) * resolution;
+  // toda remontagem acontece atras da tela de carregamento
+  useLayoutEffect(() => {
+    useSceneStatus.getState().begin();
+  }, [buildKey, generation]);
+
+  const devicePixelRatio = useDevicePixelRatio();
+  const native = Math.min(isMobile ? quality.mobileDpr : quality.dpr, Math.max(1, devicePixelRatio));
+  const dpr = Math.min(MAX_PIXEL_RATIO, native * scale * resolution);
 
   return (
     <Canvas
@@ -58,26 +79,32 @@ export default function TreeScene(props: TreeSceneProps) {
       role="img"
       shadows={{ type: THREE.PCFSoftShadowMap }}
       camera={{ position: [0, 2.5, 10], fov: 38, near: 0.1, far: 1400 }}
-      dpr={[Math.min(1, ceiling), ceiling]}
+      dpr={dpr}
+      frameloop={frameCap > 0 ? "never" : "always"}
       gl={{
         // com pos-processamento a suavizacao acontece no alvo HDR
         antialias: !quality.postprocessing,
         powerPreference: "high-performance",
+        // tela opaca: a borda suavizada das arvores distantes nao pode vazar para a pagina
+        alpha: false,
         toneMapping: THREE.ACESFilmicToneMapping,
       }}
     >
       <Suspense fallback={null}>
-        <World {...props} quality={quality} />
-        {props.qualityPinned ? null : (
+        <World {...props} quality={quality} buildKey={buildKey} />
+        {automatic ? (
           <AdaptiveQuality
-            profile={qualityProfile}
+            profile={autoProfile}
             resolution={resolution}
             paused={props.messageOpen}
-            onResolution={setResolution}
-            onSuggestProfile={onSuggestProfile}
+            frameCap={frameCap}
+            onResolution={(next) => setEased({ buildKey, resolution: next })}
+            onSuggestProfile={demote}
           />
-        )}
+        ) : null}
       </Suspense>
+      {frameCap > 0 ? <FrameLimiter cap={frameCap} /> : null}
+      {showStats ? <FrameMeter /> : null}
       <ContextGuard
         onLost={onContextLost}
         onRestored={() => {

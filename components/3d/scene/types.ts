@@ -1,6 +1,5 @@
 import type { SceneVariant } from "@/lib/theme/scene-variant";
 import type { LeafStyle } from "@/lib/tree/leafStyle";
-import type { QualityProfile } from "@/types/performance";
 import type { EmotionalSceneProfile, SensoryMode } from "@/types/emotional-session";
 
 export type TreeSceneApi = {
@@ -10,9 +9,6 @@ export type TreeSceneApi = {
 
 export type TreeSceneProps = {
   seed: number;
-  qualityProfile: QualityProfile;
-  /** perfil escolhido na URL: a cena nao se rebaixa sozinha */
-  qualityPinned: boolean;
   isMobile: boolean;
   /** tela em pe: a folha pousa em pe, como o cartao que a substitui */
   leafUpright: boolean;
@@ -28,14 +24,12 @@ export type TreeSceneProps = {
   leafStyles: LeafStyle[];
   /** variante visual determinada pela hora do dia */
   sceneVariant: SceneVariant;
-  onSuggestProfile: (profile: QualityProfile) => void;
   /** entrega a API imperativa da cena para a interface */
   onSceneApi: (api: TreeSceneApi) => void;
   onLeafPick: (leafIndex: number) => void;
   onLeafArrive: () => void;
   onLeafReleased: () => void;
   onHoverChange: (hovering: boolean) => void;
-  onSceneReady: () => void;
   onContextLost: () => void;
   onContextRestored: () => void;
 };

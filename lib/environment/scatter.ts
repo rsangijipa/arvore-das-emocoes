@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { trailDistance } from "@/lib/environment/landmarks";
+import { CABIN, trailDistance } from "@/lib/environment/landmarks";
 import { createRandom, smoothstep } from "@/lib/environment/random";
 import { lakeDistance, terrainHeight, WATER_LEVEL } from "@/lib/environment/terrain";
 
@@ -100,6 +100,30 @@ export function scatterGrass(count: number, radius: number, seed: number): Plant
     const scale = bulk * (0.72 + random() * 0.5) * (1 - bare * 0.5) * (0.62 + 0.38 * smoothstep(0.4, 1.1, path)) * (1 + smoothstep(4, 18, spot.r) * 0.35);
     matrices.push(plantMatrix(spot, random() * Math.PI * 2, scale, vigor / Math.sqrt(bulk)));
     traits.push(random(), 0.25 + lush * 0.6 + random() * 0.25, 0.7 + random() * 0.6);
+  }
+  return { matrices, traits: new Float32Array(traits) };
+}
+
+/**
+ * Capim do meio do campo: moitas maiores e mais ralas entre a borda do gramado e o
+ * bosque. Sem elas o chao vira uma mancha lisa a trinta metros da arvore.
+ */
+export function scatterFarGrass(count: number, inner: number, outer: number, seed: number): PlantInstances {
+  const random = createRandom(seed ^ 0x2545f491);
+  const matrices: THREE.Matrix4[] = [];
+  const traits: number[] = [];
+  const bulk = Math.min(2.6, Math.max(1.7, Math.sqrt((1.7 * Math.PI * (outer * outer - inner * inner)) / count)));
+
+  for (let attempt = 0; matrices.length < count && attempt < count * 3; attempt += 1) {
+    const spot = pickSpot(random, inner * 0.6, outer, 0.78);
+    if (!isDry(spot, 0.45) || trailDistance(spot.x, spot.z) < 0.7) continue;
+    if (Math.hypot(spot.x - CABIN.x, spot.z - CABIN.z) < 4.6) continue;
+    // moitas agrupadas: o campo tem falhas e ilhas, nao um tapete
+    const clump = liveFbm(spot.x * 0.19 + 23, spot.z * 0.19 + 23);
+    if (random() > 0.25 + smoothstep(0.34, 0.6, clump)) continue;
+    const scale = bulk * (0.62 + random() * 0.55) * (0.75 + clump * 0.6);
+    matrices.push(plantMatrix(spot, random() * Math.PI * 2, scale, 0.72 + clump * 0.5));
+    traits.push(random(), 0.15 + clump * 0.7 + random() * 0.2, 0.45 + random() * 0.4);
   }
   return { matrices, traits: new Float32Array(traits) };
 }

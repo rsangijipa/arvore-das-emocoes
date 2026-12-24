@@ -1,14 +1,15 @@
-export type QualityProfile = "high" | "medium" | "safe";
+/** do mais leve ao mais pesado */
+export type QualityProfile = "safe" | "medium" | "high" | "ultra";
 
 export type QualityConfig = {
-  profile: QualityProfile;
-
   // ------------------------------------------------------------------ tela
   /** teto de densidade de pixels no desktop e no toque */
   dpr: number;
   mobileDpr: number;
   /** oclusao de ambiente, brilho e tone mapping em passe final */
   postprocessing: boolean;
+  /** amostras da oclusao de ambiente (so com `postprocessing`) */
+  occlusion: "low" | "medium" | "high";
 
   // ---------------------------------------------------------------- arvore
   /** raminhos na copa (cada um carrega `sprig.leaves` folhas) */
@@ -31,14 +32,19 @@ export type QualityConfig = {
 
   // -------------------------------------------------------------- ambiente
   /** lado das texturas PBR assadas na GPU */
-  surfaceResolution: 512 | 1024 | 2048;
-  clouds: { resolution: 1024 | 2048 | 3072; steps: number };
-  terrain: { segments: number; growth: number };
+  surfaceResolution: 512 | 1024 | 2048 | 4096;
+  /** nitidez das texturas vistas de raspao (chao, casca) */
+  anisotropy: 4 | 8 | 16;
+  clouds: { resolution: 1024 | 2048 | 3072 | 4096; steps: number };
+  /** `crag`: oitavas de ruido que esculpem a rocha das montanhas */
+  terrain: { segments: number; growth: number; crag: number };
   /** reflexo do lago: largura em pixels e quadros entre atualizacoes */
   water: { width: number; interval: number };
   grass: { tufts: number; blades: number; radius: number };
+  /** moitas maiores que levam o capim ate a margem do lago e o bosque */
+  farGrass: { tufts: number; radius: number };
   /** arvores distantes (impostores) */
-  forest: { count: number; cell: 256 | 512 | 1024 };
+  forest: { count: number; cell: 512 | 1024 | 2048 };
   flowers: number;
   rocks: number;
   shrubs: number;
@@ -60,4 +66,31 @@ export type QualityConfig = {
   birds: number;
   butterflies: number;
   fireflies: number;
+};
+
+/** partes da cena que a pessoa pode ajustar uma a uma */
+export type GraphicsDial =
+  | "textures"
+  | "shadows"
+  | "foliage"
+  | "meadow"
+  | "landscape"
+  | "water"
+  | "sky"
+  | "effects"
+  | "life";
+
+export type GraphicsMode = "auto" | "custom" | QualityProfile;
+
+/** 0 = sem limite */
+export type FrameCap = 0 | 30 | 60 | 120;
+
+export type GraphicsSettings = {
+  mode: GraphicsMode;
+  /** so valem no modo `custom` */
+  dials: Record<GraphicsDial, QualityProfile>;
+  /** fracao da resolucao nativa; acima de 1 a cena e desenhada maior e reduzida */
+  scale: number;
+  frameCap: FrameCap;
+  showStats: boolean;
 };

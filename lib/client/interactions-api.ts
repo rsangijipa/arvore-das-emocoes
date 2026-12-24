@@ -1,3 +1,4 @@
+import { IS_DESKTOP } from "@/lib/client/desktop";
 import { getSessionIdToken } from "@/lib/firebase/client";
 import type { FavoritePayload, InteractionPayload } from "@/types/quote";
 
@@ -85,6 +86,7 @@ function attachLifecycleFlushListeners() {
 }
 
 export async function postInteraction(payload: InteractionPayload): Promise<void> {
+  if (IS_DESKTOP) return;
   attachLifecycleFlushListeners();
   interactionQueue.push(payload);
 
@@ -97,6 +99,7 @@ export async function postInteraction(payload: InteractionPayload): Promise<void
 }
 
 export async function postFavorite(payload: FavoritePayload): Promise<void> {
+  if (IS_DESKTOP) return;
   await fetch("/api/favorites", {
     method: "POST",
     headers: await authHeaders(),
@@ -106,6 +109,8 @@ export async function postFavorite(payload: FavoritePayload): Promise<void> {
 }
 
 export async function fetchFavorites(sessionId: string): Promise<string[]> {
+  // no programa de Windows as favoritas moram so no computador da pessoa
+  if (IS_DESKTOP) return [];
   const response = await fetch(`/api/favorites?sessionId=${encodeURIComponent(sessionId)}`, {
     cache: "no-store",
     headers: await authHeaders(),

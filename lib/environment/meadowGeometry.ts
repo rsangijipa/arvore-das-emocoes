@@ -80,8 +80,11 @@ export function addRibbon(sink: MeshSink, ribbon: Ribbon) {
 
 const WHITE = new THREE.Color("#ffffff");
 
-/** touceira de capim: laminas de alturas diferentes abrindo do mesmo pe */
-export function createGrassTuft(blades: number, seed: number) {
+/**
+ * Touceira de capim: laminas de alturas diferentes abrindo do mesmo pe. `coarse` e a
+ * versao vista de longe: menos segmentos e lamina larga, que ainda ocupa um pixel.
+ */
+export function createGrassTuft(blades: number, seed: number, coarse = false) {
   const random = createRandom(seed);
   const sink = new MeshSink();
   for (let i = 0; i < blades; i += 1) {
@@ -94,8 +97,8 @@ export function createGrassTuft(blades: number, seed: number) {
       angle: angle + (random() - 0.5) * 1.4,
       height,
       lean: 0.04 + random() * 0.15,
-      width: 0.011 + random() * 0.009,
-      segments: 3,
+      width: (0.011 + random() * 0.009) * (coarse ? 2.1 : 1),
+      segments: coarse ? 2 : 3,
       color: WHITE.clone().multiplyScalar(shade * 0.8),
       tip: new THREE.Color(1.12 * shade, 1.06 * shade, 0.92 * shade),
       profile: (t) => 1 - t * t * 0.75,

@@ -40,6 +40,7 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const introRef = useRef({ seed, progress: 0 });
   const distanceRef = useRef(framing.distance);
+  const placedRef = useRef(false);
 
   useFrame((_, delta) => {
     const intro = introRef.current;
@@ -50,6 +51,18 @@ export function CameraRig({ seed, framing, introActive, busy, reduceMotion, stil
 
     const controls = controlsRef.current;
     if (!controls) return;
+
+    // cena refeita depois da abertura (troca de qualidade): sem isto a camera
+    // voltaria mirando o chao, com o topo da copa cortado
+    if (!placedRef.current) {
+      placedRef.current = true;
+      if (!introActive) {
+        controls.target.set(0, framing.targetY, 0);
+        const heading = Math.atan2(camera.position.x, camera.position.z);
+        camera.position.set(Math.sin(heading) * framing.distance, framing.cameraY, Math.cos(heading) * framing.distance);
+        controls.update();
+      }
+    }
 
     // o celular girou: mantem o angulo e so recompoe a distancia
     if (distanceRef.current !== framing.distance) {

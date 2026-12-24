@@ -26,11 +26,24 @@ Tudo o que aparece é gerado em tempo real: nenhum modelo, foto ou textura é ba
 
 ### Perfis de qualidade
 
-`lib/theme/scene-tokens.ts` define `high`, `medium` e `safe`. A cena mede o próprio desempenho: primeiro reduz a resolução, depois o perfil.
+`lib/theme/scene-tokens.ts` define `ultra`, `high`, `medium` e `safe`. No modo automático a cena parte da placa de vídeo encontrada (`lib/graphics/gpuInfo.ts`) e mede o próprio desempenho: primeiro reduz a resolução, depois o perfil.
+
+O botão **Gráficos**, no canto superior direito, abre o menu de desempenho:
+
+- **Na hora**: resolução da cena (50% a 150%), limite de quadros (livre, 120, 60 ou 30), contador de FPS e tela cheia.
+- **Ao aplicar** (a paisagem se refaz atrás da tela de carregamento): qualidade geral, ou nove ajustes separados — texturas, sombras, copa, campo, montanhas, lago, nuvens, efeitos e vida no ar. `composeQuality` junta os nove num `QualityConfig`.
+
+As escolhas ficam no `localStorage` (`store/useGraphicsStore.ts`).
+
+### Carregamento
+
+`store/useSceneStatus.ts` guarda o progresso real. As texturas são assadas uma por quadro (`bakeSurfaceTextures`) e a paisagem entra em etapas (`BUILD_STEPS`, em `World.tsx`), então a barra anda junto com o trabalho e a página não congela. A tela só sai depois de a cena inteira ter sido desenhada.
+
+Textura é render target: descartá-la deixa preto qualquer material que ainda aponte para ela. Por isso toda a paisagem é remontada quando a receita das texturas muda (`key` em `World.tsx`).
 
 | Parâmetro de URL | Valores | Para quê |
 | --- | --- | --- |
-| `qualidade` | `alta`, `media`, `leve` | fixa o perfil e desliga o ajuste automático |
+| `qualidade` | `ultra`, `alta`, `media`, `leve` | fixa o perfil e desliga o ajuste automático |
 | `semente` | número inteiro | reabre exatamente a mesma árvore |
 
 Exemplo: `/?qualidade=alta&semente=7`
@@ -52,6 +65,24 @@ Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos)
 - Colecao `user_interactions` para mapear tema/acao/quote com timestamp.
 - Autenticação anônima (`signInAnonymously`); o UID vai no `Authorization: Bearer <ID token>` e o servidor valida com `verifyIdToken` — o dono das favoritas é sempre o UID do token, nunca um id enviado pelo cliente.
 - Favoritos persistidos em nuvem na colecao `user_favorites` e espelhados localmente para resiliencia offline.
+
+## Programa para Windows
+
+`desktop/` embrulha o site exportado num executável (Electron) que funciona sem internet e pede a placa de vídeo dedicada.
+
+```bash
+npm install
+cd desktop
+npm install
+npm run dist
+```
+
+No Linux e no Mac o instalador precisa do [Wine](https://www.winehq.org) para ser gerado; o portátil não. Saem dois arquivos em `desktop/dist`:
+
+- `Arvore-das-Emocoes-Portatil.exe`: arquivo único, abre com dois cliques.
+- `Arvore-das-Emocoes-Instalador.exe`: instala com atalho e registra o programa como "Alto desempenho" nas configurações gráficas do Windows.
+
+`F11` alterna a tela cheia. As frases são as de `data/quotes.ts` e as favoritas ficam só no computador. Os executáveis não têm assinatura digital: na primeira vez o Windows SmartScreen pede confirmação ("Mais informações", "Executar assim mesmo").
 
 ## Variaveis de ambiente
 
