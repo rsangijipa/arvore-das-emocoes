@@ -13,6 +13,8 @@ import { BottomActionBar } from "@/components/ui/BottomActionBar";
 import { FrameCounter } from "@/components/ui/FrameCounter";
 import { GraphicsPanel } from "@/components/ui/GraphicsPanel";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { SpecimenPanel } from "@/components/ui/SpecimenPanel";
+import { useFocus } from "@/lib/garden/focus";
 import { themeLabel } from "@/data/labels";
 import { THEMES } from "@/data/themes";
 import { useReducedMotionPreference } from "@/hooks/useReducedMotionPreference";
@@ -312,7 +314,10 @@ export function ExperienceRoot() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && useFocus.getState().focus) {
+        // com a lupa aberta, Escape so fecha a lupa
+        useFocus.getState().close();
+      } else if (event.key === "Escape") {
         // primeiro fecha o que estiver aberto; so depois sai da caminhada
         if (!favoritesOpen && !graphicsOpen && !panelOpen) setWalking(false);
         setFavoritesOpen(false);
@@ -328,6 +333,11 @@ export function ExperienceRoot() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canWalk, favoritesOpen, graphicsOpen, panelOpen, setPanelOpen]);
+
+  // fora da caminhada nao ha planta aberta
+  useEffect(() => {
+    if (!walking) useFocus.getState().close();
+  }, [walking]);
 
   // ------------------------------------------------- fluxo da folha-mensagem
   const requestRandomLeaf = useCallback(() => {
@@ -665,6 +675,8 @@ export function ExperienceRoot() {
       ) : null}
 
       <FrameCounter />
+      {walking && canWalk && !panelOpen ? <SpecimenPanel /> : null}
+
       {barVisible && !graphicsOpen && canWalk ? (
         <button
           type="button"

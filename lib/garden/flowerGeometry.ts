@@ -10,6 +10,10 @@ type Random = () => number;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** detalhe do molde em construcao; a montagem e sincrona, um molde por vez */
+let segments = 5;
+let thin = false;
+
 type Blade = {
   base: THREE.Vector3;
   /** para onde aponta, no plano do chao */
@@ -39,7 +43,7 @@ function addBlade(sink: MeshSink, blade: Blade) {
   const normal = new THREE.Vector3().crossVectors(side, forward).normalize();
   const point = new THREE.Vector3();
   const color = new THREE.Color();
-  const SEGMENTS = 5;
+  const SEGMENTS = segments;
   let previous: number[] | null = null;
   for (let step = 0; step <= SEGMENTS; step += 1) {
     const t = step / SEGMENTS;
@@ -72,7 +76,7 @@ function addStem(sink: MeshSink, base: THREE.Vector3, angle: number, height: num
 
 function addLeaves(sink: MeshSink, random: Random, count: number, reach: number, height: number, length: number, color: THREE.Color) {
   const tip = color.clone().multiplyScalar(1.3);
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < (thin ? Math.ceil(count / 2) : count); i += 1) {
     const turn = i * 2.39996 + random() * 0.5;
     const out = reach * random();
     addBlade(sink, {
@@ -247,7 +251,10 @@ function createSucculent(random: Random, sink: MeshSink) {
   }
 }
 
-export function createGardenFlower(species: GardenSpecies, seed: number): THREE.BufferGeometry {
+export function createGardenFlower(species: GardenSpecies, seed: number, detail: "low" | "high" = "high"): THREE.BufferGeometry {
+  // de longe: laminas com 2 gomos e metade das folhas; de perto: 9 gomos
+  thin = detail === "low";
+  segments = thin ? 2 : 9;
   const random = createRandom(seed);
   const sink = new MeshSink();
   if (species === "rose") createRoseBush(random, sink);

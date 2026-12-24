@@ -5,6 +5,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import * as THREE from "three";
 
 import { AirLife } from "@/components/3d/AirLife";
+import { Cordyline } from "@/components/3d/Cordyline";
+import { SpecimenLens } from "@/components/3d/SpecimenLens";
+import { FocusRig } from "@/components/3d/scene/FocusRig";
+import { useFocus } from "@/lib/garden/focus";
 import { Fauna } from "@/components/3d/Fauna";
 import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
@@ -148,6 +152,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
   const aspect = useThree(({ size }) => Math.round((size.width / Math.max(1, size.height)) * 5) / 5 || 0.4);
   const framing = useMemo(() => frameTree(tree, aspect), [aspect, tree]);
 
+  const focused = useFocus((state) => state.focus !== null);
   const flow = useLeafFlow({ ...props, leafCount: tree.messageLeaves.length });
   const busy = flow.phase !== "idle";
 
@@ -214,6 +219,8 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
         />
       ) : null}
       {has(4) ? <GardenBeds count={quality.garden} seed={seed} breeze={breeze} /> : null}
+      {has(4) ? <Cordyline breeze={breeze} /> : null}
+      {props.walking && !introActive && complete ? <SpecimenLens /> : null}
       {has(4) && props.walking && !introActive && quality.nearGrass > 0 ? (
         <NearGrass count={quality.nearGrass} blades={quality.grass.blades} seed={seed} breeze={breeze} />
       ) : null}
@@ -316,7 +323,9 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
         onReturned={flow.handleReturned}
       />
 
-      {props.walking && !introActive ? (
+      {props.walking && !introActive && focused ? (
+        <FocusRig reduceMotion={reduceMotion} />
+      ) : props.walking && !introActive ? (
         <WalkRig reduceMotion={reduceMotion} still={still} />
       ) : (
         <CameraRig
