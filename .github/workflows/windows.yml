@@ -1,0 +1,67 @@
+name: Instalador para Windows
+
+# Actions > Instalador para Windows > Run workflow. O arquivo sai em "Artifacts",
+# no fim da pagina da execucao. Nada e publicado sozinho.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "scripts/build-desktop.mjs"
+      - ".github/workflows/windows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Dependências
+        run: |
+          npm ci
+          npm ci --prefix desktop
+
+      - name: Gerar instalador e portátil
+        working-directory: desktop
+        run: npm run dist -- --publish never
+
+      - name: Instalar e abrir de verdade
+        shell: pwsh
+        run: ./desktop/test/abrir.ps1
+
+      - name: Guardar instalador
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: Arvore-das-Emocoes-Windows
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Guardar capturas do teste
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: teste-de-abertura
+          path: desktop/dist/teste
+          if-no-files-found: ignore
+          retention-days: 14
