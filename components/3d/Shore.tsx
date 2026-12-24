@@ -28,6 +28,7 @@ import {
   scatterReeds,
 } from "@/lib/environment/waterPlants";
 import { REFLECTED_MASK } from "@/lib/environment/waterReflection";
+import { createVictoriaPad, scatterVictorias } from "@/lib/garden/victoria";
 import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 import { GLOW_BLENDING } from "@/lib/graphics/glow";
 
@@ -180,7 +181,19 @@ export function Shore({ reeds, lilies, breeze, animate }: ShoreProps) {
   const growth = useMemo(() => {
     const spots = scatterLilies(lilies);
     const reflected = { reflected: true };
+    const victorias = scatterVictorias(9, 7);
+    const pose = new THREE.Object3D();
+    const place = (x: number, z: number, y: number, turn: number, size: number) => {
+      pose.position.set(x, y, z);
+      pose.rotation.set(0, turn, 0);
+      pose.scale.setScalar(size);
+      pose.updateMatrix();
+      return pose.matrix.clone();
+    };
     return [
+      instances(createVictoriaPad(), plants.petal, victorias.map((p) => place(p.x, p.z, WATER_LEVEL + 0.012, p.turn, p.radius)), reflected),
+      // uma flor grande a cada tres folhas, ao lado da borda
+      instances(createLilyFlower(), plants.petal, victorias.filter((_, i) => i % 3 === 0).map((p) => place(p.x + p.radius * 0.7, p.z + p.radius * 0.6, WATER_LEVEL + 0.04, p.turn, 0.34)), reflected),
       plantInstances(createReedClump(9), plants.reed.material, scatterReeds(reeds), reflected),
       instances(createLilyPad(), plants.petal, spots.pads, reflected),
       instances(createLilyFlower(), plants.petal, spots.flowers, reflected),
