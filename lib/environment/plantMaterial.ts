@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { MEADOW_GLSL } from "@/lib/environment/meadow.glsl";
+import { WALKER } from "@/lib/garden/walker";
 import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 import { withTranslucentLights } from "@/lib/graphics/translucency";
 import { WIND_GUST_GLSL } from "@/lib/tree/windSway";
@@ -22,6 +23,8 @@ export type PlantUniforms = {
   uReach: { value: number };
   /** raio em que a planta comeca a aparecer: o capim de longe entra onde o de perto acaba */
   uInner: { value: number };
+  /** (x, z, raio) de quem caminha; raio 0 = ninguem */
+  uWalker: { value: THREE.Vector3 };
 };
 
 const VERTEX_PARS = /* glsl */ `
@@ -30,6 +33,7 @@ uniform float uTime;
 uniform float uGust;
 uniform float uReach;
 uniform float uInner;
+uniform vec3 uWalker;
 varying vec3 vPlantColor;
 varying float vPlantLift;
 ${WIND_GUST_GLSL}
@@ -54,13 +58,20 @@ float gust = windGust(plantRoot.xz, uTime);
 float lean = (wave * wave * (0.55 + 1.05 * gust) + flutter * (0.5 + gust)) * uGust * aPlant.z;
 vec3 push = inverse(mat3(instanceMatrix)) * vec3(windDir.x, 0.0, windDir.y);
 push = normalize(push) * lean * pow(plantHeight, 1.6);
+// quem passa abre caminho: a planta deita para longe, mais na ponta
+if (uWalker.z > 0.0) {
+  vec2 away = plantRoot.xz - uWalker.xy;
+  float press = 1.0 - smoothstep(0.0, uWalker.z, length(away));
+  vec3 aside = inverse(mat3(instanceMatrix)) * vec3(away.x, 0.0, away.y);
+  push += normalize(aside + vec3(0.0001, 0.0, 0.0)) * press * 0.7 * plantHeight;
+}
 transformed += push;
 transformed.y -= dot(push, push) * 0.45;
 vPlantLift = plantHeight;
 `;
 
 export function createPlantMaterial(options: { meadow: boolean; glow: THREE.ColorRepresentation; roughness: number }) {
-  const uniforms: PlantUniforms = { uTime: { value: 0 }, uGust: { value: 0 }, uReach: { value: 20 }, uInner: { value: 0 } };
+  const uniforms: PlantUniforms = { uTime: { value: 0 }, uGust: { value: 0 }, uReach: { value: 20 }, uInner: { value: 0 }, uWalker: WALKER.uWalker };
   const glow = new THREE.Color(options.glow);
   const material = new THREE.MeshStandardMaterial({
     color: "#ffffff",
@@ -117,6 +128,6 @@ export function createPlantMaterial(options: { meadow: boolean; glow: THREE.Colo
         reflectedLight.directDiffuse *= mix(1.0, rootShade, 0.75);`,
       );
   };
-  material.customProgramCacheKey = () => `plant-v3-${options.meadow}`;
+  material.customProgramCacheKey = () => `plant-v4-${options.meadow}`;
   return { material, uniforms };
 }
