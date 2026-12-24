@@ -4,10 +4,15 @@ name: Instalador para Windows
 # no fim da pagina da execucao. Nada e publicado sozinho.
 on:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: "Branch que vira programa"
+        default: jardim
+        required: true
+  # aqui so se confere a propria automacao; o codigo continua vindo do jardim
   pull_request:
     paths:
-      - "desktop/**"
-      - "scripts/build-desktop.mjs"
+      - "desktop/test/**"
       - ".github/workflows/windows.yml"
 
 permissions:
@@ -22,8 +27,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
+      - name: Automação e teste
+        uses: actions/checkout@v6
         with:
+          persist-credentials: false
+
+      - name: Código do programa
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.versao || 'jardim' }}
+          path: programa
           persist-credentials: false
 
       - uses: actions/setup-node@v6
@@ -31,28 +44,40 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            package-lock.json
-            desktop/package-lock.json
+            programa/package-lock.json
+            programa/desktop/package-lock.json
 
       - name: Dependências
+        working-directory: programa
         run: |
+          git log --oneline -1
           npm ci
           npm ci --prefix desktop
 
       - name: Gerar instalador e portátil
-        working-directory: desktop
+        working-directory: programa/desktop
         run: npm run dist -- --publish never
 
       - name: Instalar e abrir de verdade
         shell: pwsh
-        run: ./desktop/test/abrir.ps1
+        run: ./desktop/test/abrir.ps1 -Dist programa/desktop/dist
 
       - name: Guardar instalador
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
-          name: Arvore-das-Emocoes-Windows
-          path: desktop/dist/*.exe
+          name: Arvore-das-Emocoes-Instalador
+          path: programa/desktop/dist/*Instalador.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Guardar portátil
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: Arvore-das-Emocoes-Portatil
+          path: programa/desktop/dist/*Portatil.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
@@ -62,6 +87,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: teste-de-abertura
-          path: desktop/dist/teste
+          path: programa/desktop/dist/teste
           if-no-files-found: ignore
           retention-days: 14
