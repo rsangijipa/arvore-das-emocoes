@@ -80,8 +80,8 @@ test("flor de canteiro tem versao leve", () => {
 test("cada lupa pode ser alcancada a pe", () => {
   for (const specimen of SPECIMENS) {
     let reached = false;
-    for (let x = -26; x <= 26 && !reached; x += 0.5)
-      for (let z = -26; z <= 26 && !reached; z += 0.5)
+    for (let x = -34; x <= 34 && !reached; x += 0.5)
+      for (let z = -34; z <= 34 && !reached; z += 0.5)
         reached = canStand(x, z) && nearestSpecimen(x, z)?.id === specimen.id;
     expect(reached, specimen.id).toBe(true);
   }

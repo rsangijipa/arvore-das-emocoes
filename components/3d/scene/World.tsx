@@ -11,12 +11,14 @@ import { SpecimenLens } from "@/components/3d/SpecimenLens";
 import { FocusRig } from "@/components/3d/scene/FocusRig";
 import { useFocus } from "@/lib/garden/focus";
 import { Fauna } from "@/components/3d/Fauna";
+import { FishDeck } from "@/components/3d/FishDeck";
 import { FlyingLeaf } from "@/components/3d/FlyingLeaf";
 import { Foliage } from "@/components/3d/Foliage";
 import { Forest } from "@/components/3d/Forest";
 import { GardenBeds } from "@/components/3d/GardenBeds";
 import { ForestFloor } from "@/components/3d/ForestFloor";
 import { GroundCover } from "@/components/3d/GroundCover";
+import { Greenhouse } from "@/components/3d/Greenhouse";
 import { Horizon } from "@/components/3d/Horizon";
 import { Lake } from "@/components/3d/Lake";
 import { Meadow } from "@/components/3d/Meadow";
@@ -210,6 +212,8 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
       ) : null}
       {has(2) ? <Lake water={quality.water} animate={animate} /> : null}
       {has(3) ? <Forest forest={quality.forest} /> : null}
+      {has(5) ? <FishDeck animate={animate} seed={seed} /> : null}
+      {has(5) ? <Greenhouse count={quality.garden} seed={seed} breeze={breeze} /> : null}
       {has(4) ? (
         <Meadow
           grass={quality.grass}

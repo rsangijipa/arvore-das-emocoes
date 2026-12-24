@@ -40,8 +40,8 @@ export function Lake({ water, animate }: LakeProps) {
     const { ripple } = useFocus.getState().pulses;
     if (ripple !== rippleRef.current) {
       rippleRef.current = ripple;
-      const pad = specimenById("vitorias")!;
-      touches.add(pad.x, pad.z, material.uniforms.uTime.value);
+      const spot = specimenById(useFocus.getState().focus) ?? specimenById("vitorias")!;
+      touches.add(spot.x, spot.z, material.uniforms.uTime.value);
     }
     if (!reflection || !geometry.boundingSphere) return;
 

@@ -202,6 +202,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           // trilha de terra batida: bordas comidas pelo capim, duas rodeiras no meio
           float trail = trailDistance(xz) + (liveFbm(xz * 1.7 + 5.0) - 0.5) * 0.55;
           float trailMask = smoothstep(0.62, 0.30, trail - (soil.a - blades.a) * 0.22) * smoothstep(23.5, 20.5, -xz.y) * smoothstep(-30.0, -14.0, -xz.y);
+          trailMask = max(trailMask, smoothstep(0.62, 0.30, branchDistance(xz) + (liveFbm(xz * 1.7 + 5.0) - 0.5) * 0.55));
           vec3 packed = mix(soil.rgb * 1.25, vec3(0.215, 0.165, 0.110), 0.45) * (0.72 + 0.5 * liveNoise(xz * 9.0) * liveNoise(xz * 2.3));
           packed *= mix(0.82, 1.0, smoothstep(0.05, 0.2, abs(trail - 0.12)));
           ground = mix(ground, packed, trailMask * 0.9);

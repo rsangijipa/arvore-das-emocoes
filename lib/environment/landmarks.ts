@@ -42,17 +42,73 @@ export function trailCenter(z: number) {
   return 2.25 + 8.1 * smooth(-1, -22.5, z) + 0.5 * Math.sin(z * 0.45);
 }
 
+/** estufa das borboletas, a oeste da arvore; a porta fica na face +x */
+export const GREENHOUSE = { x: -17, z: -4, halfX: 5, halfZ: 4, floor: -0.8, wall: 2.7, ridge: 4.3, door: 2 };
+
+/** tablado de madeira que avanca sobre o lago */
+export const DECK = { x0: 0.6, x1: 4.6, z0: -30.6, z1: -22.4, y: -1.36 };
+
+/** poco cavado na ponta do tablado, onde os peixes vivem */
+export const POOL = { x: 2.6, z: -31.4, radius: 3 };
+
+/** ramos da trilha: ate a porta da estufa e ate o tablado */
+const BRANCHES: [number, number][][] = [
+  [[2.7, 3.2], [-1, 3.7], [-5.5, 2.7], [-9, -0.6], [-10.6, -3.4], [-12, -4]],
+  [[6.6, -14], [4.2, -18.5], [2.6, -22.4]],
+];
+
+function branchDistance(x: number, z: number) {
+  let best = Infinity;
+  for (const line of BRANCHES)
+    for (let i = 1; i < line.length; i += 1) {
+      const [x0, z0] = line[i - 1];
+      const dx = line[i][0] - x0;
+      const dz = line[i][1] - z0;
+      const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)));
+      best = Math.min(best, Math.hypot(x - x0 - dx * t, z - z0 - dz * t));
+    }
+  return best;
+}
+
+/** 0 dentro do retangulo da estufa; fora, a distancia ate a parede */
+export function greenhouseGap(x: number, z: number) {
+  return Math.hypot(
+    Math.max(Math.abs(x - GREENHOUSE.x) - GREENHOUSE.halfX, 0),
+    Math.max(Math.abs(z - GREENHOUSE.z) - GREENHOUSE.halfZ, 0),
+  );
+}
+
 /** distancia aproximada ao eixo da trilha, em metros */
 export function trailDistance(x: number, z: number) {
   const slope = (trailCenter(z + 0.25) - trailCenter(z - 0.25)) * 2;
   const beyond = Math.max(0, -22.2 - z);
-  return Math.abs(x - trailCenter(z)) / Math.sqrt(1 + slope * slope) + beyond * 2;
+  const main = Math.abs(x - trailCenter(z)) / Math.sqrt(1 + slope * slope) + beyond * 2;
+  return Math.min(main, branchDistance(x, z), greenhouseGap(x, z));
 }
 
 /** mesma conta no shader do chao */
 export const TRAIL_GLSL = /* glsl */ `
 float trailCenter(float z) {
   return 2.25 + 8.1 * smoothstep(-1.0, -22.5, z) + 0.5 * sin(z * 0.45);
+}
+float branchDistance(vec2 p) {
+  float d = 1e3;
+  vec2 a; vec2 b;
+  a = vec2(2.70, 3.20); b = vec2(-1.00, 3.70);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(-1.00, 3.70); b = vec2(-5.50, 2.70);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(-5.50, 2.70); b = vec2(-9.00, -0.60);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(-9.00, -0.60); b = vec2(-10.60, -3.40);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(-10.60, -3.40); b = vec2(-12.00, -4.00);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(6.60, -14.00); b = vec2(4.20, -18.50);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  a = vec2(4.20, -18.50); b = vec2(2.60, -22.40);
+  d = min(d, length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0)));
+  return d;
 }
 float trailDistance(vec2 xz) {
   float slope = (trailCenter(xz.y + 0.25) - trailCenter(xz.y - 0.25)) * 2.0;

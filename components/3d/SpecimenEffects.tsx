@@ -10,6 +10,7 @@ import { terrainHeight, WATER_LEVEL } from "@/lib/environment/terrain";
 import { BEDS } from "@/lib/garden/beds";
 import { flowerPoints } from "@/lib/garden/effects";
 import { useFocus } from "@/lib/garden/focus";
+import { GREENHOUSE_BEDS } from "@/lib/garden/greenhouse";
 import { specimenById } from "@/lib/garden/specimens";
 
 /** Orvalho, polen, borrifo, abelhas e chuva sobre a planta aberta pela lupa. */
@@ -51,11 +52,11 @@ function cloud(count: number, color: string, size: number, additive: boolean, st
 
 function build(id: string, count: number, seed: number) {
   const specimen = specimenById(id)!;
-  const bed = BEDS.find((entry) => entry.id === id);
+  const bed = [...BEDS, ...GREENHOUSE_BEDS].find((entry) => entry.id === id);
   const random = createRandom(seed ^ 0x1234567);
   const base = Math.max(terrainHeight(specimen.x, specimen.z), WATER_LEVEL);
   const tops = bed
-    ? flowerPoints(bed, count, seed, DEW)
+    ? flowerPoints(bed, bed.lift ? Math.max(14, Math.round(count / 2)) : count, seed, DEW)
     : Array.from({ length: DEW }, () => new THREE.Vector3(specimen.x, base + 0.05, specimen.z));
   const seeds = Array.from({ length: MIST }, () => [random(), random(), random()]);
 

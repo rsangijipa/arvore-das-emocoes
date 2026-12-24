@@ -251,6 +251,78 @@ function createSucculent(random: Random, sink: MeshSink) {
   }
 }
 
+/** cacho de florzinhas de cinco petalas, comum as plantas de nectar */
+function addCluster(sink: MeshSink, random: Random, center: THREE.Vector3, spread: number, size: number, tones: THREE.Color[], heart: THREE.Color) {
+  for (let i = 0; i < 16; i += 1) {
+    const angle = i * 2.39996;
+    const out = spread * Math.sqrt((i + 0.5) / 16);
+    const at = new THREE.Vector3(center.x + Math.cos(angle) * out, center.y + (spread - out) * 0.45, center.z + Math.sin(angle) * out);
+    const tone = tones[Math.min(tones.length - 1, Math.floor((out / spread) * tones.length))];
+    for (let p = 0; p < 5; p += 1) {
+      addBlade(sink, { base: at, turn: (p / 5) * Math.PI * 2 + angle, tilt: 0.25, length: size, width: size * 0.8, curl: 0.05, cup: 0.2, from: heart, to: tone, profile: petalShape });
+    }
+  }
+}
+
+const colors = (...hex: string[]) => hex.map((value) => new THREE.Color(value));
+
+/** asclepia, lantana, pentas e verbena: hastes com um cacho no alto */
+function createNectarPlant(random: Random, sink: MeshSink, kind: "milkweed" | "lantana" | "pentas" | "verbena") {
+  const look = {
+    milkweed: { tones: colors("#F2C230", "#E4561C"), heart: "#B8280E", stems: 4, height: 0.55, spread: 0.055, size: 0.02, leaf: 0.11 },
+    lantana: { tones: colors("#FFD43B", "#F5871F", "#D9467A"), heart: "#E8A317", stems: 5, height: 0.45, spread: 0.05, size: 0.016, leaf: 0.08 },
+    pentas: { tones: colors("#E0527A", "#C92B5C"), heart: "#F4D6E2", stems: 4, height: 0.42, spread: 0.065, size: 0.022, leaf: 0.1 },
+    verbena: { tones: colors("#9B6FD0", "#6F4BA8"), heart: "#E5D4F5", stems: 6, height: 0.62, spread: 0.035, size: 0.014, leaf: 0.07 },
+  }[kind];
+  const wood = new THREE.Color("#4C6428");
+  addLeaves(sink, random, 40, 0.18, look.height * 0.85, look.leaf, new THREE.Color("#2F6426"));
+  for (let stalk = 0; stalk < look.stems; stalk += 1) {
+    const angle = stalk * 2.39996 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, look.height * (0.75 + random() * 0.5), 0.05 + random() * 0.14, 0.01, wood);
+    addCluster(sink, random, top, look.spread, look.size, look.tones, new THREE.Color(look.heart));
+  }
+}
+
+/** helicônia: folhas em remo e a haste de bracteas vermelhas em zigue-zague */
+function createHeliconia(random: Random, sink: MeshSink) {
+  const [leaf, light, red, gold] = colors("#24561E", "#4D8A2E", "#C81D1D", "#F2B51E");
+  for (let i = 0; i < 9; i += 1) {
+    addBlade(sink, { base: new THREE.Vector3(), turn: i * 2.39996, tilt: 0.85 + random() * 0.5, length: 0.45 + random() * 0.35, width: 0.15, curl: -0.22, cup: 0.18, from: leaf, to: light, profile: leafShape });
+  }
+  for (let stalk = 0; stalk < 2; stalk += 1) {
+    const angle = stalk * 3 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.75 + random() * 0.2, 0.08, 0.018, leaf);
+    for (let i = 0; i < 6; i += 1) {
+      const base = top.clone().addScaledVector(UP, -i * 0.055);
+      addBlade(sink, { base, turn: angle + (i % 2) * Math.PI, tilt: 0.45, length: 0.14 - i * 0.008, width: 0.06, curl: 0.3, cup: 0.9, from: red, to: gold, profile: leafShape });
+    }
+  }
+}
+
+/** maracujazeiro: rama enrolada num tutor, folhas de tres lobos e flor em coroa */
+function createPassionVine(random: Random, sink: MeshSink) {
+  const [wood, stem, leaf, petal, crown, tip] = colors("#6A4A2C", "#4C6428", "#2C5E24", "#F4F0F5", "#6E3AA8", "#E8E2F0");
+  addStem(sink, new THREE.Vector3(), 0, 1.05, 0, 0.025, wood);
+  for (let i = 0; i < (thin ? 26 : 52); i += 1) {
+    const t = i / (thin ? 26 : 52);
+    const turn = t * 22 + random() * 0.4;
+    const base = new THREE.Vector3(Math.cos(turn) * 0.06, 0.08 + t * 0.85, Math.sin(turn) * 0.06);
+    for (const lobe of [-0.75, 0, 0.75]) {
+      addBlade(sink, { base, turn: turn + lobe, tilt: 0.1, length: lobe === 0 ? 0.09 : 0.065, width: 0.035, curl: -0.2, cup: 0.2, from: stem, to: leaf, profile: leafShape });
+    }
+  }
+  for (let flower = 0; flower < 4; flower += 1) {
+    const turn = flower * 1.7;
+    const at = new THREE.Vector3(Math.cos(turn) * 0.13, 0.45 + flower * 0.15, Math.sin(turn) * 0.13);
+    for (let i = 0; i < 10; i += 1) {
+      addBlade(sink, { base: at, turn: (i / 10) * Math.PI * 2, tilt: 0.1, length: 0.055, width: 0.022, curl: 0, cup: 0.15, from: petal, to: petal, profile: petalShape });
+    }
+    for (let i = 0; i < 28; i += 1) {
+      addBlade(sink, { base: at.clone().addScaledVector(UP, 0.006), turn: (i / 28) * Math.PI * 2, tilt: 0.35, length: 0.04, width: 0.004, curl: -0.1, cup: 0, from: crown, to: tip, profile: petalShape });
+    }
+  }
+}
+
 export function createGardenFlower(species: GardenSpecies, seed: number, detail: "low" | "high" = "high"): THREE.BufferGeometry {
   // de longe: laminas com 2 gomos e metade das folhas; de perto: 9 gomos
   thin = detail === "low";
@@ -261,6 +333,9 @@ export function createGardenFlower(species: GardenSpecies, seed: number, detail:
   else if (species === "hibiscus") createHibiscus(random, sink);
   else if (species === "cosmos") createCosmos(random, sink);
   else if (species === "succulent") createSucculent(random, sink);
+  else if (species === "heliconia") createHeliconia(random, sink);
+  else if (species === "passion") createPassionVine(random, sink);
+  else if (species !== "orchid") createNectarPlant(random, sink, species);
   else createOrchid(random, sink);
   return sink.build();
 }

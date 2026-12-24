@@ -1,6 +1,6 @@
 "use client";
 
-import { useFocus, type Toggle } from "@/lib/garden/focus";
+import { TOGGLES, useFocus, type Toggle } from "@/lib/garden/focus";
 import { ACTION_LABELS, specimenById, type ViewId } from "@/lib/garden/specimens";
 
 const VIEWS: [ViewId, string][] = [
@@ -9,8 +9,6 @@ const VIEWS: [ViewId, string][] = [
   ["close", "De perto"],
   ["top", "De cima"],
 ];
-
-const ON: Record<Toggle, true> = { rain: true, breeze: true, dew: true, pollen: true, pollinate: true };
 
 /** botoes da planta aberta pela lupa: vistas e as animacoes que ela tem */
 export function SpecimenPanel() {
@@ -41,7 +39,7 @@ export function SpecimenPanel() {
       <div className="flex flex-wrap justify-center gap-2">
         {specimen.actions.map((id) =>
           // so as animacoes continuas ficam marcadas como ligadas
-          button(ACTION_LABELS[id], () => run(id), id in ON ? Boolean(on[id as Toggle]) : undefined),
+          button(ACTION_LABELS[id], () => run(id), (TOGGLES as readonly string[]).includes(id) ? Boolean(on[id as Toggle]) : undefined),
         )}
         {button("Fechar", close)}
       </div>

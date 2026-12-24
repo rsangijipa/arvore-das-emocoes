@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { POOL } from "@/lib/environment/landmarks";
 import { MEADOW_GLSL } from "@/lib/environment/meadow.glsl";
 import { ATMOSPHERE, ATMOSPHERE_GLSL } from "@/lib/graphics/atmosphere";
 
@@ -35,6 +36,8 @@ uniform float uTime;
 uniform sampler2D uMirror;
 /** (x, z, instante, ligado) de cada toque na agua */
 uniform vec4 uTouch[4];
+/** (x, z, raio) da agua limpa em volta do tablado */
+uniform vec3 uClear;
 ${MEADOW_GLSL}
 ${ATMOSPHERE_GLSL}
 
@@ -132,7 +135,11 @@ void main() {
   color = mix(color, ambient * 0.62, foam * 0.42);
 
   color = applyAtmosphere(color, vWorld, cameraPosition);
-  gl_FragColor = vec4(color, max(smoothstep(-0.01, 0.13, vDepth), foam * 0.5));
+  float window = 1.0 - smoothstep(uClear.z * 0.6, uClear.z * 1.5, length(vWorld.xz - uClear.xy));
+  // no poco a agua e cristalina: deixa ver os peixes, sem perder o reflexo de longe
+  float alpha = max(smoothstep(-0.01, 0.13, vDepth), foam * 0.5);
+  alpha *= mix(1.0, clamp(0.28 + fresnel, 0.0, 1.0), window);
+  gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -148,6 +155,7 @@ export function createLakeMaterial(touches: THREE.Vector4[]) {
       ...ATMOSPHERE.uniforms,
       uTime: { value: 0 },
       uTouch: { value: touches },
+      uClear: { value: new THREE.Vector3(POOL.x, POOL.z, POOL.radius) },
       uMirror: { value: null },
       uMirrorMatrix: { value: new THREE.Matrix4() },
     },

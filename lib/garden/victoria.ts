@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { PIER } from "@/lib/environment/landmarks";
+import { DECK, PIER } from "@/lib/environment/landmarks";
 import { MeshSink } from "@/lib/environment/meadowGeometry";
 import { createRandom } from "@/lib/environment/random";
 import { pierPoint } from "@/lib/environment/shoreGeometry";
@@ -35,6 +35,7 @@ export function scatterVictorias(count: number, seed: number): VictoriaPad[] {
     const radius = 0.45 + random() * 0.35;
     const turn = random() * Math.PI * 2;
     if (!afloat(x, z, radius) || !clearOfPier(x, z, radius)) continue;
+    if (x - radius < DECK.x1 + 0.4 && x + radius > DECK.x0 - 0.4) continue;
     if (pads.some((p) => Math.hypot(x - p.x, z - p.z) <= radius + p.radius + 0.08)) continue;
     pads.push({ x, z, radius, turn });
   }

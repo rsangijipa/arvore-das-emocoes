@@ -9,8 +9,10 @@ import { terrainHeight } from "@/lib/environment/terrain";
  * do campo consultam `bedAt` para nao nascer dentro deles.
  */
 
-export type GardenSpecies = "orchid" | "rose" | "hibiscus" | "cosmos" | "succulent";
-export type Bed = { id: string; x: number; z: number; radius: number; species: GardenSpecies };
+export type GardenSpecies =
+  | "orchid" | "rose" | "hibiscus" | "cosmos" | "succulent"
+  | "milkweed" | "lantana" | "pentas" | "heliconia" | "verbena" | "passion";
+export type Bed = { id: string; x: number; z: number; radius: number; species: GardenSpecies; lift?: number };
 
 export const BEDS: readonly Bed[] = [
   { id: "rosas", x: -2, z: -11, radius: 1.4, species: "rose" },
@@ -40,7 +42,7 @@ export function scatterBed(bed: Bed, count: number, seed: number): PlantInstance
     const scale = (0.8 + random() * 0.35) * (1.05 - 0.3 * (radius / bed.radius));
     matrices.push(
       new THREE.Matrix4().compose(
-        new THREE.Vector3(x, terrainHeight(x, z), z),
+        new THREE.Vector3(x, terrainHeight(x, z) + (bed.lift ?? 0), z),
         new THREE.Quaternion().setFromAxisAngle(UP, random() * Math.PI * 2),
         new THREE.Vector3(scale, scale, scale),
       ),

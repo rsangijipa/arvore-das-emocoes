@@ -4,9 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 
-import { terrainHeight } from "@/lib/environment/terrain";
 import { createKeyState } from "@/lib/garden/keys";
-import { EYE_HEIGHT, stepWalk } from "@/lib/garden/walk";
+import { EYE_HEIGHT, floorHeight, stepWalk } from "@/lib/garden/walk";
 import { WALKER, walkerPose } from "@/lib/garden/walker";
 
 /** o mesmo da camera de orbita, definido em TreeScene */
@@ -86,7 +85,7 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
     walkerPose.z = next.z;
     // balanco de passo, so quando o movimento e bem-vindo
     const bob = reduceMotion || still ? 0 : Math.sin(stride.travelled * 7) * 0.022;
-    camera.position.set(next.x, terrainHeight(next.x, next.z) + EYE_HEIGHT + bob, next.z);
+    camera.position.set(next.x, floorHeight(next.x, next.z) + EYE_HEIGHT + bob, next.z);
     camera.rotation.set(walkerPose.pitch, walkerPose.yaw, 0, "YXZ");
     WALKER.uWalker.value.set(next.x, next.z, REACH);
   });

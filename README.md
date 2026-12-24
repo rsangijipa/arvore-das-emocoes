@@ -70,7 +70,7 @@ Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos)
 
 No computador (mouse e teclado), o botão **Caminhar** ou a tecla `C` troca a órbita pela primeira pessoa: `WASD` ou setas andam, `Shift` apressa, arrastar olha em volta, `Esc` volta. O clique continua abrindo as folhas.
 
-À beira do lago há três canteiros (rosas, hibiscos e orquídeas), definidos em `lib/garden/beds.ts`. Grama e flores se dobram à passagem, e pétalas se soltam dos canteiros. Um clique no lago abre anéis na água. Perto de uma planta aparece uma lupa, que aproxima a câmera e mostra as vistas e animações dela; a versão detalhada só é carregada de perto. `npm test` roda os testes da lógica do jardim.
+À beira do lago há três canteiros (rosas, hibiscos e orquídeas), definidos em `lib/garden/beds.ts`. Grama e flores se dobram à passagem, e pétalas se soltam dos canteiros. Um clique no lago abre anéis na água. Perto de uma planta aparece uma lupa, que aproxima a câmera e mostra as vistas e animações dela; a versão detalhada só é carregada de perto. A oeste da árvore, um caminho leva à estufa das borboletas; na margem do lago há um tablado sobre o poço dos peixes. `npm test` roda os testes da lógica do jardim.
 
 ## Programa para Windows
 

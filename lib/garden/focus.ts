@@ -3,9 +3,11 @@ import { create } from "zustand";
 import type { ActionId, ViewId } from "@/lib/garden/specimens";
 
 /** Estado da lupa: o que esta perto, o que esta aberto e as animacoes ligadas. */
-export type Toggle = "rain" | "breeze" | "dew" | "pollen" | "pollinate";
+export const TOGGLES = ["rain", "breeze", "dew", "pollen", "pollinate", "lure", "slow", "lamp"] as const;
+export type Toggle = (typeof TOGGLES)[number];
 /** acoes de um disparo: a cena reage a cada mudanca do contador */
-export type Pulse = "tap" | "bloom" | "mist" | "ripple";
+export const PULSES = ["tap", "bloom", "mist", "ripple", "feed", "glow", "metamorphosis", "flock"] as const;
+export type Pulse = (typeof PULSES)[number];
 
 type FocusState = {
   near: string | null;
@@ -25,7 +27,7 @@ export const useFocus = create<FocusState>((set) => ({
   focus: null,
   view: "front",
   on: {},
-  pulses: { tap: 0, bloom: 0, mist: 0, ripple: 0 },
+  pulses: Object.fromEntries(PULSES.map((id) => [id, 0])) as Record<Pulse, number>,
   setNear: (near) => set({ near }),
   open: (focus) => set({ focus, view: "front", on: {} }),
   close: () => set({ focus: null, on: {} }),
@@ -33,12 +35,14 @@ export const useFocus = create<FocusState>((set) => ({
   run: (action) =>
     set((state) => {
       if (action === "dry") return { on: { ...state.on, dew: false } };
-      if (action === "tap" || action === "bloom" || action === "mist" || action === "ripple") {
+      if ((PULSES as readonly string[]).includes(action)) {
+        const pulse = action as Pulse;
         return {
-          pulses: { ...state.pulses, [action]: state.pulses[action] + 1 },
+          pulses: { ...state.pulses, [pulse]: state.pulses[pulse] + 1 },
           on: action === "mist" ? { ...state.on, dew: true } : state.on,
         };
       }
-      return { on: { ...state.on, [action]: !state.on[action] } };
+      const toggle = action as Toggle;
+      return { on: { ...state.on, [toggle]: !state.on[toggle] } };
     }),
 }));

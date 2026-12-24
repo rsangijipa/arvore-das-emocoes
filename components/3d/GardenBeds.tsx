@@ -18,6 +18,8 @@ type GardenBedsProps = {
   seed: number;
   /** 0 = parado, 1 = brisa normal */
   breeze: number;
+  /** canteiros a plantar; os do gramado se nada for dito */
+  beds?: readonly Bed[];
 };
 
 /** moldes diferentes por especie, para o canteiro nao repetir a mesma planta */
@@ -55,18 +57,18 @@ function buildBed(bed: Bed, count: number, seed: number, material: THREE.Materia
   return group;
 }
 
-export function GardenBeds({ count, seed, breeze }: GardenBedsProps) {
+export function GardenBeds({ count, seed, breeze, beds: plots = BEDS }: GardenBedsProps) {
   const [plant] = useState(() => createPlantMaterial({ meadow: false, glow: "#FFF2D8", roughness: 0.55 }));
 
   const beds = useMemo(
     () =>
-      BEDS.map((bed) => {
+      plots.map((bed) => {
         const group = new THREE.Group();
         const low = buildBed(bed, count, seed, plant.material, "low");
         group.add(low);
         return { bed, group, low, high: null as THREE.Group | null };
       }),
-    [count, plant, seed],
+    [count, plant, plots, seed],
   );
 
   const [bloom] = useState(() => ({ seen: useFocus.getState().pulses.bloom, id: null as string | null, at: -100 }));

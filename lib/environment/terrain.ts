@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { CABIN } from "@/lib/environment/landmarks";
+import { CABIN, GREENHOUSE, greenhouseGap, POOL } from "@/lib/environment/landmarks";
 import { fbm2, ridged2, smoothstep } from "@/lib/environment/random";
 
 /**
@@ -58,6 +58,13 @@ export function terrainHeight(x: number, z: number) {
     const shore = smoothstep(1.62, 0.98, lake);
     height += (basin - 0.02 - height) * shore;
   }
+
+  // chao aplainado sob a estufa e poco cavado na ponta do tablado
+  const gap = greenhouseGap(x, z);
+  if (gap < 3) height += (GREENHOUSE.floor - height) * smoothstep(3, 0.2, gap);
+  const pool = Math.hypot(x - POOL.x, z - POOL.z);
+  if (pool < POOL.radius + 1.2)
+    height = Math.min(height, height + (WATER_LEVEL - 1 - height) * smoothstep(POOL.radius + 1.2, POOL.radius - 1, pool));
 
   return height;
 }
