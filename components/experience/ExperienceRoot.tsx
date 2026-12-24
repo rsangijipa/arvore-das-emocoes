@@ -15,6 +15,7 @@ import { GraphicsPanel } from "@/components/ui/GraphicsPanel";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { ScenePortal } from "@/components/ui/ScenePortal";
 import { SpecimenPanel } from "@/components/ui/SpecimenPanel";
+import { WalkPad } from "@/components/ui/WalkPad";
 import { useFocus } from "@/lib/garden/focus";
 import { themeLabel } from "@/data/labels";
 import { THEMES } from "@/data/themes";
@@ -102,14 +103,14 @@ export function ExperienceRoot() {
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [graphicsOpen, setGraphicsOpen] = useState(false);
   const [walking, setWalking] = useState(false);
-  /** caminhar pede teclado: depende do tipo de ponteiro, nao da largura da janela */
-  const [canWalk, setCanWalk] = useState(false);
+  /** em tela de toque quem caminha usa botoes: depende do ponteiro, nao da largura */
+  const [touchScreen, setTouchScreen] = useState(false);
   useEffect(() => {
-    const touch = window.matchMedia("(pointer: coarse)");
-    const update = () => setCanWalk(!touch.matches);
+    const coarse = window.matchMedia("(pointer: coarse)");
+    const update = () => setTouchScreen(coarse.matches);
     update();
-    touch.addEventListener("change", update);
-    return () => touch.removeEventListener("change", update);
+    coarse.addEventListener("change", update);
+    return () => coarse.removeEventListener("change", update);
   }, []);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
   /** ambiente visual: Manhã, Dia, Tarde, Noite */
@@ -326,14 +327,14 @@ export function ExperienceRoot() {
         setPanelOpen(false);
       }
       const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [role="dialog"]');
-      if (event.code === "KeyC" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && canWalk) {
+      if (event.code === "KeyC" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing) {
         setWalking((value) => !value);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canWalk, favoritesOpen, graphicsOpen, panelOpen, setPanelOpen]);
+  }, [favoritesOpen, graphicsOpen, panelOpen, setPanelOpen]);
 
   // a lupa da arvore central devolve a orbita, onde se colhe a mensagem
   useEffect(() => {
@@ -562,7 +563,7 @@ export function ExperienceRoot() {
             sensoryMode={sensoryMode}
             emotionalProfile={emotionalProfile}
             introActive={introLocked}
-            walking={walking && canWalk}
+            walking={walking}
             messageOpen={panelOpen}
             quoteMappingKey={themeFilter}
             leafStyles={leafStyles}
@@ -684,9 +685,10 @@ export function ExperienceRoot() {
 
       <FrameCounter />
       <ScenePortal />
-      {walking && canWalk && !panelOpen ? <SpecimenPanel /> : null}
+      {walking && !panelOpen ? <SpecimenPanel /> : null}
+      {walking && touchScreen && barVisible && !graphicsOpen && !favoritesOpen ? <WalkPad /> : null}
 
-      {barVisible && !graphicsOpen && canWalk ? (
+      {barVisible && !graphicsOpen ? (
         <button
           type="button"
           onClick={(event) => {
@@ -694,7 +696,13 @@ export function ExperienceRoot() {
             setWalking((value) => !value);
           }}
           aria-pressed={walking}
-          title={walking ? "WASD ou setas para andar, arraste para olhar (C)" : "Caminhar pelo jardim (C)"}
+          title={
+            !walking
+              ? "Caminhar pelo jardim"
+              : touchScreen
+                ? "Segure as setas para andar, arraste para olhar"
+                : "WASD ou setas para andar, arraste para olhar (C)"
+          }
           aria-label={walking ? "Voltar à órbita" : "Caminhar"}
           className="hud-panel fixed right-14 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-9 w-9 items-center justify-center !rounded-full text-[#E7EEF7]"
         >

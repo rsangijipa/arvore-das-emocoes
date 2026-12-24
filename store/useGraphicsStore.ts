@@ -60,6 +60,8 @@ type GraphicsState = {
   settings: GraphicsSettings;
   /** perfil em uso no modo automatico; cai se a maquina nao acompanhar */
   autoProfile: QualityProfile;
+  /** telefone ou tablet: o automatico poupa mais */
+  handheld: boolean;
   /** le o disco e a placa; precisa rodar antes de a cena montar */
   load: () => void;
   update: (patch: Partial<GraphicsSettings>) => void;
@@ -69,6 +71,7 @@ type GraphicsState = {
 export const useGraphicsStore = create<GraphicsState>((set, get) => ({
   settings: DEFAULTS,
   autoProfile: "medium",
+  handheld: false,
   load: () => {
     let raw: string | null = null;
     try {
@@ -79,7 +82,7 @@ export const useGraphicsStore = create<GraphicsState>((set, get) => ({
     const settings = parseSettings(raw);
     const pinned = readPinnedProfile();
     // o perfil da URL vale para esta visita e nao apaga o que a pessoa escolheu
-    set({ settings: pinned ? { ...settings, mode: pinned } : settings, autoProfile: detectProfile() });
+    set({ settings: pinned ? { ...settings, mode: pinned } : settings, autoProfile: detectProfile(), handheld: window.matchMedia("(pointer: coarse)").matches });
   },
   update: (patch) => {
     const settings = { ...get().settings, ...patch };

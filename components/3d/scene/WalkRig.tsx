@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 
-import { createKeyState } from "@/lib/garden/keys";
+import { createKeyState, mergeInput, padKeys } from "@/lib/garden/keys";
 import { EYE_HEIGHT, floorHeight, stepWalk } from "@/lib/garden/walk";
 import { WALKER, walkerPose, zoomFov } from "@/lib/garden/walker";
 
@@ -33,20 +33,24 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
       keys.down(event.code);
     };
     const onUp = (event: KeyboardEvent) => keys.up(event.code);
-    const release = () => keys.clear();
+    const release = () => {
+      keys.clear();
+      padKeys.clear();
+    };
 
-    let last: { x: number; y: number } | null = null;
+    // o olhar segue um dedo so: o outro pode estar nos botoes de direcao
+    let last: { id: number; x: number; y: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
-      last = { x: event.clientX, y: event.clientY };
+      last ??= { id: event.pointerId, x: event.clientX, y: event.clientY };
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!last || event.buttons === 0) return;
+      if (!last || event.pointerId !== last.id || event.buttons === 0) return;
       walkerPose.yaw -= (event.clientX - last.x) * 0.004;
       walkerPose.pitch = THREE.MathUtils.clamp(walkerPose.pitch - (event.clientY - last.y) * 0.004, -MAX_PITCH, MAX_PITCH);
-      last = { x: event.clientX, y: event.clientY };
+      last = { id: last.id, x: event.clientX, y: event.clientY };
     };
-    const onPointerUp = () => {
-      last = null;
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerId === last?.id) last = null;
     };
 
     const onWheel = (event: WheelEvent) => {
@@ -55,6 +59,9 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
       camera.updateProjectionMatrix();
     };
 
+    // sem isto, arrastar o dedo rolaria a pagina em vez de virar o olhar
+    const touchAction = canvas.style.touchAction;
+    canvas.style.touchAction = "none";
     canvas.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onDown);
     window.addEventListener("keyup", onUp);
@@ -63,7 +70,9 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     return () => {
+      canvas.style.touchAction = touchAction;
       canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
@@ -72,7 +81,8 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
-      keys.clear();
+      window.removeEventListener("pointercancel", onPointerUp);
+      release();
     };
   }, [camera, canvas, keys]);
 
@@ -87,7 +97,7 @@ export function WalkRig({ reduceMotion, still }: { reduceMotion: boolean; still:
   }, [camera]);
 
   useFrame((_, delta) => {
-    const next = stepWalk(walkerPose, keys.read(), delta);
+    const next = stepWalk(walkerPose, mergeInput(keys.read(), padKeys.read()), delta);
     stride.travelled += Math.hypot(next.x - walkerPose.x, next.z - walkerPose.z);
     walkerPose.x = next.x;
     walkerPose.z = next.z;

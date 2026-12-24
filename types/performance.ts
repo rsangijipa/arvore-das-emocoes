@@ -28,7 +28,7 @@ export type QualityConfig = {
   // ------------------------------------------------------------------- luz
   shadowMapSize: 1024 | 2048 | 4096;
   /** quadros entre atualizacoes da sombra (0 = so quando o sol muda) */
-  shadowInterval: 0 | 1 | 2;
+  shadowInterval: 0 | 1 | 2 | 3;
 
   // -------------------------------------------------------------- ambiente
   /** lado das texturas PBR assadas na GPU */

@@ -285,3 +285,14 @@ button:active:not(:disabled),
   background: #f2efe8;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
 }
+
+/*
+ * Em tela de toque o desfoque sobre a cena 3D custa um passe de GPU por painel a
+ * cada quadro, e o fundo ja e quase opaco: a diferenca mal aparece.
+ */
+@media (pointer: coarse) {
+  .hud-panel,
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+  }
+}

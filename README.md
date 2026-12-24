@@ -28,6 +28,8 @@ Tudo o que aparece é gerado em tempo real: nenhum modelo, foto ou textura é ba
 
 `lib/theme/scene-tokens.ts` define `ultra`, `high`, `medium` e `safe`. No modo automático a cena parte da placa de vídeo encontrada (`lib/graphics/gpuInfo.ts`) e mede o próprio desempenho: primeiro reduz a resolução, depois o perfil.
 
+Em telefone e tablet, o modo automático ainda reduz a resolução a no máximo 1,5x, limita a 60 quadros, usa sombra de 1024, atualiza sombra e reflexo com menos frequência, planta menos capim e desliga o desfoque dos painéis (`trimForPhone`). A copa não muda, e quem escolhe um perfil no menu recebe o perfil inteiro.
+
 O botão **Gráficos**, no canto superior direito, abre o menu de desempenho:
 
 - **Na hora**: resolução da cena (50% a 150%), limite de quadros (livre, 120, 60 ou 30), contador de FPS e tela cheia.
@@ -68,7 +70,7 @@ Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos)
 
 ## Jardim
 
-No computador (mouse e teclado), o botão **Caminhar** ou a tecla `C` troca a órbita pela primeira pessoa: `WASD` ou setas andam, `Shift` apressa, arrastar olha em volta, `Esc` volta. O clique continua abrindo as folhas.
+O botão **Caminhar** (ou a tecla `C`) troca a órbita pela primeira pessoa. No computador, `WASD` ou setas andam, `Shift` apressa e `Esc` volta. No celular, segure as setas na tela para andar e toque no botão **Caminhar** de novo para voltar. Nos dois, arrastar olha em volta. O clique continua abrindo as folhas.
 
 À beira do lago há três canteiros (rosas, hibiscos e orquídeas), definidos em `lib/garden/beds.ts`. Grama e flores se dobram à passagem, e pétalas se soltam dos canteiros. Um clique no lago abre anéis na água. Perto de uma planta aparece uma lupa, que aproxima a câmera e mostra as vistas e animações dela; a versão detalhada só é carregada de perto. A oeste da árvore, um caminho leva à estufa das borboletas; na margem do lago há um tablado sobre o poço dos peixes. A roda do mouse dá zoom, e perto do tronco o botão "Colher mensagem" volta à órbita. `npm test` roda os testes da lógica do jardim.
 
