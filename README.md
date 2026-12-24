@@ -66,6 +66,12 @@ Os vagalumes pulsam devagar e fora de sincronia (um pulso a cada 5 a 9 segundos)
 - Autenticação anônima (`signInAnonymously`); o UID vai no `Authorization: Bearer <ID token>` e o servidor valida com `verifyIdToken` — o dono das favoritas é sempre o UID do token, nunca um id enviado pelo cliente.
 - Favoritos persistidos em nuvem na colecao `user_favorites` e espelhados localmente para resiliencia offline.
 
+## Jardim
+
+No computador (mouse e teclado), o botão **Caminhar** ou a tecla `C` troca a órbita pela primeira pessoa: `WASD` ou setas andam, `Shift` apressa, arrastar olha em volta, `Esc` volta. O clique continua abrindo as folhas.
+
+À beira do lago há três canteiros (rosas, hibiscos e orquídeas), definidos em `lib/garden/beds.ts`. Grama e flores se dobram à passagem, e pétalas se soltam dos canteiros. `npm test` roda os testes da lógica do jardim.
+
 ## Programa para Windows
 
 `desktop/` embrulha o site exportado num executável (Electron) que funciona sem internet e pede a placa de vídeo dedicada.
