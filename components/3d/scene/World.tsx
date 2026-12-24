@@ -16,6 +16,7 @@ import { Horizon } from "@/components/3d/Horizon";
 import { Lake } from "@/components/3d/Lake";
 import { Meadow } from "@/components/3d/Meadow";
 import { NearGrass } from "@/components/3d/NearGrass";
+import { Petals } from "@/components/3d/Petals";
 import { MessageLeaves } from "@/components/3d/MessageLeaves";
 import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
 import { Lighting } from "@/components/3d/scene/Lighting";
@@ -236,6 +237,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
       ) : null}
       {has(9) && animate ? (
         <>
+          <Petals count={some(quality.petals)} seed={seed} />
           <Fauna
             birds={some(quality.birds)}
             butterflies={some(quality.butterflies)}

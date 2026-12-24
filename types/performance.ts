@@ -70,6 +70,8 @@ export type QualityConfig = {
   birds: number;
   butterflies: number;
   fireflies: number;
+  /** petalas soltas sobre os canteiros */
+  petals: number;
 };
 
 /** partes da cena que a pessoa pode ajustar uma a uma */

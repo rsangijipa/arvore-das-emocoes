@@ -46,6 +46,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     birds: 12,
     butterflies: 7,
     fireflies: 170,
+    petals: 160,
   },
   high: {
     dpr: 2,
@@ -84,6 +85,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     birds: 9,
     butterflies: 5,
     fireflies: 130,
+    petals: 110,
   },
   medium: {
     dpr: 1.75,
@@ -122,6 +124,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     birds: 6,
     butterflies: 3,
     fireflies: 84,
+    petals: 60,
   },
   safe: {
     dpr: 1.25,
@@ -160,6 +163,7 @@ export const SCENE_QUALITY_CONFIGS: Record<QualityProfile, QualityConfig> = {
     birds: 3,
     butterflies: 2,
     fireflies: 48,
+    petals: 20,
   },
 };
 
@@ -173,7 +177,7 @@ const DIAL_FIELDS: Record<GraphicsDial, ReadonlyArray<keyof QualityConfig>> = {
   water: ["water"],
   sky: ["clouds"],
   effects: ["postprocessing", "occlusion", "sunShafts"],
-  life: ["windParticles", "seeds", "birds", "butterflies", "fireflies"],
+  life: ["windParticles", "seeds", "birds", "butterflies", "fireflies", "petals"],
 };
 
 export const GRAPHICS_DIALS = Object.keys(DIAL_FIELDS) as GraphicsDial[];
