@@ -170,6 +170,16 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
           vec3 ground = tint * mix(relief, vec3(1.0), 0.25 + farBlend * 0.45) * (0.86 + 0.14 * farBlend);
           vec2 tilt = (texture2D(uSlope, xz * 0.42).rg * 2.0 - 1.0) * 0.9 * (1.0 - farBlend * 0.75);
 
+          // de perto: uma segunda escala de relva e terra, para o chao nao virar mancha
+          float nearBlend = 1.0 - smoothstep(5.0, 8.0, eyeDistance);
+          if (nearBlend > 0.0) {
+            vec4 fineBlades = texture2D(uMeadow, turned * 1.9);
+            vec4 fineSoil = texture2D(uSoil, xz * 1.9);
+            float grain = fineBlades.g / 0.142;
+            ground *= mix(1.0, clamp(0.45 + 0.55 * grain, 0.55, 1.6) * (0.82 + 0.36 * fineSoil.a), nearBlend);
+            tilt += (texture2D(uSlope, turned * 1.9).rg * 2.0 - 1.0) * 0.6 * nearBlend;
+          }
+
           // meio do campo: moitas e depressoes que a textura ja nao mostra a essa distancia
           float midField = smoothstep(9.0, 26.0, eyeDistance) * (1.0 - smoothstep(0.35, 1.1, pixel));
           if (midField > 0.01) {
@@ -281,7 +291,7 @@ export function Terrain({ surfaces, terrain, receiveShadow, crownRadius }: Terra
         );
     };
     mat.defines = { ...mat.defines, CRAG_OCTAVES: terrain.crag };
-    mat.customProgramCacheKey = () => "terrain-v10";
+    mat.customProgramCacheKey = () => "terrain-v11";
     return mat;
   }, [surfaces, terrain.crag, uniforms]);
 

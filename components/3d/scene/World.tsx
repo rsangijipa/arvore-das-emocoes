@@ -15,6 +15,7 @@ import { GroundCover } from "@/components/3d/GroundCover";
 import { Horizon } from "@/components/3d/Horizon";
 import { Lake } from "@/components/3d/Lake";
 import { Meadow } from "@/components/3d/Meadow";
+import { NearGrass } from "@/components/3d/NearGrass";
 import { MessageLeaves } from "@/components/3d/MessageLeaves";
 import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
 import { Lighting } from "@/components/3d/scene/Lighting";
@@ -212,6 +213,9 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
         />
       ) : null}
       {has(4) ? <GardenBeds count={quality.garden} seed={seed} breeze={breeze} /> : null}
+      {has(4) && props.walking && !introActive && quality.nearGrass > 0 ? (
+        <NearGrass count={quality.nearGrass} blades={quality.grass.blades} seed={seed} breeze={breeze} />
+      ) : null}
       {has(5) ? (
         <>
           <Shore reeds={quality.reeds} lilies={quality.lilies} breeze={breeze} animate={animate} />

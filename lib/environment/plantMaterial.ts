@@ -25,6 +25,8 @@ export type PlantUniforms = {
   uInner: { value: number };
   /** (x, z, raio) de quem caminha; raio 0 = ninguem */
   uWalker: { value: THREE.Vector3 };
+  /** 1 = o alcance e medido a partir de quem caminha, nao do tronco */
+  uFollow: { value: number };
 };
 
 const VERTEX_PARS = /* glsl */ `
@@ -34,6 +36,7 @@ uniform float uGust;
 uniform float uReach;
 uniform float uInner;
 uniform vec3 uWalker;
+uniform float uFollow;
 varying vec3 vPlantColor;
 varying float vPlantLift;
 ${WIND_GUST_GLSL}
@@ -44,7 +47,7 @@ vec3 plantRoot = instanceMatrix[3].xyz;
 float plantHeight = max(transformed.y, 0.0);
 
 // some aos poucos na borda do campo: ninguem ve onde o capim termina
-float plantRange = length(plantRoot.xz) + (fract(aPlant.x * 7.3) - 0.5) * uReach * 0.3;
+float plantRange = length(plantRoot.xz - uWalker.xy * uFollow) + (fract(aPlant.x * 7.3) - 0.5) * uReach * 0.3;
 float plantEdge = 1.0 - smoothstep(uReach * 0.72, uReach, plantRange);
 plantEdge *= uInner > 0.0 ? smoothstep(uInner * 0.6, uInner * 0.95, length(plantRoot.xz)) : 1.0;
 transformed *= plantEdge;
@@ -71,7 +74,7 @@ vPlantLift = plantHeight;
 `;
 
 export function createPlantMaterial(options: { meadow: boolean; glow: THREE.ColorRepresentation; roughness: number }) {
-  const uniforms: PlantUniforms = { uTime: { value: 0 }, uGust: { value: 0 }, uReach: { value: 20 }, uInner: { value: 0 }, uWalker: WALKER.uWalker };
+  const uniforms: PlantUniforms = { uTime: { value: 0 }, uGust: { value: 0 }, uReach: { value: 20 }, uInner: { value: 0 }, uWalker: WALKER.uWalker, uFollow: { value: 0 } };
   const glow = new THREE.Color(options.glow);
   const material = new THREE.MeshStandardMaterial({
     color: "#ffffff",

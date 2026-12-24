@@ -48,6 +48,8 @@ export type QualityConfig = {
   flowers: number;
   /** plantas em cada canteiro do jardim */
   garden: number;
+  /** touceiras miudas em volta de quem caminha */
+  nearGrass: number;
   rocks: number;
   shrubs: number;
   /** samambaias na sombra da arvore e em volta do tronco caido */
