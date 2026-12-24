@@ -8,6 +8,8 @@ import { useGpuResource } from "@/hooks/useGpuResource";
 import { createLakeMaterial } from "@/lib/environment/lakeMaterial";
 import { buildLakeGeometry, WATER_LEVEL } from "@/lib/environment/terrain";
 import { WaterReflection } from "@/lib/environment/waterReflection";
+import { useFocus } from "@/lib/garden/focus";
+import { specimenById } from "@/lib/garden/specimens";
 import { createTouches } from "@/lib/garden/touches";
 import type { QualityConfig } from "@/types/performance";
 
@@ -21,6 +23,7 @@ export function Lake({ water, animate }: LakeProps) {
   const { width, interval } = water;
   const reflection = useGpuResource(useCallback(() => new WaterReflection(width, WATER_LEVEL), [width]));
   const frameRef = useRef(0);
+  const rippleRef = useRef(useFocus.getState().pulses.ripple);
   const view = useMemo(() => ({ frustum: new THREE.Frustum(), matrix: new THREE.Matrix4() }), []);
 
   useEffect(
@@ -33,6 +36,13 @@ export function Lake({ water, animate }: LakeProps) {
 
   useFrame(({ gl, scene, camera, clock }) => {
     if (animate) material.uniforms.uTime.value = clock.elapsedTime;
+    // o botao "Tocar a agua" da lupa faz o mesmo que um clique no lago
+    const { ripple } = useFocus.getState().pulses;
+    if (ripple !== rippleRef.current) {
+      rippleRef.current = ripple;
+      const pad = specimenById("vitorias")!;
+      touches.add(pad.x, pad.z, material.uniforms.uTime.value);
+    }
     if (!reflection || !geometry.boundingSphere) return;
 
     // de costas para o lago nao ha o que refletir

@@ -1,7 +1,7 @@
 "use client";
 
-import { useFocus } from "@/lib/garden/focus";
-import { specimenById, type ViewId } from "@/lib/garden/specimens";
+import { useFocus, type Toggle } from "@/lib/garden/focus";
+import { ACTION_LABELS, specimenById, type ViewId } from "@/lib/garden/specimens";
 
 const VIEWS: [ViewId, string][] = [
   ["front", "Frente"],
@@ -10,9 +10,11 @@ const VIEWS: [ViewId, string][] = [
   ["top", "De cima"],
 ];
 
+const ON: Record<Toggle, true> = { rain: true, breeze: true, dew: true, pollen: true, pollinate: true };
+
 /** botoes da planta aberta pela lupa: vistas e as animacoes que ela tem */
 export function SpecimenPanel() {
-  const { focus, view, rain, breeze, setView, toggle, tap, close } = useFocus();
+  const { focus, view, on, setView, run, close } = useFocus();
   const specimen = specimenById(focus);
   if (!specimen) return null;
 
@@ -37,9 +39,10 @@ export function SpecimenPanel() {
       <p className="text-sm font-semibold">{specimen.name}</p>
       <div className="flex flex-wrap justify-center gap-2">{VIEWS.map(([id, label]) => button(label, () => setView(id), view === id))}</div>
       <div className="flex flex-wrap justify-center gap-2">
-        {specimen.actions.includes("rain") ? button("Chuva", () => toggle("rain"), rain) : null}
-        {specimen.actions.includes("tap") ? button("Tocar folha", tap) : null}
-        {specimen.actions.includes("breeze") ? button("Vento forte", () => toggle("breeze"), breeze) : null}
+        {specimen.actions.map((id) =>
+          // so as animacoes continuas ficam marcadas como ligadas
+          button(ACTION_LABELS[id], () => run(id), id in ON ? Boolean(on[id as Toggle]) : undefined),
+        )}
         {button("Fechar", close)}
       </div>
     </div>

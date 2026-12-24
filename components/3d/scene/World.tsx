@@ -6,6 +6,7 @@ import * as THREE from "three";
 
 import { AirLife } from "@/components/3d/AirLife";
 import { Cordyline } from "@/components/3d/Cordyline";
+import { SpecimenEffects } from "@/components/3d/SpecimenEffects";
 import { SpecimenLens } from "@/components/3d/SpecimenLens";
 import { FocusRig } from "@/components/3d/scene/FocusRig";
 import { useFocus } from "@/lib/garden/focus";
@@ -221,6 +222,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
       {has(4) ? <GardenBeds count={quality.garden} seed={seed} breeze={breeze} /> : null}
       {has(4) ? <Cordyline breeze={breeze} /> : null}
       {props.walking && !introActive && complete ? <SpecimenLens /> : null}
+      {focused ? <SpecimenEffects count={quality.garden} seed={seed} /> : null}
       {has(4) && props.walking && !introActive && quality.nearGrass > 0 ? (
         <NearGrass count={quality.nearGrass} blades={quality.grass.blades} seed={seed} breeze={breeze} />
       ) : null}

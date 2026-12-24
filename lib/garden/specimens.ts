@@ -5,7 +5,30 @@ import { scatterVictorias } from "@/lib/garden/victoria";
 /** O que pode ser visto de perto com a lupa. */
 
 export type ViewId = "front" | "side" | "close" | "top";
-export type ActionId = "rain" | "tap" | "breeze";
+export type ActionId =
+  | "rain" | "tap" | "breeze" | "dew" | "pollen" | "pollinate" | "bloom" | "mist" | "dry" | "ripple";
+
+export const ACTION_LABELS: Record<ActionId, string> = {
+  rain: "Chuva",
+  tap: "Tocar folha",
+  breeze: "Brisa",
+  dew: "Orvalho",
+  pollen: "Pólen",
+  pollinate: "Polinização",
+  bloom: "Florescer",
+  mist: "Borrifar",
+  dry: "Secar",
+  ripple: "Tocar a água",
+};
+
+/** os controles de cada cena original que fazem sentido dentro do jardim */
+const BED_ACTIONS: Record<string, ActionId[]> = {
+  rosas: ["breeze", "dew", "pollen", "bloom"],
+  hibiscos: ["breeze", "pollinate", "pollen", "bloom"],
+  orquideas: ["mist", "dry", "bloom"],
+  cosmos: ["breeze", "dew", "pollen"],
+  suculentas: ["mist", "dry"],
+};
 export type Specimen = {
   id: string;
   name: string;
@@ -37,10 +60,10 @@ export const SPECIMENS: readonly Specimen[] = [
     z: bed.z,
     height: BED_NAMES[bed.id][1],
     radius: bed.radius,
-    actions: ["breeze"] as ActionId[],
+    actions: BED_ACTIONS[bed.id],
   })),
   // na agua: quem caminha so chega ate a margem, por isso o alcance maior
-  { id: "vitorias", name: "Vitórias-régias", x: pad.x, z: pad.z, height: 0.1, radius: 3.5, actions: [] },
+  { id: "vitorias", name: "Vitórias-régias", x: pad.x, z: pad.z, height: 0.1, radius: 3.5, actions: ["ripple", "rain"] },
 ];
 
 export const specimenById = (id: string | null) => SPECIMENS.find((specimen) => specimen.id === id);

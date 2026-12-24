@@ -6,8 +6,9 @@ import { terrainHeight } from "@/lib/environment/terrain";
 import { bedAt, BEDS } from "@/lib/garden/beds";
 import { createCordyline } from "@/lib/garden/cordyline";
 import { createGardenFlower } from "@/lib/garden/flowerGeometry";
+import { flowerPoints, growth } from "@/lib/garden/effects";
 import { useFocus } from "@/lib/garden/focus";
-import { detailLevel, nearestSpecimen, SPECIMENS, specimenById, viewPose } from "@/lib/garden/specimens";
+import { ACTION_LABELS, detailLevel, nearestSpecimen, SPECIMENS, specimenById, viewPose } from "@/lib/garden/specimens";
 import { canStand, CLEARING_RADIUS } from "@/lib/garden/walk";
 
 test("todo canteiro e a cordyline tem lupa", () => {
@@ -49,12 +50,12 @@ test("cada vista olha para a planta, acima do chao", () => {
 });
 
 test("fechar a lupa desliga chuva e vento", () => {
-  const { open, toggle, close } = useFocus.getState();
+  const { open, run, close } = useFocus.getState();
   open("cordyline");
-  toggle("rain");
-  expect(useFocus.getState().rain).toBe(true);
+  run("rain");
+  expect(useFocus.getState().on.rain).toBe(true);
   close();
-  expect(useFocus.getState()).toMatchObject({ focus: null, rain: false, breeze: false });
+  expect(useFocus.getState()).toMatchObject({ focus: null, on: {} });
 });
 
 test("cordyline de longe e bem mais leve que de perto, sem gotas", () => {
@@ -84,4 +85,42 @@ test("cada lupa pode ser alcancada a pe", () => {
         reached = canStand(x, z) && nearestSpecimen(x, z)?.id === specimen.id;
     expect(reached, specimen.id).toBe(true);
   }
+});
+
+test("cada planta traz os botoes da propria cena", () => {
+  const labels = (id: string) => specimenById(id)!.actions.map((action) => ACTION_LABELS[action]);
+  expect(labels("rosas")).toEqual(["Brisa", "Orvalho", "Pólen", "Florescer"]);
+  expect(labels("hibiscos")).toEqual(["Brisa", "Polinização", "Pólen", "Florescer"]);
+  expect(labels("orquideas")).toEqual(["Borrifar", "Secar", "Florescer"]);
+  expect(labels("cosmos")).toEqual(["Brisa", "Orvalho", "Pólen"]);
+  expect(labels("suculentas")).toEqual(["Borrifar", "Secar"]);
+  expect(labels("vitorias")).toEqual(["Tocar a água", "Chuva"]);
+});
+
+test("borrifar deixa gotas e secar tira", () => {
+  const { open, run, close } = useFocus.getState();
+  open("suculentas");
+  run("mist");
+  expect(useFocus.getState().on.dew).toBe(true);
+  expect(useFocus.getState().pulses.mist).toBeGreaterThan(0);
+  run("dry");
+  expect(useFocus.getState().on.dew).toBe(false);
+  close();
+});
+
+test("as gotas caem sobre as plantas do canteiro", () => {
+  for (const bed of BEDS) {
+    const points = flowerPoints(bed, 65, 7, 120);
+    expect(points).toHaveLength(120);
+    for (const p of points) {
+      expect(Math.hypot(p.x - bed.x, p.z - bed.z)).toBeLessThan(bed.radius + 0.4);
+      expect(p.y).toBeGreaterThan(terrainHeight(p.x, p.z) - 0.02);
+    }
+  }
+});
+
+test("florescer comeca em botao e termina inteiro", () => {
+  expect(growth(0)).toBeCloseTo(0.25);
+  expect(growth(2)).toBeGreaterThan(growth(1));
+  expect(growth(9)).toBe(1);
 });

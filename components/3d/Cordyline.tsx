@@ -72,7 +72,7 @@ function buildHigh(leafMaterial: THREE.Material, dropMaterial: THREE.Material) {
   return group;
 }
 
-function createRain() {
+export function createRain() {
   const random = createRandom(9901);
   const seeds = new Float32Array(RAIN_DROPS * 2 * 4);
   for (let i = 0; i < RAIN_DROPS; i += 1) {
@@ -109,7 +109,7 @@ export function Cordyline({ breeze }: { breeze: number }) {
     const water = new THREE.MeshPhysicalMaterial({ color: "#dfeee8", roughness: 0.03, clearcoat: 1, transparent: true, opacity: 0.45, envMapIntensity: 2 });
     swaying(leaf, uniforms);
     swaying(water, uniforms);
-    return { uniforms, leaf, water, tappedAt: -100, taps: useFocus.getState().taps };
+    return { uniforms, leaf, water, tappedAt: -100, taps: useFocus.getState().pulses.tap };
   });
 
   const scene = useMemo(() => {
@@ -142,7 +142,9 @@ export function Cordyline({ breeze }: { breeze: number }) {
 
   useFrame(({ camera, clock }) => {
     const time = clock.elapsedTime;
-    const { rain, taps } = useFocus.getState();
+    const { focus, on, pulses } = useFocus.getState();
+    const rain = focus === "cordyline" && Boolean(on.rain);
+    const taps = pulses.tap;
     if (taps !== kit.taps) {
       kit.taps = taps;
       kit.tappedAt = time;
