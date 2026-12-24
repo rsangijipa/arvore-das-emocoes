@@ -18,6 +18,7 @@ import { MessageLeaves } from "@/components/3d/MessageLeaves";
 import { CameraRig, type Framing } from "@/components/3d/scene/CameraRig";
 import { Lighting } from "@/components/3d/scene/Lighting";
 import { useLeafFlow } from "@/components/3d/scene/useLeafFlow";
+import { WalkRig } from "@/components/3d/scene/WalkRig";
 import type { TreeSceneProps } from "@/components/3d/scene/types";
 import { Shore } from "@/components/3d/Shore";
 import { Sky } from "@/components/3d/Sky";
@@ -307,7 +308,10 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
         onReturned={flow.handleReturned}
       />
 
-      <CameraRig
+      {props.walking && !introActive ? (
+        <WalkRig reduceMotion={reduceMotion} still={still} />
+      ) : (
+        <CameraRig
         seed={seed}
         framing={framing}
         introActive={introActive}
@@ -315,7 +319,8 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
         reduceMotion={reduceMotion}
         still={still}
         isMobile={isMobile}
-      />
+        />
+      )}
     </>
   );
 }

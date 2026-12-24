@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Gauge } from "lucide-react";
+import { Footprints, Gauge } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -98,6 +98,7 @@ export function ExperienceRoot() {
   const [introLocked, setIntroLocked] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [graphicsOpen, setGraphicsOpen] = useState(false);
+  const [walking, setWalking] = useState(false);
   const [favoriteFeedback, setFavoriteFeedback] = useState<string | null>(null);
   /** ambiente visual: Manhã, Dia, Tarde, Noite */
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>(() => {
@@ -303,15 +304,21 @@ export function ExperienceRoot() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // primeiro fecha o que estiver aberto; so depois sai da caminhada
+        if (!favoritesOpen && !graphicsOpen && !panelOpen) setWalking(false);
         setFavoritesOpen(false);
         setGraphicsOpen(false);
         setPanelOpen(false);
+      }
+      const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [role="dialog"]');
+      if (event.code === "KeyC" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing && !isMobile) {
+        setWalking((value) => !value);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setPanelOpen]);
+  }, [favoritesOpen, graphicsOpen, isMobile, panelOpen, setPanelOpen]);
 
   // ------------------------------------------------- fluxo da folha-mensagem
   const requestRandomLeaf = useCallback(() => {
@@ -528,6 +535,7 @@ export function ExperienceRoot() {
             sensoryMode={sensoryMode}
             emotionalProfile={emotionalProfile}
             introActive={introLocked}
+            walking={walking && !isMobile}
             messageOpen={panelOpen}
             quoteMappingKey={themeFilter}
             leafStyles={leafStyles}
@@ -648,6 +656,21 @@ export function ExperienceRoot() {
       ) : null}
 
       <FrameCounter />
+      {barVisible && !graphicsOpen && !isMobile ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.blur();
+            setWalking((value) => !value);
+          }}
+          aria-pressed={walking}
+          title={walking ? "WASD ou setas para andar, arraste para olhar (C)" : "Caminhar pelo jardim (C)"}
+          className="hud-panel fixed right-32 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 items-center gap-2 !rounded-full px-3.5 text-[13px] font-medium text-[#E7EEF7] sm:right-36"
+        >
+          <Footprints className="h-[18px] w-[18px]" aria-hidden />
+          {walking ? "Voltar à órbita" : "Caminhar"}
+        </button>
+      ) : null}
       {barVisible && !graphicsOpen ? (
         <button
           type="button"

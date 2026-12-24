@@ -15,6 +15,8 @@ export type TreeSceneProps = {
   reduceMotion: boolean;
   sensoryMode: SensoryMode;
   emotionalProfile: EmotionalSceneProfile;
+  /** camera em primeira pessoa no lugar da orbita */
+  walking: boolean;
   introActive: boolean;
   /** o painel de mensagem esta aberto; quando vira false a folha volta */
   messageOpen: boolean;
