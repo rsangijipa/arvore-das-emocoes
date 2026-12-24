@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { ActionId, ViewId } from "@/lib/garden/specimens";
 
 /** Estado da lupa: o que esta perto, o que esta aberto e as animacoes ligadas. */
-export const TOGGLES = ["rain", "breeze", "dew", "pollen", "pollinate", "lure", "slow", "lamp", "act"] as const;
+export const TOGGLES = ["rain", "breeze", "dew", "pollen", "pollinate", "lure", "slow", "lamp"] as const;
 export type Toggle = (typeof TOGGLES)[number];
 /** acoes de um disparo: a cena reage a cada mudanca do contador */
 export const PULSES = ["tap", "bloom", "mist", "ripple", "feed", "glow", "metamorphosis", "flock"] as const;
@@ -15,6 +15,10 @@ type FocusState = {
   view: ViewId;
   on: Partial<Record<Toggle, boolean>>;
   pulses: Record<Pulse, number>;
+  /** cena original aberta por cima do jardim */
+  portal: string | null;
+  enter: (scene: string) => void;
+  leave: () => void;
   setNear: (id: string | null) => void;
   open: (id: string) => void;
   close: () => void;
@@ -28,6 +32,9 @@ export const useFocus = create<FocusState>((set) => ({
   view: "front",
   on: {},
   pulses: Object.fromEntries(PULSES.map((id) => [id, 0])) as Record<Pulse, number>,
+  portal: null,
+  enter: (portal) => set({ portal }),
+  leave: () => set({ portal: null }),
   setNear: (near) => set({ near }),
   open: (focus) => set({ focus, view: "front", on: {} }),
   close: () => set({ focus: null, on: {} }),

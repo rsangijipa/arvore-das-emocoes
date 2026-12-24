@@ -1,0 +1,2872 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Árvore Fractal Viva — Estúdio Generativo 3D</title>
+  <meta name="description" content="Árvore Fractal Viva (Cenas 3D): Cultivando Árvore Fractal Viva...">
+  <script src="/Sistema/shared/vendor/tailwind-3.4.17/tailwind.js"></script>
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <script src="/Sistema/shared/vendor/lucide-0.460.0/lucide.min.js"></script>
+  <style>
+    @import url('/Sistema/shared/vendor/fonts/cbd8e9162087.css');
+
+    :root {
+      --panel-bg: rgba(13, 18, 24, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.11);
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, 0.16);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b1016;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .theme-light .glass {
+      background: rgba(248, 244, 236, 0.84);
+      border-color: rgba(45, 38, 30, 0.14);
+      color: #1f2421;
+      box-shadow: 0 12px 32px rgba(60, 48, 32, 0.14);
+    }
+    .theme-light .text-muted-dyn { color: #5c574f !important; }
+    .theme-light .chip-bg { background: rgba(45, 38, 30, 0.07) !important; border-color: rgba(45, 38, 30, 0.12) !important; color: #26231f !important; }
+    .theme-light .chip-bg:hover { background: rgba(45, 38, 30, 0.13) !important; }
+    .theme-light input[type="text"] { background: rgba(255, 255, 255, 0.72) !important; color: #1f2421 !important; border-color: rgba(45, 38, 30, 0.18) !important; }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Scrollbar */
+    .studio-scroll::-webkit-scrollbar { width: 5px; }
+    .studio-scroll::-webkit-scrollbar-track { background: transparent; }
+    .studio-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    .ui-transition {
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.immersive-mode .hud-hideable {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateY(10px);
+    }
+    body.immersive-mode #studio-drawer {
+      transform: translateX(115%) !important;
+    }
+
+    .style-card.active {
+      border-color: var(--accent) !important;
+      background: var(--accent-soft) !important;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .pulse-dot { animation: pulseDot 2s infinite ease-in-out; }
+
+    @media (max-width: 768px) {
+      #studio-drawer {
+        width: calc(100vw - 1.5rem) !important;
+        max-height: 58vh !important;
+        top: auto !important;
+        bottom: 5.2rem !important;
+        right: 0.75rem !important;
+      }
+      #studio-drawer.drawer-closed {
+        transform: translateY(125%) !important;
+      }
+    }
+    @media (min-width: 769px) {
+      #studio-drawer.drawer-closed {
+        transform: translateX(115%) !important;
+      }
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <!-- WebGL Viewport -->
+  <div id="canvas-container" aria-label="Cena 3D interativa da Árvore Fractal Viva"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#090d12] transition-opacity duration-500">
+    <div class="w-12 h-12 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 flex items-center justify-center mb-4">
+      <i data-lucide="trees" class="w-6 h-6 text-emerald-400 animate-pulse"></i>
+    </div>
+    <p class="text-sm font-medium tracking-wide text-slate-200">Cultivando Árvore Fractal Viva...</p>
+    <p class="text-xs text-slate-400 mt-1">Sintetizando gramática L-System e materiais PBR procedurais</p>
+  </div>
+
+  <!-- Top Floating Studio Bar -->
+  <header class="hud-hideable ui-transition fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand + Telemetry Pill -->
+    <div class="glass pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-3 max-w-[65vw] sm:max-w-none">
+      <div class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+        <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-xs sm:text-sm font-semibold tracking-tight truncate">Árvore Fractal Viva</h1>
+          <span id="style-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">Realista</span>
+        </div>
+        <div class="flex items-center gap-2 text-[10px] text-muted-dyn text-slate-400 mono truncate">
+          <span id="stat-seed">SEED: IPE-402</span>
+          <span class="opacity-40">•</span>
+          <span id="stat-branches">0 galhos</span>
+          <span class="hidden md:inline opacity-40">•</span>
+          <span id="stat-leaves" class="hidden md:inline">0 folhas</span>
+          <span class="hidden lg:inline opacity-40">•</span>
+          <span id="stat-fps" class="hidden lg:inline">60 FPS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Studio Actions -->
+    <div class="glass pointer-events-auto rounded-2xl p-1.5 flex items-center gap-1">
+      <button id="btn-quick-seed" title="Nova semente aleatória (R)" class="chip-bg px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-1.5 transition">
+        <i data-lucide="dices" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="hidden sm:inline">Sortear</span>
+      </button>
+      <button id="btn-quick-photo" title="Capturar imagem PNG (P)" class="chip-bg px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-1.5 transition">
+        <i data-lucide="camera" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span class="hidden md:inline">Foto</span>
+      </button>
+      <button id="btn-quick-glb" title="Exportar modelo 3D GLB (E)" class="chip-bg px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-1.5 transition">
+        <i data-lucide="box" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span class="hidden md:inline">GLB</span>
+      </button>
+      <button id="btn-audio-toggle" title="Som ambiente do vento" class="chip-bg p-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition" aria-pressed="false">
+        <i id="icon-audio" data-lucide="volume-x" class="w-3.5 h-3.5 text-slate-400"></i>
+      </button>
+      <button id="btn-toggle-drawer" title="Abrir/Fechar painel de estúdio" class="chip-bg px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-300 flex items-center gap-1.5 transition">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Estúdio</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Immersive Mode Floating Exit Button -->
+  <button id="btn-exit-immersive" class="fixed top-3 right-3 z-40 hidden glass rounded-xl px-3 py-2 text-xs font-medium flex items-center gap-1.5 hover:bg-white/10 transition">
+    <i data-lucide="minimize-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span>Sair do Modo Cinema</span>
+  </button>
+
+  <!-- Left Quick Camera & L-System Grammar Pill (Desktop) -->
+  <aside class="hud-hideable ui-transition fixed left-3 bottom-24 z-20 hidden sm:flex flex-col gap-2 pointer-events-none">
+    <div class="glass pointer-events-auto rounded-2xl p-1.5 flex flex-col gap-1">
+      <button data-cam="overview" class="cam-btn chip-bg px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 transition text-left">
+        <i data-lucide="scan" class="w-3.5 h-3.5 text-emerald-400"></i><span>Geral</span>
+      </button>
+      <button data-cam="canopy" class="cam-btn chip-bg px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 transition text-left">
+        <i data-lucide="flower-2" class="w-3.5 h-3.5 text-pink-400"></i><span>Copa</span>
+      </button>
+      <button data-cam="roots" class="cam-btn chip-bg px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 transition text-left">
+        <i data-lucide="git-fork" class="w-3.5 h-3.5 text-amber-400 rotate-180"></i><span>Raízes</span>
+      </button>
+      <button id="btn-autorotate" class="chip-bg px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 transition text-left" aria-pressed="true">
+        <i data-lucide="orbit" class="w-3.5 h-3.5 text-sky-400"></i><span id="label-autorotate">Órbita: On</span>
+      </button>
+      <button id="btn-immersive" class="chip-bg px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 transition text-left">
+        <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-violet-400"></i><span>Cinema</span>
+      </button>
+    </div>
+
+    <!-- Live L-System Grammar Badge -->
+    <div id="lsystem-card" class="glass pointer-events-auto rounded-2xl px-3 py-2 max-w-[235px]">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span class="text-[10px] uppercase tracking-wider font-semibold text-emerald-400">Sistema-L Ativo</span>
+        <span id="lsystem-depth-tag" class="mono text-[10px] text-muted-dyn text-slate-400">n=5</span>
+      </div>
+      <div id="lsystem-rule-text" class="mono text-[10px] leading-relaxed text-muted-dyn text-slate-300 break-all">
+        ω: A<br/>A → F[+&amp;A][-&amp;A][^/A]
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Studio Control Drawer -->
+  <aside id="studio-drawer" class="ui-transition fixed top-[4.5rem] right-3 bottom-24 z-30 w-[330px] glass rounded-2xl flex flex-col overflow-hidden">
+    <!-- Tabs -->
+    <nav class="flex border-b border-white/10 px-2 pt-2 gap-1 shrink-0" role="tablist">
+      <button class="tab-btn active flex-1 pb-2.5 pt-1 text-[11px] font-semibold border-b-2 border-transparent transition flex items-center justify-center gap-1" data-tab="estrutura">
+        <i data-lucide="git-branch" class="w-3.5 h-3.5"></i><span>Estrutura</span>
+      </button>
+      <button class="tab-btn flex-1 pb-2.5 pt-1 text-[11px] font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1" data-tab="botanica">
+        <i data-lucide="leaf" class="w-3.5 h-3.5"></i><span>Botânica</span>
+      </button>
+      <button class="tab-btn flex-1 pb-2.5 pt-1 text-[11px] font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1" data-tab="estilo">
+        <i data-lucide="palette" class="w-3.5 h-3.5"></i><span>Estilos</span>
+      </button>
+      <button class="tab-btn flex-1 pb-2.5 pt-1 text-[11px] font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center justify-center gap-1" data-tab="exportar">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Exportar</span>
+      </button>
+    </nav>
+
+    <!-- Tab Panels -->
+    <div class="studio-scroll flex-1 overflow-y-auto p-3.5 space-y-4">
+
+      <!-- TAB 1: ESTRUTURA & SEMENTE -->
+      <section id="tab-estrutura" class="tab-panel space-y-4">
+        <!-- Reproducible Seed -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="input-seed" class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400">Semente Reproduzível</label>
+            <button id="btn-copy-seed" class="text-[10px] text-emerald-400 hover:underline flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i>Copiar
+            </button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="input-seed" type="text" value="IPE-402" maxlength="24"
+              class="mono flex-1 rounded-xl bg-black/30 border border-white/15 px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-400" />
+            <button id="btn-apply-seed" title="Aplicar semente" class="chip-bg px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-300 text-xs font-medium transition">
+              Aplicar
+            </button>
+            <button id="btn-random-seed" title="Sortear nova semente" class="chip-bg p-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+              <i data-lucide="shuffle" class="w-4 h-4 text-emerald-400"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Botanical Presets -->
+        <div class="space-y-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400">Espécies &amp; Presets</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-preset="ipe" class="preset-btn chip-bg px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition">
+              <div class="text-xs font-medium">Ipê Dourado</div>
+              <div class="text-[10px] text-muted-dyn text-slate-400">Copa ampla e floral</div>
+            </button>
+            <button data-preset="bonsai" class="preset-btn chip-bg px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition">
+              <div class="text-xs font-medium">Bonsai Sinuoso</div>
+              <div class="text-[10px] text-muted-dyn text-slate-400">Curvatura escultórica</div>
+            </button>
+            <button data-preset="sakura" class="preset-btn chip-bg px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition">
+              <div class="text-xs font-medium">Cerejeira Aquarela</div>
+              <div class="text-[10px] text-muted-dyn text-slate-400">Florescimento suave</div>
+            </button>
+            <button data-preset="ancestral" class="preset-btn chip-bg px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition">
+              <div class="text-xs font-medium">Árvore Ancestral</div>
+              <div class="text-[10px] text-muted-dyn text-slate-400">Raízes profundas</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- L-System & Fractal Sliders -->
+        <div class="space-y-3 pt-1 border-t border-white/10">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Geometria Fractal &amp; Sistema-L</span>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Níveis de Ramificação</span>
+              <span id="val-depth" class="mono text-emerald-400">5</span>
+            </div>
+            <input id="ctrl-depth" type="range" min="3" max="7" step="1" value="5" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Galhos por Nó</span>
+              <span id="val-branchCount" class="mono text-emerald-400">3</span>
+            </div>
+            <input id="ctrl-branchCount" type="range" min="2" max="4" step="1" value="3" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Curvatura dos Galhos</span>
+              <span id="val-curvature" class="mono text-emerald-400">42%</span>
+            </div>
+            <input id="ctrl-curvature" type="range" min="0" max="100" step="1" value="42" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Ângulo de Abertura</span>
+              <span id="val-spread" class="mono text-emerald-400">32°</span>
+            </div>
+            <input id="ctrl-spread" type="range" min="15" max="60" step="1" value="32" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Espessura do Tronco</span>
+              <span id="val-trunkThickness" class="mono text-emerald-400">0.34m</span>
+            </div>
+            <input id="ctrl-trunkThickness" type="range" min="14" max="62" step="1" value="34" />
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FOLHAGEM, FLORESCIMENTO & RAÍZES -->
+      <section id="tab-botanica" class="tab-panel hidden space-y-4">
+        <div class="space-y-3">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Copa &amp; Folhas</span>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Densidade das Folhas</span>
+              <span id="val-leafDensity" class="mono text-emerald-400">72%</span>
+            </div>
+            <input id="ctrl-leafDensity" type="range" min="0" max="100" step="1" value="72" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Tamanho das Folhas</span>
+              <span id="val-leafSize" class="mono text-emerald-400">1.05x</span>
+            </div>
+            <input id="ctrl-leafSize" type="range" min="40" max="180" step="5" value="105" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Dispersão da Copa</span>
+              <span id="val-leafSpread" class="mono text-emerald-400">58%</span>
+            </div>
+            <input id="ctrl-leafSpread" type="range" min="15" max="100" step="1" value="58" />
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Florescimento</span>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Intensidade de Floração</span>
+              <span id="val-bloom" class="mono text-pink-400">45%</span>
+            </div>
+            <input id="ctrl-bloom" type="range" min="0" max="100" step="1" value="45" />
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs">Paleta Floral</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button data-bloom-color="sakura" class="bloom-color-btn active h-7 rounded-lg border-2 border-emerald-400 bg-gradient-to-br from-pink-200 to-rose-400" title="Sakura / Rosa"></button>
+              <button data-bloom-color="ipe" class="bloom-color-btn h-7 rounded-lg border border-white/20 bg-gradient-to-br from-yellow-200 to-amber-500" title="Ipê Dourado"></button>
+              <button data-bloom-color="jacaranda" class="bloom-color-btn h-7 rounded-lg border border-white/20 bg-gradient-to-br from-violet-300 to-indigo-500" title="Jacarandá / Lilás"></button>
+              <button data-bloom-color="neve" class="bloom-color-btn h-7 rounded-lg border border-white/20 bg-gradient-to-br from-white to-sky-200" title="Flor Branca"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Sistema Radicular (Raízes)</span>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Desenvolvimento das Raízes</span>
+              <span id="val-rootDev" class="mono text-amber-400">75%</span>
+            </div>
+            <input id="ctrl-rootDev" type="range" min="0" max="100" step="1" value="75" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Profundidade Subterrânea</span>
+              <span id="val-rootDepth" class="mono text-amber-400">68%</span>
+            </div>
+            <input id="ctrl-rootDepth" type="range" min="15" max="100" step="1" value="68" />
+          </div>
+
+          <label class="flex items-center justify-between text-xs pt-1 cursor-pointer">
+            <span>Corte Translúcido do Solo</span>
+            <input id="ctrl-cutaway" type="checkbox" checked class="accent-emerald-400 w-4 h-4 rounded cursor-pointer" />
+          </label>
+        </div>
+      </section>
+
+      <!-- TAB 3: ESTILOS VISUAIS & CLIMA / VENTO -->
+      <section id="tab-estilo" class="tab-panel hidden space-y-4">
+        <div class="space-y-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Direção de Arte (5 Estilos)</span>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button data-style="realistic" class="style-card active chip-bg p-2.5 rounded-xl border border-white/10 bg-white/5 flex items-center gap-3 text-left transition">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-amber-700 shrink-0 border border-white/20"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Realista Botânico</div>
+                <div class="text-[10px] text-muted-dyn text-slate-400 truncate">Casca PBR fissurada, sol dourado e folhagem natural</div>
+              </div>
+            </button>
+            <button data-style="watercolor" class="style-card chip-bg p-2.5 rounded-xl border border-white/10 bg-white/5 flex items-center gap-3 text-left transition">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-100 via-teal-300 to-rose-300 shrink-0 border border-white/20"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Aquarela Tridimensional</div>
+                <div class="text-[10px] text-muted-dyn text-slate-400 truncate">Papel algodão, pigmento úmido e camadas translúcidas</div>
+              </div>
+            </button>
+            <button data-style="wood" class="style-card chip-bg p-2.5 rounded-xl border border-white/10 bg-white/5 flex items-center gap-3 text-left transition">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-700 via-yellow-800 to-stone-900 shrink-0 border border-white/20"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Escultura de Madeira</div>
+                <div class="text-[10px] text-muted-dyn text-slate-400 truncate">Nogueira entalhada, marchetaria acetinada e luz de galeria</div>
+              </div>
+            </button>
+            <button data-style="crystal" class="style-card chip-bg p-2.5 rounded-xl border border-white/10 bg-white/5 flex items-center gap-3 text-left transition">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-200 via-sky-400 to-indigo-600 shrink-0 border border-white/20"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Cristal Lapidado</div>
+                <div class="text-[10px] text-muted-dyn text-slate-400 truncate">Facetas translúcidas, reflexos prismáticos e clearcoat</div>
+              </div>
+            </button>
+            <button data-style="bioluminescent" class="style-card chip-bg p-2.5 rounded-xl border border-white/10 bg-white/5 flex items-center gap-3 text-left transition">
+              <span class="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 via-cyan-600 to-fuchsia-600 shrink-0 border border-white/20"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold">Bioluminescente</div>
+                <div class="text-[10px] text-muted-dyn text-slate-400 truncate">Veias luminosas pulsantes, flores radiantes e esporos</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Vento &amp; Atmosfera</span>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Força do Vento</span>
+              <span id="val-wind" class="mono text-sky-400">38%</span>
+            </div>
+            <input id="ctrl-wind" type="range" min="0" max="100" step="1" value="38" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Rajadas / Turbulência</span>
+              <span id="val-gust" class="mono text-sky-400">35%</span>
+            </div>
+            <input id="ctrl-gust" type="range" min="0" max="100" step="1" value="35" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Direção do Vento</span>
+              <span id="val-windDir" class="mono text-sky-400">45°</span>
+            </div>
+            <input id="ctrl-windDir" type="range" min="0" max="360" step="5" value="45" />
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ESTÚDIO, QUALIDADE & EXPORTAÇÃO -->
+      <section id="tab-exportar" class="tab-panel hidden space-y-4">
+        <!-- GLB Export -->
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <i data-lucide="box" class="w-4 h-4 text-amber-400"></i>
+            <span class="text-xs font-semibold">Exportar Modelo 3D (.GLB)</span>
+          </div>
+          <p class="text-[11px] text-muted-dyn text-slate-300 leading-relaxed">
+            Gera um arquivo binário glTF 2.0 contendo tronco, galhos, raízes, folhas e flores no estágio atual de crescimento, pronto para Blender ou motores 3D.
+          </p>
+          <label class="flex items-center justify-between text-[11px] cursor-pointer">
+            <span>Incluir pedestal de solo</span>
+            <input id="export-include-pedestal" type="checkbox" class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+          <button id="btn-export-glb" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Baixar Árvore (.GLB)</span>
+          </button>
+        </div>
+
+        <!-- Image Capture -->
+        <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-400/25 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <i data-lucide="camera" class="w-4 h-4 text-sky-400"></i>
+            <span class="text-xs font-semibold">Captura Fotográfica (.PNG)</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <span>Resolução</span>
+            <select id="capture-scale" class="rounded-lg bg-black/40 border border-white/15 px-2 py-1 text-[11px] text-slate-100 focus:outline-none">
+              <option value="1">1x (Tela Atual)</option>
+              <option value="2" selected>2x (Alta Definição)</option>
+            </select>
+          </div>
+          <label class="flex items-center justify-between text-[11px] cursor-pointer">
+            <span>Fundo transparente (Alpha)</span>
+            <input id="capture-transparent" type="checkbox" class="accent-sky-400 w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+          <button id="btn-capture-png" class="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition">
+            <i data-lucide="aperture" class="w-3.5 h-3.5"></i>
+            <span>Capturar Imagem PNG</span>
+          </button>
+        </div>
+
+        <!-- Quality Profile -->
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-dyn text-slate-400 block">Perfil de Desempenho</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-quality="low" class="quality-btn chip-bg py-1.5 rounded-xl text-[11px] font-medium bg-white/5 border border-white/10 transition">Leve</button>
+            <button data-quality="medium" class="quality-btn active chip-bg py-1.5 rounded-xl text-[11px] font-medium bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 transition">Equilibrada</button>
+            <button data-quality="high" class="quality-btn chip-bg py-1.5 rounded-xl text-[11px] font-medium bg-white/5 border border-white/10 transition">Cinema</button>
+          </div>
+        </div>
+
+        <!-- Recipe Export -->
+        <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+          <button id="btn-export-json" class="chip-bg flex-1 py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-medium flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="file-json" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Salvar Receita JSON</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Bottom Growth Timeline Bar -->
+  <footer class="hud-hideable ui-transition fixed bottom-3 left-3 right-3 z-30 flex justify-center pointer-events-none">
+    <div class="glass pointer-events-auto rounded-2xl px-3.5 py-2.5 w-full max-w-2xl flex items-center gap-3">
+      <button id="btn-play-growth" title="Pausar/Retomar crescimento (Espaço)" class="w-8 h-8 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition">
+        <i id="icon-play" data-lucide="pause" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-regrow" title="Replantar e crescer do zero" class="chip-bg w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center shrink-0 transition">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-emerald-400"></i>
+      </button>
+
+      <div class="flex-1 min-w-0 space-y-1">
+        <div class="flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span id="growth-stage-label" class="font-medium truncate">Germinação &amp; Raízes</span>
+          </div>
+          <span id="val-growth" class="mono text-emerald-400">0%</span>
+        </div>
+        <input id="ctrl-growth" type="range" min="0" max="100" step="0.5" value="0" />
+      </div>
+
+      <button id="btn-speed" title="Velocidade de crescimento" class="chip-bg px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 mono text-[11px] shrink-0 transition">
+        1.0x
+      </button>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+    <div class="glass rounded-xl px-4 py-2 text-xs font-medium flex items-center gap-2 border-emerald-400/40">
+      <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+      <span id="toast-msg">Pronto!</span>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. DETERMINISTIC SEEDED PRNG (cyrb128 + mulberry32)
+    // =========================================================================
+    function hashSeed(str) {
+      let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+      for (let i = 0, k; i < str.length; i++) {
+        k = str.charCodeAt(i);
+        h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+        h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+        h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+        h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+      }
+      h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+      return (h1 ^ h2 ^ h3 ^ h4) >>> 0;
+    }
+
+    function createPRNG(seedStr) {
+      let a = hashSeed(String(seedStr || 'IPE-402'));
+      return function() {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const SEED_PREFIXES = ['IPE', 'CEDRO', 'SAKURA', 'BONSAI', 'QUARTZO', 'LUMINA', 'JACARANDA', 'SEQUOIA', 'FLORA', 'RAIZ'];
+    function generateRandomSeedString() {
+      const p = SEED_PREFIXES[Math.floor(Math.random() * SEED_PREFIXES.length)];
+      const n = Math.floor(100 + Math.random() * 899);
+      return `${p}-${n}`;
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PRESETS
+    // =========================================================================
+    const state = {
+      seed: 'IPE-402',
+      depth: 5,
+      branchCount: 3,
+      curvature: 42,
+      spread: 32,
+      trunkThickness: 0.34,
+      leafDensity: 72,
+      leafSize: 1.05,
+      leafSpread: 58,
+      bloom: 45,
+      bloomColor: 'sakura',
+      rootDev: 75,
+      rootDepth: 68,
+      cutawaySoil: true,
+      style: 'realistic',
+      wind: 38,
+      gust: 35,
+      windDir: 45,
+      growth: 0.0,
+      playing: true,
+      growthSpeed: 1.0,
+      autoRotate: true,
+      quality: 'medium',
+      audioEnabled: false,
+      immersive: false
+    };
+
+    const BLOOM_PALETTES = {
+      sakura: [0xffc6d9, 0xff9ec0, 0xffe6ef],
+      ipe: [0xffd84d, 0xffb703, 0xfff099],
+      jacaranda: [0xc4a1ff, 0x9b72ff, 0xe2d4ff],
+      neve: [0xffffff, 0xe6f4ff, 0xf6f9fc]
+    };
+
+    const PRESETS = {
+      ipe: {
+        seed: 'IPE-402', depth: 5, branchCount: 3, curvature: 42, spread: 34,
+        trunkThickness: 0.34, leafDensity: 72, leafSize: 1.05, leafSpread: 58,
+        bloom: 68, bloomColor: 'ipe', rootDev: 76, rootDepth: 65, style: 'realistic'
+      },
+      bonsai: {
+        seed: 'BONSAI-818', depth: 5, branchCount: 2, curvature: 82, spread: 44,
+        trunkThickness: 0.44, leafDensity: 84, leafSize: 0.90, leafSpread: 44,
+        bloom: 18, bloomColor: 'neve', rootDev: 88, rootDepth: 48, style: 'wood'
+      },
+      sakura: {
+        seed: 'SAKURA-314', depth: 5, branchCount: 3, curvature: 56, spread: 38,
+        trunkThickness: 0.30, leafDensity: 54, leafSize: 1.15, leafSpread: 66,
+        bloom: 86, bloomColor: 'sakura', rootDev: 64, rootDepth: 55, style: 'watercolor'
+      },
+      ancestral: {
+        seed: 'LUMINA-707', depth: 6, branchCount: 3, curvature: 50, spread: 36,
+        trunkThickness: 0.48, leafDensity: 78, leafSize: 1.10, leafSpread: 62,
+        bloom: 55, bloomColor: 'jacaranda', rootDev: 95, rootDepth: 92, style: 'bioluminescent'
+      }
+    };
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES (PBR Canvas2D)
+    // =========================================================================
+    const textureCache = {};
+
+    function createCanvas(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      return c;
+    }
+
+    function buildProceduralTextures() {
+      // 1. Realistic Bark (Albedo + Bump + Roughness)
+      const barkAlbedo = createCanvas(512, 512);
+      const bCtx = barkAlbedo.getContext('2d');
+      bCtx.fillStyle = '#4a3728';
+      bCtx.fillRect(0, 0, 512, 512);
+
+      const barkBump = createCanvas(512, 512);
+      const bbCtx = barkBump.getContext('2d');
+      bbCtx.fillStyle = '#808080';
+      bbCtx.fillRect(0, 0, 512, 512);
+
+      const rng = createPRNG('BARK-TEX-V1');
+      for (let i = 0; i < 420; i++) {
+        const x = rng() * 512;
+        const y = rng() * 512;
+        const w = 2 + rng() * 9;
+        const h = 40 + rng() * 140;
+        const shade = Math.floor(32 + rng() * 48);
+        bCtx.fillStyle = `rgb(${shade + 22}, ${shade + 10}, ${shade})`;
+        bCtx.fillRect(x, y, w, h);
+        if (y + h > 512) bCtx.fillRect(x, y - 512, w, h);
+
+        const bv = Math.floor(40 + rng() * 175);
+        bbCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bbCtx.fillRect(x, y, w, h);
+        if (y + h > 512) bbCtx.fillRect(x, y - 512, w, h);
+      }
+      // Subtle moss flecks
+      for (let i = 0; i < 90; i++) {
+        bCtx.fillStyle = `rgba(74, 108, 62, ${0.12 + rng() * 0.22})`;
+        bCtx.beginPath();
+        bCtx.arc(rng() * 512, rng() * 512, 4 + rng() * 14, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+
+      // 2. Carved Woodgrain (Walnut)
+      const woodCanvas = createCanvas(512, 512);
+      const wCtx = woodCanvas.getContext('2d');
+      wCtx.fillStyle = '#6c4529';
+      wCtx.fillRect(0, 0, 512, 512);
+      for (let x = 0; x < 512; x += 2) {
+        const wave = Math.sin(x * 0.08) * 14 + Math.sin(x * 0.23) * 6;
+        const lum = 74 + Math.floor(Math.sin((x + wave) * 0.14) * 26);
+        wCtx.fillStyle = `rgb(${lum + 38}, ${lum + 6}, ${Math.max(15, lum - 26)})`;
+        wCtx.fillRect(x, 0, 2, 512);
+      }
+
+      // 3. Watercolor Bark & Paper Wash
+      const wcCanvas = createCanvas(512, 512);
+      const wcCtx = wcCanvas.getContext('2d');
+      wcCtx.fillStyle = '#7d6252';
+      wcCtx.fillRect(0, 0, 512, 512);
+      const wcColors = ['rgba(94,69,56,0.35)', 'rgba(65,78,92,0.22)', 'rgba(164,126,95,0.28)', 'rgba(235,224,208,0.18)'];
+      for (let i = 0; i < 180; i++) {
+        wcCtx.fillStyle = wcColors[Math.floor(rng() * wcColors.length)];
+        wcCtx.beginPath();
+        wcCtx.ellipse(rng() * 512, rng() * 512, 12 + rng() * 44, 24 + rng() * 90, (rng() - 0.5) * 0.4, 0, Math.PI * 2);
+        wcCtx.fill();
+      }
+
+      // 4. Bioluminescent Veins (Albedo + Emissive)
+      const bioAlbedo = createCanvas(512, 512);
+      const baCtx = bioAlbedo.getContext('2d');
+      baCtx.fillStyle = '#0e1624';
+      baCtx.fillRect(0, 0, 512, 512);
+
+      const bioEmissive = createCanvas(512, 512);
+      const beCtx = bioEmissive.getContext('2d');
+      beCtx.fillStyle = '#000000';
+      beCtx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 36; i++) {
+        const startX = rng() * 512;
+        beCtx.strokeStyle = i % 3 === 0 ? '#a855f7' : '#00f5d4';
+        beCtx.lineWidth = 1.5 + rng() * 2.5;
+        beCtx.shadowColor = beCtx.strokeStyle;
+        beCtx.shadowBlur = 10;
+        beCtx.beginPath();
+        beCtx.moveTo(startX, 0);
+        let cx = startX;
+        for (let y = 32; y <= 512; y += 32) {
+          cx += (rng() - 0.5) * 28;
+          beCtx.lineTo(cx, y);
+        }
+        beCtx.stroke();
+      }
+
+      // 5. Leaf Veins Texture
+      const leafCanvas = createCanvas(256, 256);
+      const lCtx = leafCanvas.getContext('2d');
+      lCtx.fillStyle = '#ffffff';
+      lCtx.fillRect(0, 0, 256, 256);
+      const grad = lCtx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#c8d8c0');
+      grad.addColorStop(0.5, '#f2faec');
+      grad.addColorStop(1, '#ffffff');
+      lCtx.fillStyle = grad;
+      lCtx.fillRect(0, 0, 256, 256);
+      lCtx.strokeStyle = 'rgba(0,0,0,0.16)';
+      lCtx.lineWidth = 3;
+      lCtx.beginPath();
+      lCtx.moveTo(128, 12);
+      lCtx.lineTo(128, 244);
+      lCtx.stroke();
+      lCtx.lineWidth = 1.5;
+      for (let y = 40; y < 220; y += 26) {
+        lCtx.beginPath();
+        lCtx.moveTo(128, y);
+        lCtx.lineTo(48, y + 26);
+        lCtx.moveTo(128, y);
+        lCtx.lineTo(208, y + 26);
+        lCtx.stroke();
+      }
+
+      const wrap = (canvas, isColor = true) => {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 6);
+        if (isColor) tex.encoding = THREE.sRGBEncoding;
+        tex.needsUpdate = true;
+        return tex;
+      };
+
+      textureCache.barkAlbedo = wrap(barkAlbedo, true);
+      textureCache.barkBump = wrap(barkBump, false);
+      textureCache.woodAlbedo = wrap(woodCanvas, true);
+      textureCache.wcAlbedo = wrap(wcCanvas, true);
+      textureCache.bioAlbedo = wrap(bioAlbedo, true);
+      textureCache.bioEmissive = wrap(bioEmissive, true);
+      textureCache.leafMap = new THREE.CanvasTexture(leafCanvas);
+      textureCache.leafMap.encoding = THREE.sRGBEncoding;
+    }
+
+    // =========================================================================
+    // 4. THREE.JS SCENE, RENDERER, PROCEDURAL IBL & CAMERA RIG
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+
+    // Procedural Studio IBL Environment (for realistic reflections on wood, crystal, foliage)
+    function buildStudioEnvironment() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x1b2430);
+
+      const addPanel = (color, pos, scale, rot) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(scale[0], scale[1]),
+          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+        );
+        m.position.set(pos[0], pos[1], pos[2]);
+        if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+        envScene.add(m);
+      };
+      addPanel(0xfff4df, [0, 12, 4], [14, 14], [Math.PI / 2, 0, 0]);
+      addPanel(0x9bd7ff, [-12, 4, 2], [10, 12], [0, Math.PI / 2, 0]);
+      addPanel(0xffcfa3, [12, 5, -3], [10, 10], [0, -Math.PI / 2, 0]);
+      addPanel(0x3a4f5e, [0, -10, 0], [18, 18], [-Math.PI / 2, 0, 0]);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    const envTexture = buildStudioEnvironment();
+    scene.environment = envTexture;
+
+    // Sky Backdrop Dome (smooth vertical gradient per style)
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color(0x162436) },
+      uMidColor: { value: new THREE.Color(0x283e51) },
+      uBotColor: { value: new THREE.Color(0x0d141c) }
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(65, 32, 24),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTopColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uBotColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float h = normalize(vWorldPos).y;
+            vec3 col = h >= 0.0
+              ? mix(uMidColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.65))
+              : mix(uMidColor, uBotColor, pow(clamp(-h, 0.0, 1.0), 0.7));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      })
+    );
+    scene.add(skyDome);
+
+    // Layered Cinematic Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdff0ff, 0x3b2f24, 0.72);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.0);
+    keyLight.position.set(7, 13, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 35;
+    keyLight.shadow.camera.left = -8;
+    keyLight.shadow.camera.right = 8;
+    keyLight.shadow.camera.top = 12;
+    keyLight.shadow.camera.bottom = -5;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88c9ff, 0.85);
+    rimLight.position.set(-9, 7, -8);
+    scene.add(rimLight);
+
+    const bioCanopyLight = new THREE.PointLight(0x00f5d4, 0, 12, 1.6);
+    bioCanopyLight.position.set(0, 4.4, 0);
+    scene.add(bioCanopyLight);
+
+    const bioRootLight = new THREE.PointLight(0xa855f7, 0, 8, 1.6);
+    bioRootLight.position.set(0, -1.0, 0);
+    scene.add(bioRootLight);
+
+    // =========================================================================
+    // 5. SMOOTH CUSTOM ORBIT CAMERA CONTROLLER (Mouse + Touch + Presets)
+    // =========================================================================
+    const orbit = {
+      target: new THREE.Vector3(0, 2.4, 0),
+      goalTarget: new THREE.Vector3(0, 2.4, 0),
+      theta: 0.65,
+      goalTheta: 0.65,
+      phi: 1.32,
+      goalPhi: 1.32,
+      radius: 10.5,
+      goalRadius: 10.5,
+      isDragging: false,
+      isPanning: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0
+    };
+
+    function setCameraPreset(name) {
+      if (name === 'overview') {
+        orbit.goalTarget.set(0, 2.4, 0);
+        orbit.goalRadius = 10.5;
+        orbit.goalPhi = 1.32;
+      } else if (name === 'canopy') {
+        orbit.goalTarget.set(0, 4.3, 0);
+        orbit.goalRadius = 5.4;
+        orbit.goalPhi = 1.18;
+      } else if (name === 'roots') {
+        orbit.goalTarget.set(0, -0.85, 0);
+        orbit.goalRadius = 5.6;
+        orbit.goalPhi = 1.68;
+      }
+    }
+
+    const domEl = renderer.domElement;
+    domEl.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) {
+        orbit.isPanning = true;
+      } else {
+        orbit.isDragging = true;
+      }
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!orbit.isDragging && !orbit.isPanning) return;
+      const dx = e.clientX - orbit.lastX;
+      const dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      if (orbit.isDragging) {
+        orbit.goalTheta -= dx * 0.007;
+        orbit.goalPhi = Math.max(0.22, Math.min(2.75, orbit.goalPhi - dy * 0.007));
+      } else if (orbit.isPanning) {
+        orbit.goalTarget.y = Math.max(-2.5, Math.min(7.5, orbit.goalTarget.y + dy * 0.012));
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      orbit.isDragging = false;
+      orbit.isPanning = false;
+    });
+    domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    domEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbit.goalRadius = Math.max(2.6, Math.min(24, orbit.goalRadius * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    // Touch pinch zoom
+    domEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        orbit.isDragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        orbit.pinchDist = Math.hypot(dx, dy);
+      }
+    }, { passive: true });
+    domEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        if (orbit.pinchDist > 0) {
+          orbit.goalRadius = Math.max(2.6, Math.min(24, orbit.goalRadius * (orbit.pinchDist / dist)));
+        }
+        orbit.pinchDist = dist;
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // 6. BOTANICAL PEDESTAL & SOIL CUTAWAY
+    // =========================================================================
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.name = 'Pedestal';
+    scene.add(pedestalGroup);
+
+    const soilTopGeo = new THREE.CylinderGeometry(2.65, 2.72, 0.24, 48);
+    const soilTopMat = new THREE.MeshStandardMaterial({ color: 0x3b4d2b, roughness: 0.94, metalness: 0.02 });
+    const soilTopMesh = new THREE.Mesh(soilTopGeo, soilTopMat);
+    soilTopMesh.position.y = -0.10;
+    soilTopMesh.receiveShadow = true;
+    pedestalGroup.add(soilTopMesh);
+
+    // Translucent earth chamber so underground roots are clearly visible
+    const earthChamberGeo = new THREE.CylinderGeometry(2.62, 2.25, 2.55, 48, 1, false);
+    const earthChamberMat = new THREE.MeshPhysicalMaterial({
+      color: 0x2a211b,
+      roughness: 0.35,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const earthChamberMesh = new THREE.Mesh(earthChamberGeo, earthChamberMat);
+    earthChamberMesh.position.y = -1.48;
+    pedestalGroup.add(earthChamberMesh);
+
+    // Subtle rim ring around pedestal
+    const rimRingGeo = new THREE.TorusGeometry(2.68, 0.045, 16, 64);
+    const rimRingMat = new THREE.MeshStandardMaterial({ color: 0x7a6955, roughness: 0.45, metalness: 0.35 });
+    const rimRingMesh = new THREE.Mesh(rimRingGeo, rimRingMat);
+    rimRingMesh.rotation.x = Math.PI / 2;
+    rimRingMesh.position.y = -0.02;
+    pedestalGroup.add(rimRingMesh);
+
+    const baseDiskGeo = new THREE.CylinderGeometry(2.35, 2.45, 0.16, 48);
+    const baseDiskMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.55, metalness: 0.25 });
+    const baseDiskMesh = new THREE.Mesh(baseDiskGeo, baseDiskMat);
+    baseDiskMesh.position.y = -2.80;
+    baseDiskMesh.receiveShadow = true;
+    pedestalGroup.add(baseDiskMesh);
+
+    // =========================================================================
+    // 7. SHARED SHADER UNIFORMS (GPU Growth + Wind Animation)
+    // =========================================================================
+    const treeUniforms = {
+      uGrowth: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uWindStrength: { value: 0.38 },
+      uWindGust: { value: 0.35 },
+      uWindDir: { value: new THREE.Vector2(0.707, 0.707) },
+      uPulse: { value: 0.0 }
+    };
+
+    function patchWoodMaterial(mat) {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uGrowth = treeUniforms.uGrowth;
+        shader.uniforms.uTime = treeUniforms.uTime;
+        shader.uniforms.uWindStrength = treeUniforms.uWindStrength;
+        shader.uniforms.uWindGust = treeUniforms.uWindGust;
+        shader.uniforms.uWindDir = treeUniforms.uWindDir;
+
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             attribute vec3 aOrigin;
+             attribute vec3 aGrowParams; // x: birth, y: dur, z: sway
+             uniform float uGrowth;
+             uniform float uTime;
+             uniform float uWindStrength;
+             uniform float uWindGust;
+             uniform vec2 uWindDir;
+            `
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             float gRaw = clamp((uGrowth - aGrowParams.x) / max(aGrowParams.y, 0.001), 0.0, 1.0);
+             float gSmooth = gRaw * gRaw * (3.0 - 2.0 * gRaw);
+             transformed = mix(aOrigin, transformed, gSmooth);
+             if (aGrowParams.z > 0.001 && gSmooth > 0.01) {
+               float phase = uTime * (1.5 + uWindGust * 1.8) + transformed.x * 0.55 + transformed.z * 0.45 + transformed.y * 0.25;
+               float gustWave = sin(phase) + 0.45 * sin(phase * 2.3 + 1.1) * uWindGust;
+               float bend = aGrowParams.z * uWindStrength * 0.32 * gSmooth;
+               transformed.x += uWindDir.x * gustWave * bend;
+               transformed.z += uWindDir.y * gustWave * bend;
+               transformed.y -= abs(gustWave) * bend * 0.14;
+             }
+            `
+          );
+      };
+      mat.needsUpdate = true;
+    }
+
+    function patchInstancedFoliageMaterial(mat, flutterAmp = 0.09) {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uGrowth = treeUniforms.uGrowth;
+        shader.uniforms.uTime = treeUniforms.uTime;
+        shader.uniforms.uWindStrength = treeUniforms.uWindStrength;
+        shader.uniforms.uWindGust = treeUniforms.uWindGust;
+        shader.uniforms.uWindDir = treeUniforms.uWindDir;
+
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             attribute vec4 aInstMeta; // x: birth, y: dur, z: sway, w: phase
+             uniform float uGrowth;
+             uniform float uTime;
+             uniform float uWindStrength;
+             uniform float uWindGust;
+             uniform vec2 uWindDir;
+            `
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             float fRaw = clamp((uGrowth - aInstMeta.x) / max(aInstMeta.y, 0.001), 0.0, 1.0);
+             float fScale = fRaw * fRaw * (3.0 - 2.0 * fRaw);
+             // Slight elastic bloom pop
+             float pop = fScale + sin(fRaw * 3.14159) * 0.12 * step(0.01, fRaw);
+             transformed *= pop;
+             float fl = sin(uTime * (3.2 + uWindGust * 2.5) + aInstMeta.w) * (${flutterAmp.toFixed(3)} + uWindStrength * 0.16);
+             transformed.x += fl * transformed.y;
+             transformed.z += cos(uTime * 2.7 + aInstMeta.w) * fl * 0.6;
+            `
+          )
+          .replace(
+            '#include <project_vertex>',
+            `vec4 mvPosition = vec4( transformed, 1.0 );
+             #ifdef USE_INSTANCING
+               mvPosition = instanceMatrix * mvPosition;
+             #endif
+             if (aInstMeta.z > 0.001) {
+               float fVis = clamp((uGrowth - aInstMeta.x) / max(aInstMeta.y, 0.001), 0.0, 1.0);
+               float wPhase = uTime * (1.5 + uWindGust * 1.8) + mvPosition.x * 0.55 + mvPosition.z * 0.45 + mvPosition.y * 0.25;
+               float wGust = sin(wPhase) + 0.45 * sin(wPhase * 2.3 + 1.1) * uWindGust;
+               float wBend = aInstMeta.z * uWindStrength * 0.32 * fVis;
+               mvPosition.x += uWindDir.x * wGust * wBend;
+               mvPosition.z += uWindDir.y * wGust * wBend;
+               mvPosition.y -= abs(wGust) * wBend * 0.14;
+             }
+             mvPosition = modelViewMatrix * mvPosition;
+             gl_Position = projectionMatrix * mvPosition;
+            `
+          );
+      };
+      mat.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 8. L-SYSTEM & FRACTAL TREE + ROOT GENERATOR
+    // =========================================================================
+    const treeGroup = new THREE.Group();
+    treeGroup.name = 'ArvoreFractalViva';
+    scene.add(treeGroup);
+
+    let currentTreeData = null; // Stored for instant style switching & GLB export
+    let woodMesh = null;
+    let leafMesh = null;
+    let bloomMesh = null;
+    let ambientParticles = null;
+
+    // Reusable Leaf & Blossom Base Geometries
+    function createLeafGeometry(style) {
+      if (style === 'crystal') {
+        const g = new THREE.OctahedronGeometry(0.18, 0);
+        g.scale(0.65, 1.65, 0.32);
+        g.translate(0, 0.24, 0);
+        return g;
+      }
+      if (style === 'watercolor') {
+        const g = new THREE.CircleGeometry(0.24, 7);
+        g.scale(0.85, 1.25, 1);
+        g.translate(0, 0.22, 0);
+        return g;
+      }
+      // Sculpted curved botanical leaf
+      const geo = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+         0.00, 0.00,  0.00,  // 0 base
+        -0.13, 0.14,  0.03,  // 1 left low
+         0.00, 0.15, -0.02,  // 2 midrib low
+         0.13, 0.14,  0.03,  // 3 right low
+        -0.11, 0.30,  0.04,  // 4 left high
+         0.00, 0.31, -0.01,  // 5 midrib high
+         0.11, 0.30,  0.04,  // 6 right high
+         0.00, 0.44,  0.06   // 7 tip
+      ]);
+      const uvs = new Float32Array([
+        0.5, 0.0,
+        0.1, 0.35,
+        0.5, 0.35,
+        0.9, 0.35,
+        0.15, 0.72,
+        0.5, 0.72,
+        0.85, 0.72,
+        0.5, 1.0
+      ]);
+      const idx = [
+        0, 2, 1,  0, 3, 2,
+        1, 2, 4,  2, 5, 4,
+        2, 3, 6,  2, 6, 5,
+        4, 5, 7,  5, 6, 7
+      ];
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createBlossomGeometry(style) {
+      if (style === 'crystal') {
+        const g = new THREE.OctahedronGeometry(0.14, 0);
+        g.scale(1.0, 1.4, 1.0);
+        return g;
+      }
+      // 5-petal cupped flower
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const petals = 5;
+      let vOffset = 0;
+      for (let p = 0; p < petals; p++) {
+        const a = (p / petals) * Math.PI * 2;
+        const cosA = Math.cos(a), sinA = Math.sin(a);
+        const perpX = -sinA, perpZ = cosA;
+        const rMid = 0.12, rTip = 0.21, w = 0.065;
+
+        // 4 vertices per petal
+        positions.push(
+          0, 0, 0,
+          cosA * rMid + perpX * w, 0.045, sinA * rMid + perpZ * w,
+          cosA * rTip, 0.09, sinA * rTip,
+          cosA * rMid - perpX * w, 0.045, sinA * rMid - perpZ * w
+        );
+        uvs.push(0.5, 0, 0, 0.5, 0.5, 1, 1, 0.5);
+        indices.push(vOffset, vOffset + 1, vOffset + 2, vOffset, vOffset + 2, vOffset + 3);
+        vOffset += 4;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function generateTreeSkeleton() {
+      const rng = createPRNG(state.seed);
+      const segments = []; // { p0, p1, r0, r1, birth, dur, sway0, sway1, isRoot, depth }
+      const leafSlots = [];
+      const bloomSlots = [];
+
+      const maxDepth = state.depth;
+      const branchFactor = state.branchCount;
+      const curvNorm = state.curvature / 100;
+      const spreadRad = THREE.MathUtils.degToRad(state.spread);
+      const baseRadius = state.trunkThickness;
+
+      // Update visible L-System grammar notation
+      const symBranches = Array.from({ length: branchFactor }, (_, idx) => {
+        const syms = ['+&A', '-&A', '^/A', '\\&A'];
+        return `[${syms[idx % syms.length]}]`;
+      }).join('');
+      const lRuleEl = document.getElementById('lsystem-rule-text');
+      const lDepthEl = document.getElementById('lsystem-depth-tag');
+      if (lRuleEl) {
+        lRuleEl.innerHTML = `ω: R(r) + F(t)A<br/>A → F(${(1 - curvNorm * 0.25).toFixed(2)})${symBranches}`;
+      }
+      if (lDepthEl) lDepthEl.textContent = `n=${maxDepth} • k=${branchFactor}`;
+
+      const qualityScale = state.quality === 'low' ? 0.55 : state.quality === 'high' ? 1.25 : 1.0;
+      const maxLeavesBudget = Math.floor(2400 * qualityScale);
+      const maxBloomsBudget = Math.floor(650 * qualityScale);
+
+      // Helper: create curved multi-step branch from start along dir
+      function growBranch(startPos, dir, length, radiusStart, radiusEnd, depth, birthStart, swayBase, isRoot) {
+        const subSteps = depth === 0 ? 6 : (depth <= 2 ? 4 : 3);
+        const stepLen = length / subSteps;
+        const totalDur = isRoot ? 0.22 : (depth === 0 ? 0.28 : 0.14);
+        const stepDur = totalDur / subSteps;
+
+        let curPos = startPos.clone();
+        let curDir = dir.clone().normalize();
+        const curlAxis = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
+
+        for (let s = 0; s < subSteps; s++) {
+          const t0 = s / subSteps;
+          const t1 = (s + 1) / subSteps;
+
+          // Organic curvature + phototropism (upward for branches, downward for roots)
+          const curlAngle = (rng() - 0.45) * curvNorm * 0.46;
+          curDir.applyAxisAngle(curlAxis, curlAngle);
+          if (!isRoot) {
+            curDir.y += (0.08 + (1 - curvNorm) * 0.08) * (depth === 0 ? 0.35 : 0.55);
+          } else {
+            curDir.y -= 0.14 * (state.rootDepth / 100);
+          }
+          curDir.normalize();
+
+          const nextPos = curPos.clone().addScaledVector(curDir, stepLen);
+          // Buttress flare at very bottom of trunk
+          const flare0 = (!isRoot && depth === 0 && s === 0) ? 1.38 : 1.0;
+          const r0 = THREE.MathUtils.lerp(radiusStart, radiusEnd, t0) * flare0;
+          const r1 = THREE.MathUtils.lerp(radiusStart, radiusEnd, t1);
+
+          const sway0 = isRoot ? 0.0 : swayBase + t0 * (depth * 0.22 + 0.06);
+          const sway1 = isRoot ? 0.0 : swayBase + t1 * (depth * 0.22 + 0.06);
+
+          segments.push({
+            p0: curPos.clone(),
+            p1: nextPos.clone(),
+            r0,
+            r1,
+            birth: birthStart + t0 * totalDur,
+            dur: stepDur * 1.35,
+            sway0,
+            sway1,
+            isRoot,
+            depth
+          });
+
+          curPos = nextPos;
+        }
+
+        const endBirth = birthStart + totalDur;
+        const endSway = isRoot ? 0.0 : swayBase + (depth * 0.22 + 0.06);
+
+        // Spawn Foliage & Blossoms on outer depths
+        if (!isRoot && depth >= Math.max(1, maxDepth - 2)) {
+          const densityNorm = state.leafDensity / 100;
+          const spreadFactor = 0.25 + (state.leafSpread / 100) * 0.95;
+          const isTip = depth === maxDepth;
+          const leafCount = Math.round((isTip ? 9 : 4) * densityNorm * qualityScale);
+
+          for (let i = 0; i < leafCount; i++) {
+            if (leafSlots.length >= maxLeavesBudget) break;
+            const offset = new THREE.Vector3(
+              (rng() - 0.5) * spreadFactor,
+              (rng() - 0.35) * spreadFactor * 0.8,
+              (rng() - 0.5) * spreadFactor
+            );
+            leafSlots.push({
+              pos: curPos.clone().add(offset),
+              rot: new THREE.Euler(
+                (rng() - 0.5) * Math.PI,
+                rng() * Math.PI * 2,
+                (rng() - 0.5) * Math.PI
+              ),
+              scale: (0.72 + rng() * 0.65) * state.leafSize,
+              birth: Math.min(0.84, endBirth + rng() * 0.14),
+              dur: 0.12 + rng() * 0.08,
+              sway: endSway,
+              phase: rng() * Math.PI * 2,
+              shade: rng()
+            });
+          }
+
+          const bloomNorm = state.bloom / 100;
+          if (bloomNorm > 0.01 && (isTip || depth === maxDepth - 1)) {
+            const bCount = Math.round((isTip ? 3.5 : 1.5) * bloomNorm * qualityScale);
+            for (let i = 0; i < bCount; i++) {
+              if (bloomSlots.length >= maxBloomsBudget) break;
+              const offset = new THREE.Vector3(
+                (rng() - 0.5) * spreadFactor * 0.85,
+                (rng() - 0.2) * spreadFactor * 0.7,
+                (rng() - 0.5) * spreadFactor * 0.85
+              );
+              bloomSlots.push({
+                pos: curPos.clone().add(offset),
+                rot: new THREE.Euler(
+                  (rng() - 0.5) * 1.4,
+                  rng() * Math.PI * 2,
+                  (rng() - 0.5) * 1.4
+                ),
+                scale: (0.68 + rng() * 0.62) * (0.85 + state.leafSize * 0.25),
+                birth: Math.min(0.90, endBirth + 0.06 + rng() * 0.12),
+                dur: 0.10 + rng() * 0.07,
+                sway: endSway,
+                phase: rng() * Math.PI * 2,
+                shade: rng()
+              });
+            }
+          }
+        }
+
+        // Recurse L-System children
+        if (!isRoot && depth < maxDepth) {
+          const nChildren = depth === 0
+            ? Math.max(2, branchFactor)
+            : (rng() < 0.22 && depth > 2 ? Math.max(2, branchFactor - 1) : branchFactor);
+          const azimuthBase = rng() * Math.PI * 2;
+          // Da Vinci pipe-area conservation approximation
+          const areaRatio = Math.pow(1 / nChildren, 0.52);
+
+          for (let c = 0; c < nChildren; c++) {
+            const az = azimuthBase + (c / nChildren) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+            const tilt = spreadRad * (0.72 + rng() * 0.56);
+
+            // Build orthonormal basis around curDir
+            const upRef = Math.abs(curDir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+            const right = new THREE.Vector3().crossVectors(curDir, upRef).normalize();
+            const fwd = new THREE.Vector3().crossVectors(right, curDir).normalize();
+
+            const childDir = curDir.clone().multiplyScalar(Math.cos(tilt))
+              .addScaledVector(right, Math.sin(tilt) * Math.cos(az))
+              .addScaledVector(fwd, Math.sin(tilt) * Math.sin(az))
+              .normalize();
+
+            const childLen = length * (0.68 + rng() * 0.16);
+            const childR0 = Math.max(0.012, radiusEnd * Math.min(0.84, areaRatio * 1.06));
+            const childR1 = Math.max(0.008, childR0 * 0.66);
+
+            // Slight offset along end of parent for organic fork
+            const forkPos = curPos.clone().addScaledVector(curDir, -stepLen * 0.15 * rng());
+            growBranch(forkPos, childDir, childLen, childR0, childR1, depth + 1, endBirth, endSway, false);
+          }
+        } else if (isRoot && depth < 2) {
+          const rChildren = 2;
+          for (let c = 0; c < rChildren; c++) {
+            const az = rng() * Math.PI * 2;
+            const childDir = curDir.clone()
+              .add(new THREE.Vector3(Math.cos(az) * 0.55, -0.35 - (state.rootDepth / 100) * 0.45, Math.sin(az) * 0.55))
+              .normalize();
+            const childLen = length * (0.62 + rng() * 0.22);
+            const childR0 = Math.max(0.012, radiusEnd * 0.82);
+            const childR1 = Math.max(0.006, childR0 * 0.45);
+            growBranch(curPos, childDir, childLen, childR0, childR1, depth + 1, endBirth, 0, true);
+          }
+        }
+      }
+
+      // 1. Grow Main Trunk (L-System Axiom F -> A)
+      const trunkLen = 1.95 + (baseRadius * 1.4) + (rng() - 0.5) * 0.25;
+      const trunkDir = new THREE.Vector3((rng() - 0.5) * curvNorm * 0.25, 1, (rng() - 0.5) * curvNorm * 0.25).normalize();
+      growBranch(
+        new THREE.Vector3(0, -0.05, 0),
+        trunkDir,
+        trunkLen,
+        baseRadius,
+        baseRadius * 0.68,
+        0,
+        0.04,
+        0.0,
+        false
+      );
+
+      // 2. Grow Root Network (Surface + Subterranean)
+      const rootNorm = state.rootDev / 100;
+      if (rootNorm > 0.04) {
+        const rootCount = Math.max(3, Math.round(4 + rootNorm * 6));
+        const depthNorm = state.rootDepth / 100;
+        for (let r = 0; r < rootCount; r++) {
+          const az = (r / rootCount) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+          const isTap = r === 0 && depthNorm > 0.45;
+          const rDir = isTap
+            ? new THREE.Vector3((rng() - 0.5) * 0.22, -1, (rng() - 0.5) * 0.22).normalize()
+            : new THREE.Vector3(Math.cos(az) * (0.95 - depthNorm * 0.35), -0.32 - depthNorm * 0.55, Math.sin(az) * (0.95 - depthNorm * 0.35)).normalize();
+          const rLen = (0.75 + rootNorm * 1.05) * (isTap ? 1.15 : 0.85 + rng() * 0.3);
+          const rRad = baseRadius * (isTap ? 0.58 : 0.42 + rng() * 0.16);
+          const startPos = new THREE.Vector3(Math.cos(az) * baseRadius * 0.45, 0.08, Math.sin(az) * baseRadius * 0.45);
+          growBranch(startPos, rDir, rLen, rRad, rRad * 0.48, 0, 0.0, 0.0, true);
+        }
+      }
+
+      return { segments, leafSlots, bloomSlots };
+    }
+
+    // Build single merged tubular BufferGeometry for all trunk + branches + roots
+    function buildWoodBufferGeometry(segments, flatShading = false) {
+      const radialSegs = flatShading ? 5 : (state.quality === 'low' ? 6 : 8);
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const origins = [];
+      const growParams = [];
+      const indices = [];
+
+      const upFallback = new THREE.Vector3(0, 1, 0);
+      const rightFallback = new THREE.Vector3(1, 0, 0);
+      const dir = new THREE.Vector3();
+      const tangent = new THREE.Vector3();
+      const bitangent = new THREE.Vector3();
+      const vPos = new THREE.Vector3();
+      const nrm = new THREE.Vector3();
+
+      let baseVert = 0;
+
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i];
+        dir.subVectors(seg.p1, seg.p0);
+        const len = dir.length();
+        if (len < 0.0001) continue;
+        dir.divideScalar(len);
+
+        const ref = Math.abs(dir.y) < 0.92 ? upFallback : rightFallback;
+        tangent.crossVectors(dir, ref).normalize();
+        bitangent.crossVectors(dir, tangent).normalize();
+
+        // Bottom ring (0) and Top ring (1)
+        for (let ring = 0; ring < 2; ring++) {
+          const center = ring === 0 ? seg.p0 : seg.p1;
+          const rad = ring === 0 ? seg.r0 : seg.r1;
+          const sway = ring === 0 ? seg.sway0 : seg.sway1;
+          const vCoord = ring === 0 ? 0 : Math.max(0.25, len * 1.4);
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const u = j / radialSegs;
+            const theta = u * Math.PI * 2;
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+
+            nrm.set(0, 0, 0)
+              .addScaledVector(tangent, cosT)
+              .addScaledVector(bitangent, sinT)
+              .normalize();
+
+            vPos.copy(center).addScaledVector(nrm, rad);
+
+            positions.push(vPos.x, vPos.y, vPos.z);
+            normals.push(nrm.x, nrm.y, nrm.z);
+            uvs.push(u, vCoord);
+            origins.push(seg.p0.x, seg.p0.y, seg.p0.z);
+            growParams.push(seg.birth, seg.dur, sway);
+          }
+        }
+
+        const stride = radialSegs + 1;
+        for (let j = 0; j < radialSegs; j++) {
+          const a = baseVert + j;
+          const b = baseVert + j + 1;
+          const c = baseVert + stride + j;
+          const d = baseVert + stride + j + 1;
+          indices.push(a, b, d, a, d, c);
+        }
+        baseVert += stride * 2;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('aOrigin', new THREE.Float32BufferAttribute(origins, 3));
+      geo.setAttribute('aGrowParams', new THREE.Float32BufferAttribute(growParams, 3));
+      geo.setIndex(indices);
+      if (flatShading) geo.computeVertexNormals();
+      return geo;
+    }
+
+    // =========================================================================
+    // 9. FIVE VISUAL STYLES (Materials, Lighting, Backdrop, Pedestal, Particles)
+    // =========================================================================
+    const STYLE_CONFIGS = {
+      realistic: {
+        label: 'Realista',
+        lightUI: false,
+        sky: [0x1c3144, 0x3b586d, 0x162026],
+        keyColor: 0xfff0d4, keyInt: 2.15,
+        hemiSky: 0xd9efff, hemiGround: 0x453526, hemiInt: 0.78,
+        rimColor: 0x8ecae6, rimInt: 0.85,
+        bioCanopy: 0, bioRoot: 0,
+        soilColor: 0x3b4d2b, chamberColor: 0x2c221b, rimColorPed: 0x7a6955,
+        particleColor: 0xffe8a3, particleCount: 90,
+        leafPalette: [0x2d6a4f, 0x40916c, 0x52b788, 0x74c69d, 0x3b7a57]
+      },
+      watercolor: {
+        label: 'Aquarela 3D',
+        lightUI: true,
+        sky: [0xeae3d5, 0xf6f1e7, 0xe2dacb],
+        keyColor: 0xfffaf0, keyInt: 1.55,
+        hemiSky: 0xffffff, hemiGround: 0xd8cfc2, hemiInt: 1.15,
+        rimColor: 0x99c4d1, rimInt: 0.55,
+        bioCanopy: 0, bioRoot: 0,
+        soilColor: 0x8da07e, chamberColor: 0xb8a894, rimColorPed: 0xc2b29c,
+        particleColor: 0xe28a9d, particleCount: 75,
+        leafPalette: [0x4f8a8b, 0x6ca89e, 0x84b59f, 0xa8c686, 0x5d9399]
+      },
+      wood: {
+        label: 'Escultura de Madeira',
+        lightUI: false,
+        sky: [0x181310, 0x2b221c, 0x120e0c],
+        keyColor: 0xffe2be, keyInt: 2.35,
+        hemiSky: 0xffeedb, hemiGround: 0x38281d, hemiInt: 0.62,
+        rimColor: 0xffb870, rimInt: 1.05,
+        bioCanopy: 0, bioRoot: 0,
+        soilColor: 0x4d3422, chamberColor: 0x2b1d14, rimColorPed: 0xb08a4c,
+        particleColor: 0xf4d19b, particleCount: 55,
+        leafPalette: [0xc9965b, 0xd9ad73, 0xb57c43, 0xe3c291, 0xa66f3a]
+      },
+      crystal: {
+        label: 'Cristal',
+        lightUI: false,
+        sky: [0x090f1e, 0x162440, 0x060a14],
+        keyColor: 0xe6f7ff, keyInt: 2.4,
+        hemiSky: 0xb8e4ff, hemiGround: 0x2a1f4a, hemiInt: 0.85,
+        rimColor: 0xc084fc, rimInt: 1.45,
+        bioCanopy: 0.6, bioRoot: 0.4,
+        soilColor: 0x1e2c42, chamberColor: 0x1b365d, rimColorPed: 0x7dd3fc,
+        particleColor: 0xbae6fd, particleCount: 110,
+        leafPalette: [0x7dd3fc, 0x38bdf8, 0xa5f3fc, 0xc4b5fd, 0x67e8f9]
+      },
+      bioluminescent: {
+        label: 'Bioluminescente',
+        lightUI: false,
+        sky: [0x03060f, 0x091628, 0x02040a],
+        keyColor: 0x8be9fd, keyInt: 0.95,
+        hemiSky: 0x38bdf8, hemiGround: 0x140d26, hemiInt: 0.48,
+        rimColor: 0xd946ef, rimInt: 1.35,
+        bioCanopy: 2.4, bioRoot: 1.8,
+        soilColor: 0x0f1f2b, chamberColor: 0x0f1a2e, rimColorPed: 0x00f5d4,
+        particleColor: 0x00f5d4, particleCount: 140,
+        leafPalette: [0x00f5d4, 0x06d6a0, 0x38bdf8, 0x2dd4bf, 0x818cf8]
+      }
+    };
+
+    function createStyleMaterials(styleKey) {
+      let woodMat, leafMat, bloomMat;
+
+      if (styleKey === 'realistic') {
+        woodMat = new THREE.MeshStandardMaterial({
+          map: textureCache.barkAlbedo,
+          bumpMap: textureCache.barkBump,
+          bumpScale: 0.045,
+          roughness: 0.9,
+          metalness: 0.02
+        });
+        leafMat = new THREE.MeshStandardMaterial({
+          map: textureCache.leafMap,
+          roughness: 0.62,
+          metalness: 0.02,
+          side: THREE.DoubleSide
+        });
+        bloomMat = new THREE.MeshStandardMaterial({
+          roughness: 0.48,
+          metalness: 0.0,
+          side: THREE.DoubleSide
+        });
+      } else if (styleKey === 'watercolor') {
+        woodMat = new THREE.MeshStandardMaterial({
+          map: textureCache.wcAlbedo,
+          roughness: 0.96,
+          metalness: 0.0
+        });
+        leafMat = new THREE.MeshStandardMaterial({
+          roughness: 0.92,
+          metalness: 0.0,
+          transparent: true,
+          opacity: 0.86,
+          side: THREE.DoubleSide
+        });
+        bloomMat = new THREE.MeshStandardMaterial({
+          roughness: 0.88,
+          metalness: 0.0,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide
+        });
+      } else if (styleKey === 'wood') {
+        woodMat = new THREE.MeshPhysicalMaterial({
+          map: textureCache.woodAlbedo,
+          bumpMap: textureCache.barkBump,
+          bumpScale: 0.015,
+          roughness: 0.38,
+          metalness: 0.04,
+          clearcoat: 0.38,
+          clearcoatRoughness: 0.25
+        });
+        leafMat = new THREE.MeshPhysicalMaterial({
+          map: textureCache.woodAlbedo,
+          roughness: 0.34,
+          metalness: 0.04,
+          clearcoat: 0.32,
+          clearcoatRoughness: 0.28,
+          side: THREE.DoubleSide
+        });
+        bloomMat = new THREE.MeshPhysicalMaterial({
+          roughness: 0.3,
+          metalness: 0.06,
+          clearcoat: 0.45,
+          side: THREE.DoubleSide
+        });
+      } else if (styleKey === 'crystal') {
+        woodMat = new THREE.MeshPhysicalMaterial({
+          color: 0xbde8ff,
+          roughness: 0.08,
+          metalness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          reflectivity: 1.0,
+          transparent: true,
+          opacity: 0.84,
+          flatShading: true
+        });
+        leafMat = new THREE.MeshPhysicalMaterial({
+          roughness: 0.06,
+          metalness: 0.18,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          reflectivity: 1.0,
+          transparent: true,
+          opacity: 0.78,
+          flatShading: true,
+          side: THREE.DoubleSide
+        });
+        bloomMat = new THREE.MeshPhysicalMaterial({
+          roughness: 0.05,
+          metalness: 0.22,
+          clearcoat: 1.0,
+          emissive: 0x3b1f6e,
+          emissiveIntensity: 0.35,
+          transparent: true,
+          opacity: 0.9,
+          flatShading: true,
+          side: THREE.DoubleSide
+        });
+      } else {
+        // bioluminescent
+        woodMat = new THREE.MeshStandardMaterial({
+          map: textureCache.bioAlbedo,
+          emissive: new THREE.Color(0xffffff),
+          emissiveMap: textureCache.bioEmissive,
+          emissiveIntensity: 1.15,
+          roughness: 0.65,
+          metalness: 0.12
+        });
+        leafMat = new THREE.MeshStandardMaterial({
+          map: textureCache.leafMap,
+          emissive: new THREE.Color(0x00d4b8),
+          emissiveIntensity: 0.62,
+          roughness: 0.35,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide
+        });
+        bloomMat = new THREE.MeshStandardMaterial({
+          emissive: new THREE.Color(0xf472b6),
+          emissiveIntensity: 0.95,
+          roughness: 0.25,
+          metalness: 0.05,
+          side: THREE.DoubleSide
+        });
+      }
+
+      patchWoodMaterial(woodMat);
+      patchInstancedFoliageMaterial(leafMat, 0.09);
+      patchInstancedFoliageMaterial(bloomMat, 0.06);
+      return { woodMat, leafMat, bloomMat };
+    }
+
+    function disposeMesh(mesh) {
+      if (!mesh) return;
+      treeGroup.remove(mesh);
+      if (mesh.geometry) mesh.geometry.dispose();
+      if (mesh.material) {
+        if (Array.isArray(mesh.material)) mesh.material.forEach(m => m.dispose());
+        else mesh.material.dispose();
+      }
+    }
+
+    function buildAmbientParticles(cfg) {
+      if (ambientParticles) {
+        scene.remove(ambientParticles);
+        ambientParticles.geometry.dispose();
+        ambientParticles.material.dispose();
+        ambientParticles = null;
+      }
+      const mult = state.quality === 'low' ? 0.5 : state.quality === 'high' ? 1.4 : 1.0;
+      const count = Math.floor(cfg.particleCount * mult);
+      const pos = new Float32Array(count * 3);
+      const seeds = new Float32Array(count);
+      const rng = createPRNG(state.seed + '-PARTICLES');
+      for (let i = 0; i < count; i++) {
+        const r = 1.2 + rng() * 5.2;
+        const a = rng() * Math.PI * 2;
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = -0.4 + rng() * 7.2;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+        seeds[i] = rng() * Math.PI * 2;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+      const mat = new THREE.PointsMaterial({
+        color: cfg.particleColor,
+        size: state.style === 'bioluminescent' ? 0.11 : 0.075,
+        transparent: true,
+        opacity: state.style === 'watercolor' ? 0.55 : 0.78,
+        depthWrite: false,
+        blending: (state.style === 'bioluminescent' || state.style === 'crystal') ? THREE.AdditiveBlending : THREE.NormalBlending
+      });
+      ambientParticles = new THREE.Points(geo, mat);
+      scene.add(ambientParticles);
+    }
+
+    function applyEnvironmentStyle() {
+      const cfg = STYLE_CONFIGS[state.style];
+      document.body.classList.toggle('theme-light', !!cfg.lightUI);
+      document.getElementById('style-badge').textContent = cfg.label;
+
+      skyUniforms.uTopColor.value.setHex(cfg.sky[0]);
+      skyUniforms.uMidColor.value.setHex(cfg.sky[1]);
+      skyUniforms.uBotColor.value.setHex(cfg.sky[2]);
+
+      keyLight.color.setHex(cfg.keyColor);
+      keyLight.intensity = cfg.keyInt;
+      hemiLight.color.setHex(cfg.hemiSky);
+      hemiLight.groundColor.setHex(cfg.hemiGround);
+      hemiLight.intensity = cfg.hemiInt;
+      rimLight.color.setHex(cfg.rimColor);
+      rimLight.intensity = cfg.rimInt;
+      bioCanopyLight.intensity = cfg.bioCanopy;
+      bioRootLight.intensity = cfg.bioRoot;
+
+      soilTopMat.color.setHex(cfg.soilColor);
+      earthChamberMat.color.setHex(cfg.chamberColor);
+      earthChamberMat.opacity = state.cutawaySoil ? 0.26 : 0.92;
+      earthChamberMat.depthWrite = !state.cutawaySoil;
+      rimRingMat.color.setHex(cfg.rimColorPed);
+
+      buildAmbientParticles(cfg);
+    }
+
+    function rebuildTreeMeshes(regenerateSkeleton = true) {
+      if (regenerateSkeleton || !currentTreeData) {
+        currentTreeData = generateTreeSkeleton();
+      }
+      disposeMesh(woodMesh);
+      disposeMesh(leafMesh);
+      disposeMesh(bloomMesh);
+
+      const cfg = STYLE_CONFIGS[state.style];
+      const { woodMat, leafMat, bloomMat } = createStyleMaterials(state.style);
+      const flat = state.style === 'crystal';
+
+      // 1. Wood (Trunk + Branches + Roots)
+      const woodGeo = buildWoodBufferGeometry(currentTreeData.segments, flat);
+      woodMesh = new THREE.Mesh(woodGeo, woodMat);
+      woodMesh.name = 'TroncoGalhosRaizes';
+      woodMesh.castShadow = true;
+      woodMesh.receiveShadow = true;
+      treeGroup.add(woodMesh);
+
+      // 2. Leaves (InstancedMesh)
+      const leafSlots = currentTreeData.leafSlots;
+      if (leafSlots.length > 0) {
+        const lGeo = createLeafGeometry(state.style);
+        const instMeta = new Float32Array(leafSlots.length * 4);
+        leafMesh = new THREE.InstancedMesh(lGeo, leafMat, leafSlots.length);
+        leafMesh.name = 'Folhagem';
+        leafMesh.castShadow = state.quality !== 'low';
+        leafMesh.receiveShadow = true;
+
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        const palette = cfg.leafPalette;
+
+        for (let i = 0; i < leafSlots.length; i++) {
+          const s = leafSlots[i];
+          dummy.position.copy(s.pos);
+          dummy.rotation.copy(s.rot);
+          dummy.scale.setScalar(s.scale);
+          dummy.updateMatrix();
+          leafMesh.setMatrixAt(i, dummy.matrix);
+
+          const hex = palette[Math.floor(s.shade * palette.length) % palette.length];
+          col.setHex(hex);
+          col.offsetHSL((s.shade - 0.5) * 0.03, 0, (s.shade - 0.5) * 0.08);
+          leafMesh.setColorAt(i, col);
+
+          instMeta[i * 4] = s.birth;
+          instMeta[i * 4 + 1] = s.dur;
+          instMeta[i * 4 + 2] = s.sway;
+          instMeta[i * 4 + 3] = s.phase;
+        }
+        lGeo.setAttribute('aInstMeta', new THREE.InstancedBufferAttribute(instMeta, 4));
+        leafMesh.instanceMatrix.needsUpdate = true;
+        if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
+        treeGroup.add(leafMesh);
+      } else {
+        leafMesh = null;
+      }
+
+      // 3. Blossoms (InstancedMesh)
+      const bloomSlots = currentTreeData.bloomSlots;
+      if (bloomSlots.length > 0) {
+        const bGeo = createBlossomGeometry(state.style);
+        const instMeta = new Float32Array(bloomSlots.length * 4);
+        bloomMesh = new THREE.InstancedMesh(bGeo, bloomMat, bloomSlots.length);
+        bloomMesh.name = 'Florescimento';
+
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        let bPalette = BLOOM_PALETTES[state.bloomColor] || BLOOM_PALETTES.sakura;
+        if (state.style === 'wood') bPalette = [0xf5e6cc, 0xe8d0aa, 0xfff5e0];
+        if (state.style === 'crystal') bPalette = [0xe879f9, 0x93c5fd, 0xf5d0fe];
+        if (state.style === 'bioluminescent') bPalette = [0xf472b6, 0x00f5d4, 0xfef08a];
+
+        for (let i = 0; i < bloomSlots.length; i++) {
+          const s = bloomSlots[i];
+          dummy.position.copy(s.pos);
+          dummy.rotation.copy(s.rot);
+          dummy.scale.setScalar(s.scale);
+          dummy.updateMatrix();
+          bloomMesh.setMatrixAt(i, dummy.matrix);
+
+          col.setHex(bPalette[Math.floor(s.shade * bPalette.length) % bPalette.length]);
+          bloomMesh.setColorAt(i, col);
+
+          instMeta[i * 4] = s.birth;
+          instMeta[i * 4 + 1] = s.dur;
+          instMeta[i * 4 + 2] = s.sway;
+          instMeta[i * 4 + 3] = s.phase;
+        }
+        bGeo.setAttribute('aInstMeta', new THREE.InstancedBufferAttribute(instMeta, 4));
+        bloomMesh.instanceMatrix.needsUpdate = true;
+        if (bloomMesh.instanceColor) bloomMesh.instanceColor.needsUpdate = true;
+        treeGroup.add(bloomMesh);
+      } else {
+        bloomMesh = null;
+      }
+
+      applyEnvironmentStyle();
+
+      // Telemetry HUD
+      document.getElementById('stat-seed').textContent = `SEED: ${state.seed}`;
+      document.getElementById('stat-branches').textContent = `${currentTreeData.segments.length} segs`;
+      document.getElementById('stat-leaves').textContent = `${leafSlots.length + bloomSlots.length} folhas/flores`;
+    }
+
+    // =========================================================================
+    // 10. NATIVE BINARY GLB 2.0 EXPORTER (100% Spec-Compliant, Zero External Addons)
+    // =========================================================================
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(edge1 - edge0, 0.0001)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function bakeCurrentTreeToGLB(includePedestal) {
+      if (!currentTreeData) return null;
+      const gNow = state.growth;
+      const meshesToExport = [];
+
+      // Helper: convert Geometry + Color into exportable primitive data
+      function extractWoodMesh() {
+        const geo = woodMesh.geometry;
+        const posAttr = geo.attributes.position;
+        const nrmAttr = geo.attributes.normal;
+        const origAttr = geo.attributes.aOrigin;
+        const gpAttr = geo.attributes.aGrowParams;
+        const idxAttr = geo.index;
+
+        const outPos = new Float32Array(posAttr.count * 3);
+        const outNrm = new Float32Array(nrmAttr.count * 3);
+        for (let i = 0; i < posAttr.count; i++) {
+          const birth = gpAttr.getX(i);
+          const dur = gpAttr.getY(i);
+          const s = smoothstep(birth, birth + dur, gNow);
+          outPos[i * 3]     = origAttr.getX(i) + (posAttr.getX(i) - origAttr.getX(i)) * s;
+          outPos[i * 3 + 1] = origAttr.getY(i) + (posAttr.getY(i) - origAttr.getY(i)) * s;
+          outPos[i * 3 + 2] = origAttr.getZ(i) + (posAttr.getZ(i) - origAttr.getZ(i)) * s;
+          outNrm[i * 3]     = nrmAttr.getX(i);
+          outNrm[i * 3 + 1] = nrmAttr.getY(i);
+          outNrm[i * 3 + 2] = nrmAttr.getZ(i);
+        }
+        const outIdx = new Uint32Array(idxAttr.array);
+        const woodColors = {
+          realistic: [0.34, 0.24, 0.16, 1],
+          watercolor: [0.49, 0.39, 0.32, 1],
+          wood: [0.45, 0.28, 0.16, 1],
+          crystal: [0.74, 0.91, 1.0, 0.85],
+          bioluminescent: [0.08, 0.14, 0.22, 1]
+        };
+        return {
+          name: 'TroncoGalhosRaizes',
+          positions: outPos,
+          normals: outNrm,
+          indices: outIdx,
+          baseColor: woodColors[state.style] || [0.35, 0.25, 0.18, 1],
+          roughness: state.style === 'crystal' ? 0.1 : state.style === 'wood' ? 0.38 : 0.88,
+          metalness: state.style === 'crystal' ? 0.15 : 0.03,
+          emissive: state.style === 'bioluminescent' ? [0.0, 0.35, 0.35] : [0, 0, 0]
+        };
+      }
+
+      function extractInstanced(instMesh, name, defaultColor, emissive) {
+        if (!instMesh || instMesh.count === 0) return null;
+        const baseGeo = instMesh.geometry;
+        const bPos = baseGeo.attributes.position;
+        const bNrm = baseGeo.attributes.normal;
+        const bIdx = baseGeo.index;
+        const meta = baseGeo.attributes.aInstMeta;
+
+        // Collect visible instances at current growth
+        const visibleIds = [];
+        for (let i = 0; i < instMesh.count; i++) {
+          const s = smoothstep(meta.getX(i), meta.getX(i) + meta.getY(i), gNow);
+          if (s > 0.04) visibleIds.push({ i, s });
+        }
+        if (visibleIds.length === 0) return null;
+
+        const vCountPer = bPos.count;
+        const iCountPer = bIdx ? bIdx.count : bPos.count;
+        const outPos = new Float32Array(visibleIds.length * vCountPer * 3);
+        const outNrm = new Float32Array(visibleIds.length * vCountPer * 3);
+        const outCol = new Float32Array(visibleIds.length * vCountPer * 3);
+        const outIdx = new Uint32Array(visibleIds.length * iCountPer);
+
+        const mat4 = new THREE.Matrix4();
+        const normalMat = new THREE.Matrix3();
+        const v = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        const col = new THREE.Color();
+
+        for (let k = 0; k < visibleIds.length; k++) {
+          const { i, s } = visibleIds[k];
+          instMesh.getMatrixAt(i, mat4);
+          normalMat.getNormalMatrix(mat4);
+          if (instMesh.instanceColor) instMesh.getColorAt(i, col);
+          else col.setRGB(defaultColor[0], defaultColor[1], defaultColor[2]);
+
+          const vBase = k * vCountPer;
+          for (let j = 0; j < vCountPer; j++) {
+            v.fromBufferAttribute(bPos, j).multiplyScalar(s).applyMatrix4(mat4);
+            n.fromBufferAttribute(bNrm, j).applyMatrix3(normalMat).normalize();
+            const o3 = (vBase + j) * 3;
+            outPos[o3] = v.x; outPos[o3 + 1] = v.y; outPos[o3 + 2] = v.z;
+            outNrm[o3] = n.x; outNrm[o3 + 1] = n.y; outNrm[o3 + 2] = n.z;
+            outCol[o3] = col.r; outCol[o3 + 1] = col.g; outCol[o3 + 2] = col.b;
+          }
+          const iBase = k * iCountPer;
+          for (let j = 0; j < iCountPer; j++) {
+            outIdx[iBase + j] = vBase + (bIdx ? bIdx.getX(j) : j);
+          }
+        }
+        return {
+          name,
+          positions: outPos,
+          normals: outNrm,
+          colors: outCol,
+          indices: outIdx,
+          baseColor: [1, 1, 1, 1],
+          roughness: state.style === 'crystal' ? 0.08 : 0.65,
+          metalness: state.style === 'crystal' ? 0.16 : 0.02,
+          emissive: emissive || [0, 0, 0],
+          doubleSided: true
+        };
+      }
+
+      meshesToExport.push(extractWoodMesh());
+      const lExport = extractInstanced(leafMesh, 'Folhagem', [0.3, 0.65, 0.42], state.style === 'bioluminescent' ? [0.0, 0.45, 0.4] : [0, 0, 0]);
+      if (lExport) meshesToExport.push(lExport);
+      const bExport = extractInstanced(bloomMesh, 'Florescimento', [1.0, 0.78, 0.85], state.style === 'bioluminescent' ? [0.65, 0.2, 0.45] : [0, 0, 0]);
+      if (bExport) meshesToExport.push(bExport);
+
+      if (includePedestal) {
+        const pGeo = soilTopMesh.geometry;
+        const pPos = new Float32Array(pGeo.attributes.position.array);
+        for (let i = 1; i < pPos.length; i += 3) pPos[i] -= 0.10;
+        const c = soilTopMat.color;
+        meshesToExport.push({
+          name: 'PedestalSolo',
+          positions: pPos,
+          normals: new Float32Array(pGeo.attributes.normal.array),
+          indices: new Uint32Array(pGeo.index.array),
+          baseColor: [c.r, c.g, c.b, 1],
+          roughness: 0.92,
+          metalness: 0.02,
+          emissive: [0, 0, 0]
+        });
+      }
+
+      // Pack binary buffer + glTF 2.0 JSON
+      const chunks = [];
+      let byteOffset = 0;
+      const bufferViews = [];
+      const accessors = [];
+      const materials = [];
+      const meshes = [];
+      const nodes = [];
+
+      function appendBuffer(typedArray, target) {
+        const bytes = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+        const pad = (4 - (bytes.byteLength % 4)) % 4;
+        const bvIndex = bufferViews.length;
+        bufferViews.push({
+          buffer: 0,
+          byteOffset,
+          byteLength: bytes.byteLength,
+          ...(target ? { target } : {})
+        });
+        chunks.push(bytes);
+        if (pad > 0) chunks.push(new Uint8Array(pad));
+        byteOffset += bytes.byteLength + pad;
+        return bvIndex;
+      }
+
+      function minMaxVec3(arr) {
+        const min = [Infinity, Infinity, Infinity];
+        const max = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < arr.length; i += 3) {
+          if (arr[i] < min[0]) min[0] = arr[i];
+          if (arr[i + 1] < min[1]) min[1] = arr[i + 1];
+          if (arr[i + 2] < min[2]) min[2] = arr[i + 2];
+          if (arr[i] > max[0]) max[0] = arr[i];
+          if (arr[i + 1] > max[1]) max[1] = arr[i + 1];
+          if (arr[i + 2] > max[2]) max[2] = arr[i + 2];
+        }
+        return { min, max };
+      }
+
+      meshesToExport.forEach((m, idx) => {
+        const posBV = appendBuffer(m.positions, 34962);
+        const mm = minMaxVec3(m.positions);
+        const posAcc = accessors.length;
+        accessors.push({
+          bufferView: posBV, componentType: 5126, count: m.positions.length / 3,
+          type: 'VEC3', min: mm.min, max: mm.max
+        });
+
+        const nrmBV = appendBuffer(m.normals, 34962);
+        const nrmAcc = accessors.length;
+        accessors.push({
+          bufferView: nrmBV, componentType: 5126, count: m.normals.length / 3, type: 'VEC3'
+        });
+
+        const attributes = { POSITION: posAcc, NORMAL: nrmAcc };
+        if (m.colors) {
+          const colBV = appendBuffer(m.colors, 34962);
+          const colAcc = accessors.length;
+          accessors.push({
+            bufferView: colBV, componentType: 5126, count: m.colors.length / 3, type: 'VEC3'
+          });
+          attributes.COLOR_0 = colAcc;
+        }
+
+        const idxBV = appendBuffer(m.indices, 34963);
+        const idxAcc = accessors.length;
+        accessors.push({
+          bufferView: idxBV, componentType: 5125, count: m.indices.length, type: 'SCALAR'
+        });
+
+        const matObj = {
+          name: `${m.name}_Mat`,
+          pbrMetallicRoughness: {
+            baseColorFactor: m.baseColor,
+            metallicFactor: m.metalness,
+            roughnessFactor: m.roughness
+          },
+          doubleSided: !!m.doubleSided
+        };
+        if (m.emissive && (m.emissive[0] > 0 || m.emissive[1] > 0 || m.emissive[2] > 0)) {
+          matObj.emissiveFactor = m.emissive;
+        }
+        if (m.baseColor[3] < 0.99) matObj.alphaMode = 'BLEND';
+        materials.push(matObj);
+
+        meshes.push({
+          name: m.name,
+          primitives: [{ attributes, indices: idxAcc, material: idx }]
+        });
+        nodes.push({ name: m.name, mesh: idx });
+      });
+
+      const gltf = {
+        asset: { version: '2.0', generator: 'Árvore Fractal Viva Studio (Three.js)' },
+        scene: 0,
+        scenes: [{ name: `Arvore_${state.seed}`, nodes: nodes.map((_, i) => i) }],
+        nodes,
+        meshes,
+        materials,
+        accessors,
+        bufferViews,
+        buffers: [{ byteLength: byteOffset }]
+      };
+
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
+      const jsonPad = (4 - (jsonBytes.byteLength % 4)) % 4;
+      const jsonChunkLen = jsonBytes.byteLength + jsonPad;
+      const totalLen = 12 + 8 + jsonChunkLen + 8 + byteOffset;
+
+      const glb = new ArrayBuffer(totalLen);
+      const view = new DataView(glb);
+      const outU8 = new Uint8Array(glb);
+
+      // GLB Header
+      view.setUint32(0, 0x46546C67, true); // "glTF"
+      view.setUint32(4, 2, true);          // version 2
+      view.setUint32(8, totalLen, true);
+
+      // JSON Chunk
+      view.setUint32(12, jsonChunkLen, true);
+      view.setUint32(16, 0x4E4F534A, true); // "JSON"
+      outU8.set(jsonBytes, 20);
+      for (let i = 0; i < jsonPad; i++) outU8[20 + jsonBytes.byteLength + i] = 0x20;
+
+      // BIN Chunk
+      const binHeaderPos = 20 + jsonChunkLen;
+      view.setUint32(binHeaderPos, byteOffset, true);
+      view.setUint32(binHeaderPos + 4, 0x004E4942, true); // "BIN\0"
+      let writeCursor = binHeaderPos + 8;
+      for (const ch of chunks) {
+        outU8.set(ch, writeCursor);
+        writeCursor += ch.byteLength;
+      }
+
+      return new Blob([glb], { type: 'model/gltf-binary' });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function handleExportGLB() {
+      const includePedestal = document.getElementById('export-include-pedestal').checked;
+      showToast('Compilando malha 3D em formato GLB...');
+      setTimeout(() => {
+        const blob = bakeCurrentTreeToGLB(includePedestal);
+        if (!blob) {
+          showToast('Não foi possível exportar a árvore.');
+          return;
+        }
+        const safeSeed = state.seed.replace(/[^a-zA-Z0-9_-]/g, '');
+        const fname = `arvore-fractal-${safeSeed}-${state.style}.glb`;
+        downloadBlob(blob, fname);
+        showToast(`Modelo ${fname} exportado (${(blob.size / 1024).toFixed(0)} KB)`);
+      }, 40);
+    }
+
+    // =========================================================================
+    // 11. HIGH-RES IMAGE CAPTURE (PNG + Optional Transparent Background)
+    // =========================================================================
+    function handleCapturePNG() {
+      const scale = parseInt(document.getElementById('capture-scale').value, 10) || 1;
+      const transparent = document.getElementById('capture-transparent').checked;
+
+      const prevW = window.innerWidth;
+      const prevH = window.innerHeight;
+      const prevPR = renderer.getPixelRatio();
+      const prevSkyVis = skyDome.visible;
+
+      if (transparent) {
+        skyDome.visible = false;
+        renderer.setClearAlpha(0);
+      }
+      renderer.setPixelRatio(Math.min(2, scale));
+      renderer.setSize(prevW, prevH, false);
+      renderer.render(scene, camera);
+
+      const dataUrl = renderer.domElement.toDataURL('image/png');
+
+      // Restore
+      skyDome.visible = prevSkyVis;
+      renderer.setClearAlpha(1);
+      renderer.setPixelRatio(prevPR);
+      renderer.setSize(prevW, prevH, false);
+      renderer.render(scene, camera);
+
+      const a = document.createElement('a');
+      const safeSeed = state.seed.replace(/[^a-zA-Z0-9_-]/g, '');
+      a.download = `arvore-fractal-${safeSeed}-${state.style}.png`;
+      a.href = dataUrl;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(transparent ? 'Captura PNG com fundo transparente salva!' : 'Captura PNG em alta definição salva!');
+    }
+
+    // =========================================================================
+    // 12. PROCEDURAL AMBIENT WIND AUDIO (Web Audio API)
+    // =========================================================================
+    let audioCtx = null;
+    let windGain = null;
+    let windFilter = null;
+
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      const btn = document.getElementById('btn-audio-toggle');
+      const icon = document.getElementById('icon-audio');
+      btn.setAttribute('aria-pressed', String(state.audioEnabled));
+
+      if (state.audioEnabled) {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) { showToast('Áudio Web indisponível neste navegador.'); state.audioEnabled = false; return; }
+          audioCtx = new AC();
+          const bufLen = audioCtx.sampleRate * 2;
+          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 2.8;
+          }
+          const src = audioCtx.createBufferSource();
+          src.buffer = noiseBuf;
+          src.loop = true;
+
+          windFilter = audioCtx.createBiquadFilter();
+          windFilter.type = 'bandpass';
+          windFilter.frequency.value = 340;
+          windFilter.Q.value = 1.6;
+
+          windGain = audioCtx.createGain();
+          windGain.gain.value = 0.04;
+
+          src.connect(windFilter);
+          windFilter.connect(windGain);
+          windGain.connect(audioCtx.destination);
+          src.start();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        windGain.gain.setTargetAtTime(0.02 + (state.wind / 100) * 0.14, audioCtx.currentTime, 0.25);
+        btn.innerHTML = '<i id="icon-audio" data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-400"></i>';
+        showToast('Brisa ambiente ativada');
+      } else {
+        if (windGain && audioCtx) {
+          windGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
+        }
+        btn.innerHTML = '<i id="icon-audio" data-lucide="volume-x" class="w-3.5 h-3.5 text-slate-400"></i>';
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 13. UI BINDINGS & INTERACTIVITY
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    function updateGrowthUI() {
+      const pct = Math.round(state.growth * 100);
+      document.getElementById('val-growth').textContent = `${pct}%`;
+      document.getElementById('ctrl-growth').value = pct;
+      const stageEl = document.getElementById('growth-stage-label');
+      if (pct < 18) stageEl.textContent = 'Germinação & Raízes';
+      else if (pct < 45) stageEl.textContent = 'Elevação do Tronco';
+      else if (pct < 70) stageEl.textContent = 'Ramificação Fractal';
+      else if (pct < 88) stageEl.textContent = 'Expansão da Copa';
+      else if (pct < 100) stageEl.textContent = 'Florescimento Pleno';
+      else stageEl.textContent = 'Árvore Madura Viva';
+    }
+
+    function syncControlsFromState() {
+      document.getElementById('input-seed').value = state.seed;
+      document.getElementById('ctrl-depth').value = state.depth;
+      document.getElementById('val-depth').textContent = state.depth;
+      document.getElementById('ctrl-branchCount').value = state.branchCount;
+      document.getElementById('val-branchCount').textContent = state.branchCount;
+      document.getElementById('ctrl-curvature').value = state.curvature;
+      document.getElementById('val-curvature').textContent = `${state.curvature}%`;
+      document.getElementById('ctrl-spread').value = state.spread;
+      document.getElementById('val-spread').textContent = `${state.spread}°`;
+      document.getElementById('ctrl-trunkThickness').value = Math.round(state.trunkThickness * 100);
+      document.getElementById('val-trunkThickness').textContent = `${state.trunkThickness.toFixed(2)}m`;
+
+      document.getElementById('ctrl-leafDensity').value = state.leafDensity;
+      document.getElementById('val-leafDensity').textContent = `${state.leafDensity}%`;
+      document.getElementById('ctrl-leafSize').value = Math.round(state.leafSize * 100);
+      document.getElementById('val-leafSize').textContent = `${state.leafSize.toFixed(2)}x`;
+      document.getElementById('ctrl-leafSpread').value = state.leafSpread;
+      document.getElementById('val-leafSpread').textContent = `${state.leafSpread}%`;
+      document.getElementById('ctrl-bloom').value = state.bloom;
+      document.getElementById('val-bloom').textContent = `${state.bloom}%`;
+
+      document.getElementById('ctrl-rootDev').value = state.rootDev;
+      document.getElementById('val-rootDev').textContent = `${state.rootDev}%`;
+      document.getElementById('ctrl-rootDepth').value = state.rootDepth;
+      document.getElementById('val-rootDepth').textContent = `${state.rootDepth}%`;
+      document.getElementById('ctrl-cutaway').checked = state.cutawaySoil;
+
+      document.getElementById('ctrl-wind').value = state.wind;
+      document.getElementById('val-wind').textContent = `${state.wind}%`;
+      document.getElementById('ctrl-gust').value = state.gust;
+      document.getElementById('val-gust').textContent = `${state.gust}%`;
+      document.getElementById('ctrl-windDir').value = state.windDir;
+      document.getElementById('val-windDir').textContent = `${state.windDir}°`;
+
+      document.querySelectorAll('.style-card').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.style === state.style);
+      });
+      document.querySelectorAll('.bloom-color-btn').forEach(btn => {
+        const isAct = btn.dataset.bloomColor === state.bloomColor;
+        btn.classList.toggle('border-emerald-400', isAct);
+        btn.classList.toggle('border-2', isAct);
+      });
+    }
+
+    let rebuildDebounce = null;
+    function scheduleRebuild(immediate = false) {
+      clearTimeout(rebuildDebounce);
+      if (immediate) {
+        rebuildTreeMeshes(true);
+      } else {
+        rebuildDebounce = setTimeout(() => rebuildTreeMeshes(true), 55);
+      }
+    }
+
+    // Bind sliders
+    function bindSlider(id, onVal) {
+      const el = document.getElementById(id);
+      el.addEventListener('input', (e) => onVal(parseFloat(e.target.value)));
+    }
+
+    bindSlider('ctrl-depth', (v) => { state.depth = v; document.getElementById('val-depth').textContent = v; scheduleRebuild(); });
+    bindSlider('ctrl-branchCount', (v) => { state.branchCount = v; document.getElementById('val-branchCount').textContent = v; scheduleRebuild(); });
+    bindSlider('ctrl-curvature', (v) => { state.curvature = v; document.getElementById('val-curvature').textContent = `${v}%`; scheduleRebuild(); });
+    bindSlider('ctrl-spread', (v) => { state.spread = v; document.getElementById('val-spread').textContent = `${v}°`; scheduleRebuild(); });
+    bindSlider('ctrl-trunkThickness', (v) => { state.trunkThickness = v / 100; document.getElementById('val-trunkThickness').textContent = `${state.trunkThickness.toFixed(2)}m`; scheduleRebuild(); });
+
+    bindSlider('ctrl-leafDensity', (v) => { state.leafDensity = v; document.getElementById('val-leafDensity').textContent = `${v}%`; scheduleRebuild(); });
+    bindSlider('ctrl-leafSize', (v) => { state.leafSize = v / 100; document.getElementById('val-leafSize').textContent = `${state.leafSize.toFixed(2)}x`; scheduleRebuild(); });
+    bindSlider('ctrl-leafSpread', (v) => { state.leafSpread = v; document.getElementById('val-leafSpread').textContent = `${v}%`; scheduleRebuild(); });
+    bindSlider('ctrl-bloom', (v) => { state.bloom = v; document.getElementById('val-bloom').textContent = `${v}%`; scheduleRebuild(); });
+
+    bindSlider('ctrl-rootDev', (v) => { state.rootDev = v; document.getElementById('val-rootDev').textContent = `${v}%`; scheduleRebuild(); });
+    bindSlider('ctrl-rootDepth', (v) => { state.rootDepth = v; document.getElementById('val-rootDepth').textContent = `${v}%`; scheduleRebuild(); });
+
+    document.getElementById('ctrl-cutaway').addEventListener('change', (e) => {
+      state.cutawaySoil = e.target.checked;
+      applyEnvironmentStyle();
+    });
+
+    bindSlider('ctrl-wind', (v) => {
+      state.wind = v;
+      document.getElementById('val-wind').textContent = `${v}%`;
+      treeUniforms.uWindStrength.value = v / 100;
+      if (state.audioEnabled && windGain && audioCtx) {
+        windGain.gain.setTargetAtTime(0.02 + (v / 100) * 0.14, audioCtx.currentTime, 0.2);
+      }
+    });
+    bindSlider('ctrl-gust', (v) => {
+      state.gust = v;
+      document.getElementById('val-gust').textContent = `${v}%`;
+      treeUniforms.uWindGust.value = v / 100;
+    });
+    bindSlider('ctrl-windDir', (v) => {
+      state.windDir = v;
+      document.getElementById('val-windDir').textContent = `${v}°`;
+      const rad = THREE.MathUtils.degToRad(v);
+      treeUniforms.uWindDir.value.set(Math.cos(rad), Math.sin(rad));
+    });
+
+    // Growth timeline controls
+    bindSlider('ctrl-growth', (v) => {
+      state.growth = v / 100;
+      treeUniforms.uGrowth.value = state.growth;
+      updateGrowthUI();
+    });
+
+    function togglePlayGrowth() {
+      if (state.growth >= 0.999 && !state.playing) {
+        state.growth = 0.0;
+      }
+      state.playing = !state.playing;
+      const playBtn = document.getElementById('btn-play-growth');
+      playBtn.innerHTML = `<i id="icon-play" data-lucide="${state.playing ? 'pause' : 'play'}" class="w-4 h-4"></i>`;
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function regrowFromZero() {
+      state.growth = 0.0;
+      state.playing = true;
+      treeUniforms.uGrowth.value = 0.0;
+      const playBtn = document.getElementById('btn-play-growth');
+      playBtn.innerHTML = '<i id="icon-play" data-lucide="pause" class="w-4 h-4"></i>';
+      if (window.lucide) window.lucide.createIcons();
+      updateGrowthUI();
+    }
+
+    document.getElementById('btn-play-growth').addEventListener('click', togglePlayGrowth);
+    document.getElementById('btn-regrow').addEventListener('click', regrowFromZero);
+
+    const SPEEDS = [0.5, 1.0, 2.0, 3.5];
+    let speedIdx = 1;
+    document.getElementById('btn-speed').addEventListener('click', () => {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      state.growthSpeed = SPEEDS[speedIdx];
+      document.getElementById('btn-speed').textContent = `${state.growthSpeed.toFixed(1)}x`;
+    });
+
+    // Seed actions
+    function applyNewSeed(newSeed, restartGrowth = true) {
+      state.seed = (newSeed || generateRandomSeedString()).trim().toUpperCase().slice(0, 24) || 'IPE-402';
+      document.getElementById('input-seed').value = state.seed;
+      rebuildTreeMeshes(true);
+      if (restartGrowth) regrowFromZero();
+      showToast(`Semente ${state.seed} cultivada`);
+    }
+
+    document.getElementById('btn-apply-seed').addEventListener('click', () => {
+      applyNewSeed(document.getElementById('input-seed').value, true);
+    });
+    document.getElementById('input-seed').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyNewSeed(e.target.value, true);
+    });
+    document.getElementById('btn-random-seed').addEventListener('click', () => applyNewSeed(generateRandomSeedString(), true));
+    document.getElementById('btn-quick-seed').addEventListener('click', () => applyNewSeed(generateRandomSeedString(), true));
+    document.getElementById('btn-copy-seed').addEventListener('click', () => {
+      const text = state.seed;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`Semente "${text}" copiada!`)).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+    function fallbackCopy(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(`Semente "${txt}" copiada!`); } catch (err) {}
+      document.body.removeChild(ta);
+    }
+
+    // Presets
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        Object.assign(state, p);
+        syncControlsFromState();
+        rebuildTreeMeshes(true);
+        regrowFromZero();
+        showToast(`Preset "${btn.querySelector('div').textContent}" aplicado`);
+      });
+    });
+
+    // Visual Styles
+    document.querySelectorAll('.style-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.style = btn.dataset.style;
+        syncControlsFromState();
+        rebuildTreeMeshes(false); // Reuse exact skeleton, swap materials/geometry style!
+        showToast(`Estilo ${STYLE_CONFIGS[state.style].label} ativado`);
+      });
+    });
+
+    // Bloom Colors
+    document.querySelectorAll('.bloom-color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.bloomColor = btn.dataset.bloomColor;
+        syncControlsFromState();
+        rebuildTreeMeshes(false);
+      });
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const act = b.dataset.tab === target;
+          b.classList.toggle('active', act);
+          b.classList.toggle('text-slate-400', !act);
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${target}`);
+        });
+      });
+    });
+
+    // Drawer Toggle
+    const drawerEl = document.getElementById('studio-drawer');
+    if (window.innerWidth < 769) drawerEl.classList.add('drawer-closed');
+    document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+      drawerEl.classList.toggle('drawer-closed');
+    });
+
+    // Camera Presets & Auto-Rotate
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+    document.getElementById('btn-autorotate').addEventListener('click', () => {
+      state.autoRotate = !state.autoRotate;
+      document.getElementById('label-autorotate').textContent = state.autoRotate ? 'Órbita: On' : 'Órbita: Off';
+      document.getElementById('btn-autorotate').setAttribute('aria-pressed', String(state.autoRotate));
+    });
+
+    // Immersive / Cinema Mode
+    function setImmersive(val) {
+      state.immersive = val;
+      document.body.classList.toggle('immersive-mode', val);
+      document.getElementById('btn-exit-immersive').classList.toggle('hidden', !val);
+    }
+    document.getElementById('btn-immersive').addEventListener('click', () => setImmersive(true));
+    document.getElementById('btn-exit-immersive').addEventListener('click', () => setImmersive(false));
+
+    // Export, Photo, Audio, Quality, Recipe JSON
+    document.getElementById('btn-export-glb').addEventListener('click', handleExportGLB);
+    document.getElementById('btn-quick-glb').addEventListener('click', handleExportGLB);
+    document.getElementById('btn-capture-png').addEventListener('click', handleCapturePNG);
+    document.getElementById('btn-quick-photo').addEventListener('click', handleCapturePNG);
+    document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
+
+    document.querySelectorAll('.quality-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.quality = btn.dataset.quality;
+        document.querySelectorAll('.quality-btn').forEach(b => {
+          const act = b.dataset.quality === state.quality;
+          b.classList.toggle('bg-emerald-500/20', act);
+          b.classList.toggle('border-emerald-400/40', act);
+          b.classList.toggle('text-emerald-300', act);
+        });
+        const maxPR = state.quality === 'low' ? 1 : state.quality === 'high' ? 2 : 1.5;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPR));
+        renderer.shadowMap.enabled = state.quality !== 'low';
+        rebuildTreeMeshes(true);
+        showToast(`Perfil de qualidade: ${btn.textContent}`);
+      });
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const recipe = {
+        app: 'ArvoreFractalViva',
+        version: '1.0',
+        timestamp: new Date().toISOString(),
+        parameters: {
+          seed: state.seed, depth: state.depth, branchCount: state.branchCount,
+          curvature: state.curvature, spread: state.spread, trunkThickness: state.trunkThickness,
+          leafDensity: state.leafDensity, leafSize: state.leafSize, leafSpread: state.leafSpread,
+          bloom: state.bloom, bloomColor: state.bloomColor,
+          rootDev: state.rootDev, rootDepth: state.rootDepth,
+          style: state.style, wind: state.wind, gust: state.gust, windDir: state.windDir
+        }
+      };
+      const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `receita-arvore-${state.seed}.json`);
+      showToast('Receita botânica JSON salva!');
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlayGrowth(); }
+      else if (e.key === 'r' || e.key === 'R') applyNewSeed(generateRandomSeedString(), true);
+      else if (e.key === 'p' || e.key === 'P') handleCapturePNG();
+      else if (e.key === 'e' || e.key === 'E') handleExportGLB();
+      else if (e.key === 'Escape' && state.immersive) setImmersive(false);
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 14. ANIMATION LOOP (Growth, Wind, Bioluminescent Pulse, Particles, FPS)
+    // =========================================================================
+    let lastTime = performance.now();
+    let fpsFrames = 0;
+    let fpsLast = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      treeUniforms.uTime.value += dt;
+
+      // Growth Progression
+      if (state.playing && state.growth < 1.0) {
+        state.growth = Math.min(1.0, state.growth + dt * 0.13 * state.growthSpeed);
+        treeUniforms.uGrowth.value = state.growth;
+        updateGrowthUI();
+        if (state.growth >= 1.0) {
+          state.playing = false;
+          const playBtn = document.getElementById('btn-play-growth');
+          playBtn.innerHTML = '<i id="icon-play" data-lucide="play" class="w-4 h-4"></i>';
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+
+      // Bioluminescent breathing pulse
+      if (state.style === 'bioluminescent' && woodMesh && woodMesh.material) {
+        const pulse = 0.85 + Math.sin(treeUniforms.uTime.value * 1.9) * 0.35;
+        woodMesh.material.emissiveIntensity = pulse;
+        bioCanopyLight.intensity = 2.0 + Math.sin(treeUniforms.uTime.value * 1.5) * 0.6;
+        bioRootLight.intensity = 1.5 + Math.cos(treeUniforms.uTime.value * 1.3) * 0.45;
+      }
+
+      // Ambient Particles Drift
+      if (ambientParticles) {
+        const pos = ambientParticles.geometry.attributes.position;
+        const seeds = ambientParticles.geometry.attributes.aSeed;
+        const wStr = 0.15 + (state.wind / 100) * 0.85;
+        const wx = treeUniforms.uWindDir.value.x;
+        const wz = treeUniforms.uWindDir.value.y;
+        const rise = state.style === 'bioluminescent' ? 0.24 : -0.10;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i) + (wx * wStr * 0.4 + Math.sin(treeUniforms.uTime.value + seeds.getX(i)) * 0.18) * dt;
+          let y = pos.getY(i) + (rise + Math.cos(treeUniforms.uTime.value * 0.8 + seeds.getX(i)) * 0.1) * dt;
+          let z = pos.getZ(i) + (wz * wStr * 0.4) * dt;
+          if (y > 7.2) y = -0.3;
+          if (y < -0.6) y = 6.8;
+          if (Math.hypot(x, z) > 6.8) { x *= -0.7; z *= -0.7; }
+          pos.setXYZ(i, x, y, z);
+        }
+        pos.needsUpdate = true;
+      }
+
+      // Smooth Orbit Damping
+      if (state.autoRotate && !orbit.isDragging) {
+        orbit.goalTheta += dt * 0.16;
+      }
+      const damp = 1 - Math.exp(-dt * 7.5);
+      orbit.theta += (orbit.goalTheta - orbit.theta) * damp;
+      orbit.phi += (orbit.goalPhi - orbit.phi) * damp;
+      orbit.radius += (orbit.goalRadius - orbit.radius) * damp;
+      orbit.target.lerp(orbit.goalTarget, damp);
+
+      camera.position.set(
+        orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+        orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+        orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+      );
+      camera.lookAt(orbit.target);
+
+      renderer.render(scene, camera);
+
+      // FPS counter
+      fpsFrames++;
+      if (now - fpsLast >= 600) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+        document.getElementById('stat-fps').textContent = `${fps} FPS`;
+        fpsFrames = 0;
+        fpsLast = now;
+      }
+    }
+
+    // =========================================================================
+    // 15. INITIALIZATION
+    // =========================================================================
+    function init() {
+      if (window.lucide) window.lucide.createIcons();
+      buildProceduralTextures();
+      syncControlsFromState();
+
+      // Start at 35% and grow smoothly to 100% on first load so the user sees live animation immediately
+      state.growth = 0.25;
+      treeUniforms.uGrowth.value = state.growth;
+      rebuildTreeMeshes(true);
+      updateGrowthUI();
+
+      // Dismiss loading screen cleanly
+      const loader = document.getElementById('loading-overlay');
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => { loader.style.display = 'none'; }, 500);
+      }, 220);
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('load', init);
+  })();
+  </script>
+</body>
+</html>

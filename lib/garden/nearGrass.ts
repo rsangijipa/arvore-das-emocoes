@@ -5,7 +5,7 @@ import { createRandom } from "@/lib/environment/random";
 import { isDry, type PlantInstances } from "@/lib/environment/scatter";
 import { terrainHeight } from "@/lib/environment/terrain";
 import { bedAt } from "@/lib/garden/beds";
-import { exhibitAt } from "@/lib/garden/exhibits";
+import { placeAt } from "@/lib/garden/places";
 
 /**
  * Capim miudo em volta de quem caminha. Cada celula de 1 m tem a propria semente:
@@ -31,7 +31,7 @@ export function scatterNearGrass(cx: number, cz: number, radius: number, count: 
         const scale = 0.45 + random() * 0.45;
         const trait = [random(), 0.3 + random() * 0.6, 0.7 + random() * 0.5];
         if (Math.hypot(x - cx, z - cz) > radius || Math.hypot(x, z) < 0.9) continue;
-        if (bedAt(x, z) || exhibitAt(x, z) || trailDistance(x, z) <= 0.45) continue;
+        if (bedAt(x, z) || placeAt(x, z) || trailDistance(x, z) <= 0.45) continue;
         const y = terrainHeight(x, z);
         if (!isDry({ x, y, z, r: Math.hypot(x, z) })) continue;
         matrices.push(

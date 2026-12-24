@@ -1,0 +1,2251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Euphorbia sob o Céu — Reconstrução 3D Realista</title>
+  <meta name="description" content="Euphorbia sob o Céu — experiência interativa 3D da coleção Cenas 3D no Sangi3D.">
+  <link href="/Sistema/shared/vendor/fonts/823ce7ca3c9a.css" rel="stylesheet" />
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 30, 0.56);
+      --glass-border: rgba(255, 255, 255, 0.18);
+      --glass-hover: rgba(255, 255, 255, 0.14);
+      --accent: #b5d65c;
+      --accent-soft: rgba(181, 214, 92, 0.22);
+      --text-main: #f4f7f2;
+      --text-muted: rgba(244, 247, 242, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #8cb4d8;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: linear-gradient(180deg, #7ea8cf 0%, #b5d2e9 100%);
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .hud-hidden .hud-top {
+      opacity: 0;
+      transform: translateY(-12px);
+      pointer-events: none;
+    }
+
+    .brand-card {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+      max-width: 310px;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    }
+
+    .icon-btn:hover {
+      background: rgba(24, 36, 46, 0.72);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #eef8d2;
+    }
+
+    .fps-badge {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    /* Botanical Inspector Tooltip */
+    #inspector-card {
+      position: fixed;
+      top: 84px;
+      left: 16px;
+      z-index: 22;
+      max-width: 280px;
+      background: rgba(12, 20, 26, 0.76);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(181, 214, 92, 0.45);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #inspector-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .inspector-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .inspector-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 4px;
+    }
+
+    .inspector-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .inspector-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Bottom Immersive Bar */
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: calc(100% - 32px);
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .hud-hidden .hud-bottom {
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      pointer-events: none;
+    }
+
+    .studio-panel {
+      pointer-events: auto;
+      width: 100%;
+      background: rgba(13, 21, 28, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+      display: none;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+    }
+
+    .studio-panel.open {
+      display: grid;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .control-value {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .pill-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #12200b;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+      border-radius: 999px;
+    }
+
+    .dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.24);
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .dock-btn:hover {
+      background: var(--glass-hover);
+    }
+
+    .dock-btn.active {
+      background: var(--accent);
+      color: #13210b;
+      font-weight: 600;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 0 2px;
+    }
+
+    /* Restore HUD floating button when hidden */
+    #restore-hud-btn {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-hidden #restore-hud-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 72px;
+      right: 16px;
+      z-index: 30;
+      background: rgba(15, 24, 30, 0.86);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* WebGL fallback */
+    #webgl-fallback {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #16222c;
+      color: #f4f7f2;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .brand-sub { display: none; }
+      .brand-card { padding: 8px 12px; }
+      .dock { border-radius: 18px; padding: 6px 8px; }
+      .dock-btn { padding: 6px 10px; font-size: 11.5px; }
+      .dock-divider { display: none; }
+      .fps-badge { display: none; }
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-text">Sculpting Euphorbia PBR &amp; Céu Atmosférico...</div>
+  </div>
+
+  <div id="webgl-fallback">
+    <div>
+      <h2 style="margin-bottom:8px;">WebGL indisponível neste dispositivo</h2>
+      <p style="opacity:0.8;max-width:420px;line-height:1.5;">
+        Ative a aceleração por hardware no navegador para visualizar a reconstrução 3D interativa da Euphorbia sob o céu.
+      </p>
+    </div>
+  </div>
+
+  <div id="canvas-container" aria-label="Cena 3D interativa da Euphorbia sob o céu azul"></div>
+
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div class="brand-card">
+      <div class="brand-title">
+        <span class="status-dot"></span>
+        <span>Euphorbia sob o Céu 3D</span>
+      </div>
+      <div class="brand-sub">Arraste para orbitar • Role para zoom • Clique na planta para inspecionar</div>
+    </div>
+
+    <div class="top-actions">
+      <span class="fps-badge" id="fps-counter">60 FPS</span>
+      <button class="icon-btn" id="btn-audio" type="button" title="Ativar ou silenciar som ambiente">
+        <span id="audio-icon">🔇</span>
+        <span id="audio-label">Brisa</span>
+      </button>
+      <button class="icon-btn" id="btn-snapshot" type="button" title="Salvar captura em PNG">
+        <span>📷</span>
+        <span>PNG</span>
+      </button>
+      <button class="icon-btn" id="btn-hide-hud" type="button" title="Modo imersivo (Tecla H)">
+        <span>👁</span>
+        <span>Imersão</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Botanical Inspector -->
+  <aside id="inspector-card" aria-live="polite">
+    <div class="inspector-header">
+      <span class="inspector-tag" id="insp-tag">Anatomia Botânica</span>
+      <button class="inspector-close" id="btn-close-inspector" type="button" aria-label="Fechar">✕</button>
+    </div>
+    <div class="inspector-title" id="insp-title">Costela Ondulada</div>
+    <div class="inspector-desc" id="insp-desc"></div>
+  </aside>
+
+  <div id="toast" role="status"></div>
+
+  <!-- Restore HUD button -->
+  <button class="icon-btn" id="restore-hud-btn" type="button">Mostrar Controles (H)</button>
+
+  <!-- Bottom Immersive Controls -->
+  <footer class="hud-bottom">
+    <section class="studio-panel" id="studio-panel" aria-label="Painel do Estúdio 3D">
+      <div class="control-group">
+        <div class="control-label">
+          <span>Clima &amp; Luz Solar</span>
+          <span class="control-value" id="sun-label">Meio-dia</span>
+        </div>
+        <div class="pill-row" id="mood-pills">
+          <button class="pill-btn active" type="button" data-mood="photo">Foto</button>
+          <button class="pill-btn" type="button" data-mood="golden">Dourado</button>
+          <button class="pill-btn" type="button" data-mood="overcast">Nublado</button>
+          <button class="pill-btn" type="button" data-mood="dusk">Crepúsculo</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Elevação Solar</span>
+          <span class="control-value" id="val-sun">58°</span>
+        </div>
+        <input id="slider-sun" type="range" min="8" max="82" value="58" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Brisa &amp; Nuvens</span>
+          <span class="control-value" id="val-wind">45%</span>
+        </div>
+        <input id="slider-wind" type="range" min="0" max="100" value="45" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Translucidez (SSS)</span>
+          <span class="control-value" id="val-sss">72%</span>
+        </div>
+        <input id="slider-sss" type="range" min="0" max="100" value="72" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Qualidade</span>
+          <span class="control-value" id="val-quality">Alta</span>
+        </div>
+        <div class="pill-row" id="quality-pills">
+          <button class="pill-btn active" type="button" data-quality="high">Alta</button>
+          <button class="pill-btn" type="button" data-quality="balanced">Equil.</button>
+          <button class="pill-btn" type="button" data-quality="light">Leve</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="dock" aria-label="Câmeras e Estúdio">
+      <button class="dock-btn active" type="button" data-cam="photo">1 • Foto Original</button>
+      <button class="dock-btn" type="button" data-cam="macro">2 • Macro Espinhos</button>
+      <button class="dock-btn" type="button" data-cam="orbit">3 • Candelabro 360°</button>
+      <button class="dock-btn" type="button" data-cam="crown">4 • Topo Solar</button>
+      <span class="dock-divider"></span>
+      <button class="dock-btn" type="button" id="btn-toggle-panel">⚙ Estúdio</button>
+      <button class="dock-btn" type="button" id="btn-reset-cam" title="Resetar câmera (Tecla R)">↺</button>
+    </nav>
+  </footer>
+
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. STATE & CONFIGURATION
+      // ============================================================
+      const state = {
+        mood: 'photo',
+        sunElevation: 58,
+        windStrength: 0.45,
+        sssStrength: 0.72,
+        quality: 'high',
+        paused: false,
+        audioEnabled: false,
+        hudHidden: false,
+        activeCam: 'photo'
+      };
+
+      const MOODS = {
+        photo: {
+          label: 'Meio-dia',
+          sunElev: 58,
+          sunAzim: -38,
+          zenith: new THREE.Color('#3f7fc4'),
+          midSky: new THREE.Color('#7fb2e2'),
+          horizon: new THREE.Color('#e2edf5'),
+          sunColor: new THREE.Color('#fff2d9'),
+          sunIntensity: 2.6,
+          hemiSky: new THREE.Color('#a9cdf0'),
+          hemiGround: new THREE.Color('#6f7b36'),
+          hemiIntensity: 0.95,
+          fillColor: new THREE.Color('#a6c9eb'),
+          fillIntensity: 0.65,
+          cloudTint: new THREE.Color('#ffffff'),
+          cloudShadow: new THREE.Color('#b8cde0'),
+          exposure: 1.12
+        },
+        golden: {
+          label: 'Dourado',
+          sunElev: 20,
+          sunAzim: -52,
+          zenith: new THREE.Color('#567ca8'),
+          midSky: new THREE.Color('#c89c7e'),
+          horizon: new THREE.Color('#f7c78e'),
+          sunColor: new THREE.Color('#ffbe73'),
+          sunIntensity: 2.65,
+          hemiSky: new THREE.Color('#f2cfa8'),
+          hemiGround: new THREE.Color('#4a4f21'),
+          hemiIntensity: 0.85,
+          fillColor: new THREE.Color('#7da4cf'),
+          fillIntensity: 0.48,
+          cloudTint: new THREE.Color('#ffe8c9'),
+          cloudShadow: new THREE.Color('#9e8894'),
+          exposure: 1.05
+        },
+        overcast: {
+          label: 'Nublado',
+          sunElev: 48,
+          sunAzim: -25,
+          zenith: new THREE.Color('#8ea2b3'),
+          midSky: new THREE.Color('#b2c1cc'),
+          horizon: new THREE.Color('#d8e0e6'),
+          sunColor: new THREE.Color('#eef4f8'),
+          sunIntensity: 1.25,
+          hemiSky: new THREE.Color('#d0dde6'),
+          hemiGround: new THREE.Color('#4c5c28'),
+          hemiIntensity: 1.25,
+          fillColor: new THREE.Color('#c0cfd9'),
+          fillIntensity: 0.72,
+          cloudTint: new THREE.Color('#e8eef2'),
+          cloudShadow: new THREE.Color('#9eabb5'),
+          exposure: 1.02
+        },
+        dusk: {
+          label: 'Crepúsculo',
+          sunElev: 10,
+          sunAzim: -68,
+          zenith: new THREE.Color('#273b61'),
+          midSky: new THREE.Color('#6a5b7b'),
+          horizon: new THREE.Color('#d9876c'),
+          sunColor: new THREE.Color('#ff9461'),
+          sunIntensity: 1.75,
+          hemiSky: new THREE.Color('#7c769c'),
+          hemiGround: new THREE.Color('#263018'),
+          hemiIntensity: 0.62,
+          fillColor: new THREE.Color('#4f6b99'),
+          fillIntensity: 0.42,
+          cloudTint: new THREE.Color('#f2b699'),
+          cloudShadow: new THREE.Color('#4a4966'),
+          exposure: 0.96
+        }
+      };
+
+      // Camera presets: exact worm's-eye photo angle + macro + 360 orbit + crown
+      const CAM_PRESETS = {
+        photo: {
+          pos: new THREE.Vector3(-0.08, 1.55, 3.05),
+          target: new THREE.Vector3(0.05, 4.15, -0.35),
+          fov: 46
+        },
+        macro: {
+          pos: new THREE.Vector3(-1.35, 3.35, 1.48),
+          target: new THREE.Vector3(-0.62, 3.55, 0.35),
+          fov: 38
+        },
+        orbit: {
+          pos: new THREE.Vector3(3.6, 3.1, 4.4),
+          target: new THREE.Vector3(0.0, 2.75, 0.0),
+          fov: 44
+        },
+        crown: {
+          pos: new THREE.Vector3(0.9, 6.9, 2.35),
+          target: new THREE.Vector3(0.0, 3.85, -0.15),
+          fov: 44
+        }
+      };
+
+      const BOTANICAL_INFO = {
+        leftFG: {
+          tag: 'Ramo Frontal Esquerdo',
+          title: 'Costelas Onduladas & Escudos Espinhosos',
+          desc: 'Haste colunar de 4 alas com margens crenuladas. Cada crista abriga um podário lenhoso escuro com par de espinhos divergentes que protegem a epiderme.'
+        },
+        leftBG: {
+          tag: 'Ramo Posterior Alto',
+          title: 'Crescimento Apical Fototrópico',
+          desc: 'Haste ereta voltada ao zênite solar. A epiderme verde-oliva apresenta marmorização clara natural que reduz a absorção térmica excessiva.'
+        },
+        center: {
+          tag: 'Tronco Central',
+          title: 'Eixo Candelabro Principal',
+          desc: 'Coluna estrutural de 4 costelas profundas com sulcos sombreados que conservam umidade e criam contraste escultórico sob luz direta.'
+        },
+        branch: {
+          tag: 'Ramificação Lateral',
+          title: 'Cotovelo Candelabro (Euphorbia)',
+          desc: 'Curvatura característica em “U” que parte do tronco central e sobe verticalmente em busca de luminosidade plena.'
+        },
+        rightFG: {
+          tag: 'Ramo Frontal Direito',
+          title: 'Translucidez Cuticular (SSS)',
+          desc: 'As bordas mais finas das costelas deixam passar luz solar filtrada em tom verde-lima quente, realçada pela cutícula cerosa.'
+        },
+        spines: {
+          tag: 'Defesa Botânica',
+          title: 'Espinhos Pareados em V',
+          desc: 'Pares de espinhos agudos em marrom-mogno escuro que emergem de calosidades lignificadas distribuídas em ritmo regular ao longo das cristas.'
+        },
+        base: {
+          tag: 'Base & Substrato',
+          title: 'Suberificação Basal',
+          desc: 'Na base da planta, o tecido verde torna-se gradualmente lenhoso e acinzentado para sustentar o peso das hastes suculentas.'
+        }
+      };
+
+      // ============================================================
+      // 2. WEBGL SETUP & RENDERER
+      // ============================================================
+      const container = document.getElementById('canvas-container');
+      let renderer, scene, camera;
+      const disposables = [];
+
+      function initRenderer() {
+        try {
+          renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            powerPreference: 'high-performance',
+            preserveDrawingBuffer: true
+          });
+        } catch (err) {
+          document.getElementById('webgl-fallback').style.display = 'flex';
+          document.getElementById('loader').classList.add('hidden');
+          return false;
+        }
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = MOODS.photo.exposure;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(
+          CAM_PRESETS.photo.fov,
+          window.innerWidth / window.innerHeight,
+          0.08,
+          260
+        );
+        camera.position.copy(CAM_PRESETS.photo.pos);
+        return true;
+      }
+
+      if (!initRenderer()) return;
+
+      // ============================================================
+      // 3. PROCEDURAL PBR TEXTURES (CANVAS)
+      // ============================================================
+      function createBotanicalTextures() {
+        const size = 512;
+
+        // 1) Albedo Map: Olive-chartreuse skin + pale variegated marbling + vertical striations
+        const colorCanvas = document.createElement('canvas');
+        colorCanvas.width = size;
+        colorCanvas.height = size;
+        const cCtx = colorCanvas.getContext('2d');
+
+        // Base gradient across rib (darker in valley, brighter chartreuse on rib crest)
+        const baseGrad = cCtx.createLinearGradient(0, 0, size, 0);
+        baseGrad.addColorStop(0.0, '#6a8327');
+        baseGrad.addColorStop(0.25, '#86a135');
+        baseGrad.addColorStop(0.5, '#9ab542');
+        baseGrad.addColorStop(0.75, '#7e992f');
+        baseGrad.addColorStop(1.0, '#6a8327');
+        cCtx.fillStyle = baseGrad;
+        cCtx.fillRect(0, 0, size, size);
+
+        // Mottled pale-green marbling (characteristic of Euphorbia skin in photo)
+        let seed = 4219;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        for (let i = 0; i < 240; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const rx = 8 + rand() * 30;
+          const ry = 14 + rand() * 44;
+          const grad = cCtx.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
+          const isPale = rand() > 0.35;
+          if (isPale) {
+            grad.addColorStop(0, 'rgba(186, 206, 102, 0.24)');
+            grad.addColorStop(1, 'rgba(186, 206, 102, 0)');
+          } else {
+            grad.addColorStop(0, 'rgba(62, 82, 22, 0.22)');
+            grad.addColorStop(1, 'rgba(62, 82, 22, 0)');
+          }
+          cCtx.fillStyle = grad;
+          cCtx.beginPath();
+          cCtx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.6, 0, Math.PI * 2);
+          cCtx.fill();
+        }
+
+        // Subtle longitudinal vascular striations
+        cCtx.strokeStyle = 'rgba(205, 222, 130, 0.08)';
+        for (let i = 0; i < 140; i++) {
+          const x = rand() * size;
+          cCtx.lineWidth = 0.6 + rand() * 1.4;
+          cCtx.beginPath();
+          cCtx.moveTo(x, 0);
+          cCtx.bezierCurveTo(x + (rand() - 0.5) * 8, size * 0.33, x + (rand() - 0.5) * 8, size * 0.66, x, size);
+          cCtx.stroke();
+        }
+
+        // Tiny natural cork specks / pores
+        for (let i = 0; i < 90; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const r = 0.7 + rand() * 1.9;
+          cCtx.fillStyle = rand() > 0.25 ? 'rgba(92, 86, 48, 0.28)' : 'rgba(138, 114, 76, 0.42)';
+          cCtx.beginPath();
+          cCtx.arc(x, y, r, 0, Math.PI * 2);
+          cCtx.fill();
+        }
+
+        const colorTex = new THREE.CanvasTexture(colorCanvas);
+        colorTex.encoding = THREE.sRGBEncoding;
+        colorTex.wrapS = THREE.RepeatWrapping;
+        colorTex.wrapT = THREE.RepeatWrapping;
+        colorTex.repeat.set(2, 3);
+
+        // 2) Bump & Roughness Map
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = size;
+        bumpCanvas.height = size;
+        const bCtx = bumpCanvas.getContext('2d');
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+
+        // Soft waxy undulations + fine epidermal pores
+        for (let i = 0; i < 320; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const r = 6 + rand() * 24;
+          const v = Math.floor(110 + rand() * 44);
+          const g = bCtx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, `rgba(${v},${v},${v},0.35)`);
+          g.addColorStop(1, 'rgba(128,128,128,0)');
+          bCtx.fillStyle = g;
+          bCtx.beginPath();
+          bCtx.arc(x, y, r, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+        for (let i = 0; i < 900; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const v = rand() > 0.5 ? 160 : 96;
+          bCtx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+          bCtx.fillRect(x, y, 2, 2);
+        }
+
+        const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+        bumpTex.wrapS = THREE.RepeatWrapping;
+        bumpTex.wrapT = THREE.RepeatWrapping;
+        bumpTex.repeat.set(2, 3);
+
+        disposables.push(colorTex, bumpTex);
+        return { colorTex, bumpTex };
+      }
+
+      function createCloudPuffTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        ctx.clearRect(0, 0, size, size);
+        // Layered soft cumulus puff
+        const puffs = [
+          { x: 128, y: 128, r: 108, a: 0.72 },
+          { x: 95, y: 118, r: 76, a: 0.55 },
+          { x: 162, y: 124, r: 78, a: 0.52 },
+          { x: 126, y: 92, r: 68, a: 0.58 },
+          { x: 118, y: 150, r: 72, a: 0.45 }
+        ];
+        for (const p of puffs) {
+          const g = ctx.createRadialGradient(p.x, p.y, p.r * 0.12, p.x, p.y, p.r);
+          g.addColorStop(0, `rgba(255, 255, 255, ${p.a})`);
+          g.addColorStop(0.55, `rgba(248, 252, 255, ${p.a * 0.52})`);
+          g.addColorStop(1, 'rgba(240, 248, 255, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.encoding = THREE.sRGBEncoding;
+        disposables.push(tex);
+        return tex;
+      }
+
+      function createSoilTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#8b6d52';
+        ctx.fillRect(0, 0, size, size);
+        let s = 913;
+        const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+        for (let i = 0; i < 1600; i++) {
+          const x = r() * size, y = r() * size, rad = 0.8 + r() * 2.6;
+          ctx.fillStyle = r() > 0.5 ? 'rgba(176,145,112,0.38)' : 'rgba(72,54,39,0.35)';
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 8);
+        disposables.push(tex);
+        return tex;
+      }
+
+      const botanicalTextures = createBotanicalTextures();
+      const cloudTex = createCloudPuffTexture();
+      const soilTex = createSoilTexture();
+
+      // ============================================================
+      // 4. SKY DOME & LIGHTING RIG
+      // ============================================================
+      const skyUniforms = {
+        uZenith: { value: MOODS.photo.zenith.clone() },
+        uMidSky: { value: MOODS.photo.midSky.clone() },
+        uHorizon: { value: MOODS.photo.horizon.clone() },
+        uSunDir: { value: new THREE.Vector3(-0.5, 0.8, -0.3).normalize() },
+        uSunColor: { value: MOODS.photo.sunColor.clone() }
+      };
+
+      const skyGeo = new THREE.SphereGeometry(180, 32, 24);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uZenith;
+          uniform vec3 uMidSky;
+          uniform vec3 uHorizon;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec3 dir = normalize(vWorldPos);
+            float h = clamp(dir.y, -0.1, 1.0);
+            vec3 col = mix(uHorizon, uMidSky, smoothstep(-0.02, 0.34, h));
+            col = mix(col, uZenith, smoothstep(0.28, 0.88, h));
+
+            // Soft atmospheric solar scatter halo
+            float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(sunAmt, 6.0) * 0.12;
+            col += uSunColor * pow(sunAmt, 18.0) * 0.26;
+            col += uSunColor * pow(sunAmt, 220.0) * 0.6;
+            col += uSunColor * smoothstep(0.9993, 0.9997, sunAmt) * 1.6;
+
+            // Neblina luminosa rente ao horizonte
+            float haze = exp(-max(h, 0.0) * 9.0);
+            col = mix(col, uHorizon * 1.06 + uSunColor * 0.04, haze * 0.35);
+
+            // Dithering para eliminar faixas no gradiente
+            float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            col += (n - 0.5) / 255.0;
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyMesh);
+      disposables.push(skyGeo, skyMat);
+
+      // Lights
+      const hemiLight = new THREE.HemisphereLight(
+        MOODS.photo.hemiSky,
+        MOODS.photo.hemiGround,
+        MOODS.photo.hemiIntensity
+      );
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(MOODS.photo.sunColor, MOODS.photo.sunIntensity);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 28;
+      sunLight.shadow.camera.left = -5.5;
+      sunLight.shadow.camera.right = 5.5;
+      sunLight.shadow.camera.top = 8.5;
+      sunLight.shadow.camera.bottom = -1.5;
+      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.normalBias = 0.02;
+      sunLight.shadow.radius = 3;
+      scene.add(sunLight);
+
+      const fillLight = new THREE.DirectionalLight(MOODS.photo.fillColor, MOODS.photo.fillIntensity);
+      fillLight.position.set(5, 3, 6);
+      scene.add(fillLight);
+
+      // Backlit warm rim light to enhance botanical translucency
+      const rimLight = new THREE.DirectionalLight('#f1f7b0', 1.1);
+      rimLight.position.set(-4, 5, -6);
+      scene.add(rimLight);
+
+      // Rebote quente do solo iluminando a base dos ramos por baixo
+      const bounceLight = new THREE.DirectionalLight('#d9c48a', 0.35);
+      bounceLight.position.set(0.5, -3, 2);
+      scene.add(bounceLight);
+
+      // Profundidade atmosférica
+      scene.fog = new THREE.FogExp2(MOODS.photo.horizon.clone(), 0.006);
+
+      // Procedural PMREM environment for subtle waxy cuticle reflections
+      function buildProceduralEnv() {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envScene = new THREE.Scene();
+        const envGeo = new THREE.SphereGeometry(20, 16, 12);
+        const envMat = new THREE.MeshBasicMaterial({ color: '#9fc0de', side: THREE.BackSide });
+        envScene.add(new THREE.Mesh(envGeo, envMat));
+        const sunOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(2.5, 12, 12),
+          new THREE.MeshBasicMaterial({ color: '#fff8e0' })
+        );
+        sunOrb.position.set(-8, 12, -5);
+        envScene.add(sunOrb);
+        const envRT = pmrem.fromScene(envScene, 0.04);
+        scene.environment = envRT.texture;
+        pmrem.dispose();
+        envGeo.dispose();
+        envMat.dispose();
+        disposables.push(envRT);
+      }
+      buildProceduralEnv();
+
+      // ============================================================
+      // 5. EUPHORBIA MATERIAL WITH SUBSURFACE TRANSLUCENCY SHADER
+      // ============================================================
+      const sssUniforms = {
+        uSunDir: { value: new THREE.Vector3(-0.5, 0.8, -0.3).normalize() },
+        uSssStrength: { value: state.sssStrength },
+        uSssColor: { value: new THREE.Color('#c8e853') }
+      };
+
+      const euphorbiaMat = new THREE.MeshPhysicalMaterial({
+        map: botanicalTextures.colorTex,
+        bumpMap: botanicalTextures.bumpTex,
+        bumpScale: 0.018,
+        color: new THREE.Color('#b6cc62'),
+        roughness: 0.54,
+        metalness: 0.0,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.42,
+        vertexColors: true
+      });
+
+      euphorbiaMat.onBeforeCompile = function (shader) {
+        shader.uniforms.uSunDir = sssUniforms.uSunDir;
+        shader.uniforms.uSssStrength = sssUniforms.uSssStrength;
+        shader.uniforms.uSssColor = sssUniforms.uSssColor;
+
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             attribute float aEdgeThinness;
+             varying float vEdgeThinness;
+             varying vec3 vWorldNormalSSS;
+             varying vec3 vWorldPosSSS;`
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             vEdgeThinness = aEdgeThinness;
+             vWorldNormalSSS = normalize(mat3(modelMatrix) * objectNormal);
+             vWorldPosSSS = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+          );
+
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             uniform vec3 uSunDir;
+             uniform float uSssStrength;
+             uniform vec3 uSssColor;
+             varying float vEdgeThinness;
+             varying vec3 vWorldNormalSSS;
+             varying vec3 vWorldPosSSS;`
+          )
+          .replace(
+            '#include <dithering_fragment>',
+            `vec3 viewDirSSS = normalize(cameraPosition - vWorldPosSSS);
+             vec3 lightDirSSS = normalize(uSunDir);
+             float backLight = pow(clamp(dot(viewDirSSS, -lightDirSSS + vWorldNormalSSS * 0.45), 0.0, 1.0), 2.4);
+             float wrapDiff = clamp(dot(vWorldNormalSSS, lightDirSSS) * 0.5 + 0.5, 0.0, 1.0);
+             float rimSSS = pow(1.0 - max(dot(normalize(vWorldNormalSSS), viewDirSSS), 0.0), 2.2);
+             float trans = (backLight * 0.85 + rimSSS * wrapDiff * 0.55) * vEdgeThinness * uSssStrength;
+             gl_FragColor.rgb += uSssColor * trans * 0.52;
+             #include <dithering_fragment>`
+          );
+      };
+      disposables.push(euphorbiaMat);
+
+      // ============================================================
+      // 6. PROCEDURAL SCALLOPED EUPHORBIA STEM & SPINE GENERATOR
+      // ============================================================
+      const plantGroup = new THREE.Group();
+      scene.add(plantGroup);
+
+      const animatedStems = [];
+      const spineTransforms = [];
+      const shieldTransforms = [];
+      const inspectableMeshes = [];
+
+      /**
+       * Builds a realistic 4-ribbed scalloped Euphorbia stem along a 3D CatmullRomCurve3
+       * and records exact positions/orientations at each scallop wave crest for paired spines.
+       */
+      function buildEuphorbiaStem(opts) {
+        const {
+          points,
+          ribCount = 4,
+          baseRadius = 0.24,
+          tipRadius = 0.21,
+          ribDepth = 0.46,
+          scallopFreq = 16,
+          scallopAmp = 0.14,
+          twist = 0.22,
+          rotOffset = 0,
+          lengthSegs = 96,
+          radialSegs = 56,
+          swayFactor = 0.018,
+          swayPhase = 0,
+          infoKey = 'center',
+          corkBase = 0.18,
+          spineScale = 1.0
+        } = opts;
+
+        const curve = new THREE.CatmullRomCurve3(points);
+        const frames = curve.computeFrenetFrames(lengthSegs, false);
+
+        const positions = [];
+        const colors = [];
+        const uvs = [];
+        const thinness = [];
+        const indices = [];
+
+        const tmpPos = new THREE.Vector3();
+        const normalVec = new THREE.Vector3();
+        const binormalVec = new THREE.Vector3();
+        const radialDir = new THREE.Vector3();
+
+        const valleyCol = new THREE.Color('#4f6b1c');
+        const flankCol = new THREE.Color('#8ea938');
+        const crestCol = new THREE.Color('#b7cf52');
+        const corkCol = new THREE.Color('#7a7156');
+        const vertCol = new THREE.Color();
+
+        for (let i = 0; i <= lengthSegs; i++) {
+          const t = i / lengthSegs;
+          curve.getPointAt(t, tmpPos);
+          normalVec.copy(frames.normals[i]);
+          binormalVec.copy(frames.binormals[i]);
+
+          // Organic profile: slight taper at base & smooth rounded dome at apex
+          const basePinch = THREE.MathUtils.smoothstep(t, 0.0, 0.09) * 0.22 + 0.78;
+          const apexDome = t > 0.91 ? Math.cos(((t - 0.91) / 0.09) * Math.PI * 0.5) : 1.0;
+          const midSwell = 1.0 + Math.sin(t * Math.PI) * 0.08;
+          const rBase = THREE.MathUtils.lerp(baseRadius, tipRadius, t) * basePinch * midSwell * Math.max(apexDome, 0.03);
+
+          // Scallop wave along stem length
+          const scallopWave = Math.sin(t * scallopFreq * Math.PI * 2.0);
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const u = j / radialSegs;
+            const theta = u * Math.PI * 2.0 + t * twist + rotOffset;
+
+            // Sharp thin fin-like ribs characteristic of Euphorbia ingens/trigona
+            const ribCos = Math.cos(ribCount * theta);
+            const ribPeak = Math.pow(Math.max(0, ribCos * 0.5 + 0.5), 2.15);
+
+            // Scalloping applies strongest on the thin rib crest
+            const scallop = 1.0 + scallopWave * scallopAmp * ribPeak * (1.0 - THREE.MathUtils.smoothstep(t, 0.93, 1.0));
+            const r = rBase * ((1.0 - ribDepth) + ribDepth * ribPeak * 1.48) * scallop;
+
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+
+            radialDir
+              .copy(normalVec)
+              .multiplyScalar(cosT)
+              .addScaledVector(binormalVec, sinT);
+
+            const vx = tmpPos.x + radialDir.x * r;
+            const vy = tmpPos.y + radialDir.y * r;
+            const vz = tmpPos.z + radialDir.z * r;
+            positions.push(vx, vy, vz);
+
+            // Vertex colors: darker olive in troughs, bright translucent lime on crests, corky near base
+            vertCol.copy(valleyCol).lerp(flankCol, Math.min(1, ribPeak * 1.35));
+            vertCol.lerp(crestCol, Math.pow(ribPeak, 3.0) * 0.85);
+            if (t < corkBase) {
+              const corkMix = (1.0 - t / corkBase) * 0.68;
+              vertCol.lerp(corkCol, corkMix);
+            }
+            // Slight crown warmth
+            if (t > 0.88) {
+              vertCol.lerp(crestCol, (t - 0.88) * 3.5);
+            }
+            colors.push(vertCol.r, vertCol.g, vertCol.b);
+
+            // Edge thinness for SSS shader (highest on outer rib margins)
+            thinness.push(Math.pow(ribPeak, 1.8) * (0.35 + 0.65 * Math.min(1, t * 2.5)));
+
+            uvs.push(u * 2.0, t * 4.5);
+          }
+        }
+
+        const rowStride = radialSegs + 1;
+        for (let i = 0; i < lengthSegs; i++) {
+          for (let j = 0; j < radialSegs; j++) {
+            const a = i * rowStride + j;
+            const b = (i + 1) * rowStride + j;
+            const c = (i + 1) * rowStride + (j + 1);
+            const d = i * rowStride + (j + 1);
+            indices.push(a, b, d);
+            indices.push(b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setAttribute('aEdgeThinness', new THREE.Float32BufferAttribute(thinness, 1));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        disposables.push(geo);
+
+        const mesh = new THREE.Mesh(geo, euphorbiaMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.infoKey = infoKey;
+
+        const stemGroup = new THREE.Group();
+        stemGroup.add(mesh);
+        plantGroup.add(stemGroup);
+        inspectableMeshes.push(mesh);
+
+        // Place paired mahogany thorns & dark woody shields at every scallop crest along every rib
+        const stemSpineIndices = [];
+        const dummy = new THREE.Object3D();
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const tangentVec = new THREE.Vector3();
+        const outDir = new THREE.Vector3();
+        const sideDir = new THREE.Vector3();
+        const thornDir = new THREE.Vector3();
+
+        const crestCount = Math.floor(scallopFreq);
+        for (let c = 1; c < crestCount; c++) {
+          // Exact sine peak: t * scallopFreq = c + 0.25
+          const t = (c + 0.25) / scallopFreq;
+          if (t < 0.08 || t > 0.965) continue;
+
+          curve.getPointAt(t, tmpPos);
+          curve.getTangentAt(t, tangentVec).normalize();
+          const fIdx = Math.min(lengthSegs, Math.round(t * lengthSegs));
+          normalVec.copy(frames.normals[fIdx]);
+          binormalVec.copy(frames.binormals[fIdx]);
+
+          const basePinch = THREE.MathUtils.smoothstep(t, 0.0, 0.09) * 0.22 + 0.78;
+          const apexDome = t > 0.91 ? Math.cos(((t - 0.91) / 0.09) * Math.PI * 0.5) : 1.0;
+          const midSwell = 1.0 + Math.sin(t * Math.PI) * 0.08;
+          const rBase = THREE.MathUtils.lerp(baseRadius, tipRadius, t) * basePinch * midSwell * Math.max(apexDome, 0.05);
+          const rCrest = rBase * ((1.0 - ribDepth) + ribDepth * 1.48) * (1.0 + scallopAmp);
+
+          const sizeFade = (t > 0.88 ? THREE.MathUtils.lerp(1.0, 0.52, (t - 0.88) / 0.12) : 1.0) * spineScale;
+
+          for (let rib = 0; rib < ribCount; rib++) {
+            const theta = (rib / ribCount) * Math.PI * 2.0 + t * twist + rotOffset;
+            outDir
+              .copy(normalVec)
+              .multiplyScalar(Math.cos(theta))
+              .addScaledVector(binormalVec, Math.sin(theta))
+              .normalize();
+
+            sideDir.crossVectors(tangentVec, outDir).normalize();
+
+            const anchor = tmpPos.clone().addScaledVector(outDir, rCrest * 0.985);
+
+            // Woody shield (podarium)
+            dummy.position.copy(anchor);
+            dummy.quaternion.setFromUnitVectors(upAxis, outDir);
+            dummy.scale.set(0.022 * sizeFade, 0.015 * sizeFade, 0.042 * sizeFade);
+            dummy.updateMatrix();
+            shieldTransforms.push({
+              matrix: dummy.matrix.clone(),
+              stemGroup
+            });
+
+            // Paired diverging thorns (V-shape, slightly angled upward like photo)
+            for (const sgn of [-1, 1]) {
+              thornDir
+                .copy(outDir)
+                .multiplyScalar(0.86)
+                .addScaledVector(sideDir, sgn * 0.34)
+                .addScaledVector(tangentVec, 0.24)
+                .normalize();
+
+              const thornLen = (0.095 + ((c * 13 + rib * 7) % 5) * 0.008) * sizeFade;
+              dummy.position.copy(anchor).addScaledVector(thornDir, thornLen * 0.44);
+              dummy.quaternion.setFromUnitVectors(upAxis, thornDir);
+              dummy.scale.set(0.011 * sizeFade, thornLen, 0.011 * sizeFade);
+              dummy.updateMatrix();
+              spineTransforms.push({
+                matrix: dummy.matrix.clone(),
+                stemGroup
+              });
+            }
+          }
+        }
+
+        animatedStems.push({
+          group: stemGroup,
+          swayFactor,
+          swayPhase
+        });
+
+        return stemGroup;
+      }
+
+      // ============================================================
+      // 7. CONSTRUCT THE EXACT MULTI-STEM SILHOUETTE FROM PHOTO
+      // ============================================================
+      // 1) Left Foreground Arm (closest, angled slightly up-right, crisp sharp spines)
+      buildEuphorbiaStem({
+        points: [
+          new THREE.Vector3(-1.32, 0.0, 0.72),
+          new THREE.Vector3(-1.12, 1.35, 0.66),
+          new THREE.Vector3(-0.88, 2.75, 0.56),
+          new THREE.Vector3(-0.62, 4.02, 0.48)
+        ],
+        ribCount: 4,
+        baseRadius: 0.31,
+        tipRadius: 0.25,
+        ribDepth: 0.52,
+        scallopFreq: 18,
+        scallopAmp: 0.16,
+        twist: 0.16,
+        rotOffset: 0.32,
+        swayFactor: 0.014,
+        swayPhase: 0.0,
+        infoKey: 'leftFG',
+        spineScale: 1.15
+      });
+
+      // 2) Left Background Tall Arm (peeking up behind left foreground arm)
+      buildEuphorbiaStem({
+        points: [
+          new THREE.Vector3(-0.98, 0.0, -0.35),
+          new THREE.Vector3(-0.84, 1.75, -0.44),
+          new THREE.Vector3(-0.68, 3.65, -0.52),
+          new THREE.Vector3(-0.52, 5.25, -0.56)
+        ],
+        ribCount: 4,
+        baseRadius: 0.27,
+        tipRadius: 0.22,
+        ribDepth: 0.48,
+        scallopFreq: 21,
+        scallopAmp: 0.14,
+        twist: -0.14,
+        rotOffset: 0.62,
+        swayFactor: 0.022,
+        swayPhase: 1.3,
+        infoKey: 'leftBG',
+        spineScale: 0.95
+      });
+
+      // 3) Central Thick Main Stem (broad 4-ribbed column with deep shaded valley)
+      buildEuphorbiaStem({
+        points: [
+          new THREE.Vector3(0.02, 0.0, -0.05),
+          new THREE.Vector3(0.05, 1.55, -0.08),
+          new THREE.Vector3(0.09, 3.25, -0.14),
+          new THREE.Vector3(0.11, 4.78, -0.18)
+        ],
+        ribCount: 4,
+        baseRadius: 0.36,
+        tipRadius: 0.30,
+        ribDepth: 0.50,
+        scallopFreq: 20,
+        scallopAmp: 0.13,
+        twist: 0.12,
+        rotOffset: 0.78,
+        swayFactor: 0.011,
+        swayPhase: 2.2,
+        infoKey: 'center',
+        spineScale: 1.0
+      });
+
+      // 4) Signature Right Candelabra Side-Branch (curving out right and rising tall!)
+      buildEuphorbiaStem({
+        points: [
+          new THREE.Vector3(0.18, 2.72, -0.16),
+          new THREE.Vector3(0.68, 2.98, -0.26),
+          new THREE.Vector3(0.92, 3.62, -0.34),
+          new THREE.Vector3(0.96, 4.55, -0.38),
+          new THREE.Vector3(0.94, 5.38, -0.40)
+        ],
+        ribCount: 4,
+        baseRadius: 0.16,
+        tipRadius: 0.21,
+        ribDepth: 0.48,
+        scallopFreq: 16,
+        scallopAmp: 0.14,
+        twist: 0.18,
+        rotOffset: 0.42,
+        swayFactor: 0.020,
+        swayPhase: 3.4,
+        infoKey: 'branch',
+        corkBase: 0.04,
+        spineScale: 0.92
+      });
+
+      // 5) Right Foreground Arm (rising from bottom-right corner, angled gently inward)
+      buildEuphorbiaStem({
+        points: [
+          new THREE.Vector3(1.58, 0.0, 0.76),
+          new THREE.Vector3(1.38, 1.35, 0.68),
+          new THREE.Vector3(1.18, 2.65, 0.58),
+          new THREE.Vector3(0.96, 3.72, 0.48)
+        ],
+        ribCount: 4,
+        baseRadius: 0.29,
+        tipRadius: 0.23,
+        ribDepth: 0.50,
+        scallopFreq: 17,
+        scallopAmp: 0.15,
+        twist: -0.18,
+        rotOffset: 0.22,
+        swayFactor: 0.015,
+        swayPhase: 4.5,
+        infoKey: 'rightFG',
+        spineScale: 1.1
+      });
+
+      // Build InstancedMeshes for all spines & woody shields per stem group
+      const thornGeo = new THREE.ConeGeometry(0.5, 1.0, 6);
+      const thornMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#281811'),
+        roughness: 0.38,
+        metalness: 0.06
+      });
+      const shieldGeo = new THREE.SphereGeometry(0.5, 6, 5);
+      const shieldMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#3b271c'),
+        roughness: 0.78,
+        metalness: 0.0
+      });
+      disposables.push(thornGeo, thornMat, shieldGeo, shieldMat);
+
+      // Group instances by parent stemGroup so wind sway moves spines seamlessly with stems
+      function attachInstancedDetails() {
+        const byStemSpines = new Map();
+        const byStemShields = new Map();
+
+        for (const item of spineTransforms) {
+          if (!byStemSpines.has(item.stemGroup)) byStemSpines.set(item.stemGroup, []);
+          byStemSpines.get(item.stemGroup).push(item.matrix);
+        }
+        for (const item of shieldTransforms) {
+          if (!byStemShields.has(item.stemGroup)) byStemShields.set(item.stemGroup, []);
+          byStemShields.get(item.stemGroup).push(item.matrix);
+        }
+
+        byStemSpines.forEach((matrices, group) => {
+          const im = new THREE.InstancedMesh(thornGeo, thornMat, matrices.length);
+          for (let i = 0; i < matrices.length; i++) im.setMatrixAt(i, matrices[i]);
+          im.instanceMatrix.needsUpdate = true;
+          im.castShadow = true;
+          im.userData.infoKey = 'spines';
+          group.add(im);
+          inspectableMeshes.push(im);
+        });
+
+        byStemShields.forEach((matrices, group) => {
+          const im = new THREE.InstancedMesh(shieldGeo, shieldMat, matrices.length);
+          for (let i = 0; i < matrices.length; i++) im.setMatrixAt(i, matrices[i]);
+          im.instanceMatrix.needsUpdate = true;
+          group.add(im);
+        });
+      }
+      attachInstancedDetails();
+
+      // ============================================================
+      // 8. GROUNDED BASE, SOIL & DESERT STONES (FOR 360° ORBIT)
+      // ============================================================
+      const groundGeo = new THREE.CircleGeometry(36, 48);
+      groundGeo.rotateX(-Math.PI / 2);
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: soilTex,
+        color: '#9e8264',
+        roughness: 0.94,
+        metalness: 0.0
+      });
+      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+      groundMesh.receiveShadow = true;
+      groundMesh.userData.infoKey = 'base';
+      scene.add(groundMesh);
+      inspectableMeshes.push(groundMesh);
+      disposables.push(groundGeo, groundMat);
+
+      // Woody basal mound uniting the stems
+      const moundGeo = new THREE.CylinderGeometry(1.45, 2.25, 0.55, 18);
+      const moundMat = new THREE.MeshStandardMaterial({
+        map: soilTex,
+        color: '#7d664f',
+        roughness: 0.96
+      });
+      const mound = new THREE.Mesh(moundGeo, moundMat);
+      mound.position.set(0.05, 0.16, 0.15);
+      mound.receiveShadow = true;
+      mound.userData.infoKey = 'base';
+      scene.add(mound);
+      disposables.push(moundGeo, moundMat);
+
+      // A few weathered stones around the base
+      const rockGeo = new THREE.DodecahedronGeometry(0.28, 1);
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#8f8476', roughness: 0.88 });
+      const rockSpecs = [
+        [-1.7, 0.12, 1.35, 1.2, 0.65, 0.9],
+        [1.9, 0.14, 1.25, 1.0, 0.72, 1.1],
+        [0.45, 0.10, 1.72, 0.75, 0.5, 0.68],
+        [-0.95, 0.13, -1.45, 1.3, 0.6, 1.0],
+        [1.35, 0.12, -1.15, 0.9, 0.55, 0.85]
+      ];
+      for (const [x, y, z, sx, sy, sz] of rockSpecs) {
+        const rock = new THREE.Mesh(rockGeo, rockMat);
+        rock.position.set(x, y, z);
+        rock.scale.set(sx, sy, sz);
+        rock.rotation.set(x, z, y);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        scene.add(rock);
+      }
+      disposables.push(rockGeo, rockMat);
+
+      // Subtle diagonal overhead utility wires (matching bottom-left of photo)
+      function addPowerLines() {
+        const wireMat = new THREE.LineBasicMaterial({
+          color: '#5a6e82',
+          transparent: true,
+          opacity: 0.28
+        });
+        for (let i = 0; i < 2; i++) {
+          const offset = i * 0.26;
+          const pts = [];
+          for (let k = 0; k <= 24; k++) {
+            const u = k / 24;
+            const x = THREE.MathUtils.lerp(-18, 6, u);
+            const y = THREE.MathUtils.lerp(4.2, 1.6, u) - Math.sin(u * Math.PI) * 0.45 + offset;
+            const z = THREE.MathUtils.lerp(-5.5, -9.5, u);
+            pts.push(new THREE.Vector3(x, y, z));
+          }
+          const g = new THREE.BufferGeometry().setFromPoints(pts);
+          scene.add(new THREE.Line(g, wireMat));
+          disposables.push(g);
+        }
+        disposables.push(wireMat);
+      }
+      addPowerLines();
+
+      // ============================================================
+      // 9. VOLUMETRIC CUMULUS CLOUDS & SUNLIT POLLEN MOTES
+      // ============================================================
+      const cloudGroup = new THREE.Group();
+      scene.add(cloudGroup);
+      const cloudSprites = [];
+
+      function buildCumulusCluster(cx, cy, cz, scale, puffCount) {
+        const cluster = new THREE.Group();
+        cluster.position.set(cx, cy, cz);
+        cluster.userData.baseX = cx;
+        cluster.userData.speed = 0.08 + Math.random() * 0.06;
+
+        let s = Math.floor(Math.abs(cx * 37 + cy * 19)) + 7;
+        const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+
+        for (let i = 0; i < puffCount; i++) {
+          const mat = new THREE.SpriteMaterial({
+            map: cloudTex,
+            color: MOODS.photo.cloudTint.clone(),
+            transparent: true,
+            opacity: 0.72 + rnd() * 0.22,
+            depthWrite: false
+          });
+          const sp = new THREE.Sprite(mat);
+          const ox = (rnd() - 0.5) * 9.5 * scale;
+          const oy = (rnd() - 0.42) * 5.2 * scale;
+          const oz = (rnd() - 0.5) * 3.5 * scale;
+          sp.position.set(ox, oy, oz);
+          const sz = (5.2 + rnd() * 6.2) * scale;
+          sp.scale.set(sz * 1.15, sz * 0.92, 1);
+          // Slight shadow tint on lower puffs
+          sp.userData.heightFactor = THREE.MathUtils.clamp((oy / (5.2 * scale)) + 0.5, 0, 1);
+          cluster.add(sp);
+          cloudSprites.push(sp);
+          disposables.push(mat);
+        }
+        cloudGroup.add(cluster);
+        return cluster;
+      }
+
+      // Main cumulus clouds positioned to echo the photo composition:
+      // 1) Large billowing cloud behind left stems
+      const cloudClusters = [
+        buildCumulusCluster(-9.5, 16.5, -24, 1.35, 14),
+        // 2) Bright cloud peeking between central stem & right foreground arm
+        buildCumulusCluster(6.5, 11.2, -26, 1.15, 11),
+        // 3) Distant soft high clouds for 360° orbit richness
+        buildCumulusCluster(24, 22, -18, 1.3, 9),
+        buildCumulusCluster(-26, 19, 14, 1.25, 8),
+        buildCumulusCluster(8, 24, 28, 1.4, 9)
+      ];
+
+      // Sunlit floating pollen / dust motes
+      const moteCount = 220;
+      const motePositions = new Float32Array(moteCount * 3);
+      const motePhases = new Float32Array(moteCount);
+      for (let i = 0; i < moteCount; i++) {
+        motePositions[i * 3] = (Math.random() - 0.5) * 7.5;
+        motePositions[i * 3 + 1] = 0.8 + Math.random() * 5.6;
+        motePositions[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
+        motePhases[i] = Math.random() * Math.PI * 2;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+      const moteTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d');
+        const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grd.addColorStop(0, 'rgba(255,255,255,1)');
+        grd.addColorStop(0.25, 'rgba(255,250,220,0.85)');
+        grd.addColorStop(0.6, 'rgba(255,240,190,0.18)');
+        grd.addColorStop(1, 'rgba(255,240,190,0)');
+        g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+      })();
+      const moteMat = new THREE.PointsMaterial({
+        color: '#fff4cf',
+        map: moteTex,
+        size: 0.075,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.7,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      disposables.push(moteTex);
+      const motes = new THREE.Points(moteGeo, moteMat);
+      scene.add(motes);
+      disposables.push(moteGeo, moteMat);
+
+      // ============================================================
+      // 10. SMOOTH ORBIT, TOUCH & PRESET CAMERA CONTROLLER
+      // ============================================================
+      const camCtrl = {
+        target: CAM_PRESETS.photo.target.clone(),
+        goalTarget: CAM_PRESETS.photo.target.clone(),
+        spherical: new THREE.Spherical(),
+        goalSpherical: new THREE.Spherical(),
+        goalFov: CAM_PRESETS.photo.fov,
+        isDragging: false,
+        isPanning: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0,
+        pointerDownPos: { x: 0, y: 0 },
+        movedSinceDown: false
+      };
+
+      function syncSphericalFromPos(pos, target) {
+        const offset = pos.clone().sub(target);
+        camCtrl.spherical.setFromVector3(offset);
+        camCtrl.goalSpherical.copy(camCtrl.spherical);
+      }
+      syncSphericalFromPos(CAM_PRESETS.photo.pos, CAM_PRESETS.photo.target);
+
+      function goToPreset(name) {
+        const p = CAM_PRESETS[name];
+        if (!p) return;
+        state.activeCam = name;
+        camCtrl.goalTarget.copy(p.target);
+        const offset = p.pos.clone().sub(p.target);
+        camCtrl.goalSpherical.setFromVector3(offset);
+        camCtrl.goalFov = p.fov;
+
+        document.querySelectorAll('.dock-btn[data-cam]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.cam === name);
+        });
+      }
+
+      // Pointer & Touch Events
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) {
+          camCtrl.isPanning = true;
+        } else {
+          camCtrl.isDragging = true;
+        }
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.pointerDownPos.x = e.clientX;
+        camCtrl.pointerDownPos.y = e.clientY;
+        camCtrl.movedSinceDown = false;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!camCtrl.isDragging && !camCtrl.isPanning) return;
+        const dx = e.clientX - camCtrl.lastX;
+        const dy = e.clientY - camCtrl.lastY;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+
+        if (
+          Math.hypot(e.clientX - camCtrl.pointerDownPos.x, e.clientY - camCtrl.pointerDownPos.y) > 6
+        ) {
+          camCtrl.movedSinceDown = true;
+        }
+
+        if (camCtrl.isDragging) {
+          camCtrl.goalSpherical.theta -= dx * 0.0055;
+          camCtrl.goalSpherical.phi = THREE.MathUtils.clamp(
+            camCtrl.goalSpherical.phi - dy * 0.0055,
+            0.18,
+            Math.PI - 0.14
+          );
+        } else if (camCtrl.isPanning) {
+          const panSpeed = camCtrl.goalSpherical.radius * 0.0014;
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+          camCtrl.goalTarget.addScaledVector(right, -dx * panSpeed);
+          camCtrl.goalTarget.addScaledVector(up, dy * panSpeed);
+          camCtrl.goalTarget.y = THREE.MathUtils.clamp(camCtrl.goalTarget.y, 0.5, 6.2);
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        const wasClick = (camCtrl.isDragging || camCtrl.isPanning) && !camCtrl.movedSinceDown && e.button === 0;
+        camCtrl.isDragging = false;
+        camCtrl.isPanning = false;
+        if (wasClick) handleRayInspection(e.clientX, e.clientY);
+      });
+
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camCtrl.goalSpherical.radius = THREE.MathUtils.clamp(
+          camCtrl.goalSpherical.radius * (1 + e.deltaY * 0.001),
+          1.25,
+          12.5
+        );
+      }, { passive: false });
+
+      // Pinch zoom on mobile
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          camCtrl.isDragging = false;
+          camCtrl.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (camCtrl.pinchDist > 0) {
+            const ratio = camCtrl.pinchDist / d;
+            camCtrl.goalSpherical.radius = THREE.MathUtils.clamp(
+              camCtrl.goalSpherical.radius * ratio,
+              1.25,
+              12.5
+            );
+          }
+          camCtrl.pinchDist = d;
+        }
+      }, { passive: true });
+
+      // ============================================================
+      // 11. RAYCASTING BOTANICAL INSPECTOR
+      // ============================================================
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      const inspectorCard = document.getElementById('inspector-card');
+
+      function handleRayInspection(clientX, clientY) {
+        ndc.x = (clientX / window.innerWidth) * 2 - 1;
+        ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObjects(inspectableMeshes, false);
+        if (hits.length > 0) {
+          const key = hits[0].object.userData.infoKey || 'center';
+          const info = BOTANICAL_INFO[key] || BOTANICAL_INFO.center;
+          document.getElementById('insp-tag').textContent = info.tag;
+          document.getElementById('insp-title').textContent = info.title;
+          document.getElementById('insp-desc').textContent = info.desc;
+          inspectorCard.classList.add('visible');
+        } else {
+          inspectorCard.classList.remove('visible');
+        }
+      }
+
+      document.getElementById('btn-close-inspector').addEventListener('click', () => {
+        inspectorCard.classList.remove('visible');
+      });
+
+      // ============================================================
+      // 12. LIGHTING, MOOD & QUALITY UPDATES
+      // ============================================================
+      function updateSunDirection() {
+        const mood = MOODS[state.mood];
+        const elevRad = THREE.MathUtils.degToRad(state.sunElevation);
+        const azimRad = THREE.MathUtils.degToRad(mood.sunAzim);
+        const dir = new THREE.Vector3(
+          Math.cos(elevRad) * Math.sin(azimRad),
+          Math.sin(elevRad),
+          Math.cos(elevRad) * Math.cos(azimRad)
+        ).normalize();
+
+        sunLight.position.copy(dir).multiplyScalar(14);
+        skyUniforms.uSunDir.value.copy(dir);
+        sssUniforms.uSunDir.value.copy(dir);
+
+        // Warm tint dynamically as sun drops lower
+        const lowFactor = 1.0 - THREE.MathUtils.clamp((state.sunElevation - 8) / 45, 0, 1);
+        const warmSun = new THREE.Color('#ff9d5c');
+        sunLight.color.copy(mood.sunColor).lerp(warmSun, lowFactor * 0.45);
+        skyUniforms.uSunColor.value.copy(sunLight.color);
+      }
+
+      function applyMood(moodKey) {
+        const m = MOODS[moodKey];
+        if (!m) return;
+        state.mood = moodKey;
+        state.sunElevation = m.sunElev;
+
+        document.getElementById('slider-sun').value = m.sunElev;
+        document.getElementById('val-sun').textContent = `${m.sunElev}°`;
+        document.getElementById('sun-label').textContent = m.label;
+
+        skyUniforms.uZenith.value.copy(m.zenith);
+        skyUniforms.uMidSky.value.copy(m.midSky);
+        skyUniforms.uHorizon.value.copy(m.horizon);
+
+        sunLight.intensity = m.sunIntensity;
+        hemiLight.color.copy(m.hemiSky);
+        hemiLight.groundColor.copy(m.hemiGround);
+        hemiLight.intensity = m.hemiIntensity;
+        fillLight.color.copy(m.fillColor);
+        fillLight.intensity = m.fillIntensity;
+        renderer.toneMappingExposure = m.exposure;
+        if (scene.fog) scene.fog.color.copy(m.horizon);
+
+        for (const sp of cloudSprites) {
+          sp.material.color.copy(m.cloudShadow).lerp(m.cloudTint, sp.userData.heightFactor);
+        }
+
+        document.querySelectorAll('#mood-pills .pill-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.mood === moodKey);
+        });
+        updateSunDirection();
+      }
+
+      function applyQuality(level) {
+        state.quality = level;
+        const labels = { high: 'Alta', balanced: 'Equilibrada', light: 'Leve' };
+        document.getElementById('val-quality').textContent = labels[level];
+
+        if (level === 'high') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          sunLight.castShadow = true;
+          motes.visible = true;
+        } else if (level === 'balanced') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+          sunLight.castShadow = true;
+          motes.visible = true;
+        } else {
+          renderer.setPixelRatio(1);
+          sunLight.castShadow = false;
+          motes.visible = false;
+        }
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        document.querySelectorAll('#quality-pills .pill-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.quality === level);
+        });
+      }
+
+      applyMood('photo');
+
+      // ============================================================
+      // 13. WEB AUDIO API — PROCEDURAL WARM BREEZE AMBIENCE
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let windFilter = null;
+
+      function toggleAudio() {
+        const btn = document.getElementById('btn-audio');
+        const icon = document.getElementById('audio-icon');
+
+        if (!state.audioEnabled) {
+          try {
+            if (!audioCtx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AC();
+              const bufSize = audioCtx.sampleRate * 3;
+              const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+              const out = noiseBuf.getChannelData(0);
+              let last = 0;
+              for (let i = 0; i < bufSize; i++) {
+                const white = Math.random() * 2 - 1;
+                out[i] = (last + 0.02 * white) / 1.02;
+                last = out[i];
+                out[i] *= 2.4;
+              }
+
+              const src = audioCtx.createBufferSource();
+              src.buffer = noiseBuf;
+              src.loop = true;
+
+              windFilter = audioCtx.createBiquadFilter();
+              windFilter.type = 'bandpass';
+              windFilter.frequency.value = 340;
+              windFilter.Q.value = 1.6;
+
+              masterGain = audioCtx.createGain();
+              masterGain.gain.value = 0.0001;
+
+              src.connect(windFilter);
+              windFilter.connect(masterGain);
+              masterGain.connect(audioCtx.destination);
+              src.start();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            masterGain.gain.setTargetAtTime(0.16, audioCtx.currentTime, 0.4);
+            state.audioEnabled = true;
+            btn.classList.add('active');
+            icon.textContent = '🔊';
+            showToast('Som ambiente de brisa ativado');
+          } catch (e) {
+            showToast('Áudio indisponível neste navegador');
+          }
+        } else {
+          if (masterGain && audioCtx) {
+            masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.25);
+          }
+          state.audioEnabled = false;
+          btn.classList.remove('active');
+          icon.textContent = '🔇';
+        }
+      }
+
+      // ============================================================
+      // 14. UI BINDINGS & KEYBOARD SHORTCUTS
+      // ============================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function toggleHud() {
+        state.hudHidden = !state.hudHidden;
+        document.body.classList.toggle('hud-hidden', state.hudHidden);
+        if (state.hudHidden) inspectorCard.classList.remove('visible');
+      }
+
+      document.querySelectorAll('.dock-btn[data-cam]').forEach((btn) => {
+        btn.addEventListener('click', () => goToPreset(btn.dataset.cam));
+      });
+
+      document.getElementById('btn-toggle-panel').addEventListener('click', (e) => {
+        const panel = document.getElementById('studio-panel');
+        const isOpen = panel.classList.toggle('open');
+        e.currentTarget.classList.toggle('active', isOpen);
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        goToPreset('photo');
+        showToast('Câmera restaurada para a foto original');
+      });
+
+      document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+      document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
+      document.getElementById('restore-hud-btn').addEventListener('click', toggleHud);
+
+      document.getElementById('btn-snapshot').addEventListener('click', () => {
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = 'euphorbia-ceu-3d.png';
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('Captura PNG salva');
+      });
+
+      document.querySelectorAll('#mood-pills .pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyMood(btn.dataset.mood));
+      });
+
+      document.querySelectorAll('#quality-pills .pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyQuality(btn.dataset.quality));
+      });
+
+      document.getElementById('slider-sun').addEventListener('input', (e) => {
+        state.sunElevation = Number(e.target.value);
+        document.getElementById('val-sun').textContent = `${state.sunElevation}°`;
+        updateSunDirection();
+      });
+
+      document.getElementById('slider-wind').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        state.windStrength = v / 100;
+        document.getElementById('val-wind').textContent = `${v}%`;
+      });
+
+      document.getElementById('slider-sss').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        state.sssStrength = v / 100;
+        sssUniforms.uSssStrength.value = state.sssStrength;
+        document.getElementById('val-sss').textContent = `${v}%`;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.key === '1') goToPreset('photo');
+        else if (e.key === '2') goToPreset('macro');
+        else if (e.key === '3') goToPreset('orbit');
+        else if (e.key === '4') goToPreset('crown');
+        else if (e.key === 'r' || e.key === 'R') goToPreset('photo');
+        else if (e.key === 'h' || e.key === 'H') toggleHud();
+        else if (e.code === 'Space') {
+          e.preventDefault();
+          state.paused = !state.paused;
+          showToast(state.paused ? 'Brisa pausada' : 'Brisa retomada');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ============================================================
+      // 15. ANIMATION LOOP & CLEANUP
+      // ============================================================
+      const clock = new THREE.Clock();
+      let elapsed = 0;
+      let frameCount = 0;
+      let lastFpsTime = performance.now();
+      let rafId = null;
+
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        if (!state.paused) elapsed += dt;
+
+        // Smooth camera damping
+        const damp = 1 - Math.exp(-6.5 * dt);
+        camCtrl.target.lerp(camCtrl.goalTarget, damp);
+        camCtrl.spherical.radius = THREE.MathUtils.lerp(camCtrl.spherical.radius, camCtrl.goalSpherical.radius, damp);
+        camCtrl.spherical.phi = THREE.MathUtils.lerp(camCtrl.spherical.phi, camCtrl.goalSpherical.phi, damp);
+        camCtrl.spherical.theta = THREE.MathUtils.lerp(camCtrl.spherical.theta, camCtrl.goalSpherical.theta, damp);
+
+        if (Math.abs(camera.fov - camCtrl.goalFov) > 0.02) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, camCtrl.goalFov, damp);
+          camera.updateProjectionMatrix();
+        }
+
+        const camOffset = new THREE.Vector3().setFromSpherical(camCtrl.spherical);
+        camera.position.copy(camCtrl.target).add(camOffset);
+        camera.lookAt(camCtrl.target);
+
+        // Gentle organic wind sway on stems
+        const w = state.windStrength;
+        for (const s of animatedStems) {
+          s.group.rotation.z = Math.sin(elapsed * 0.95 + s.swayPhase) * s.swayFactor * w;
+          s.group.rotation.x = Math.cos(elapsed * 0.72 + s.swayPhase * 1.3) * s.swayFactor * 0.65 * w;
+        }
+
+        // Slow cloud drift
+        for (const c of cloudClusters) {
+          c.position.x = c.userData.baseX + Math.sin(elapsed * 0.04 * c.userData.speed) * (2.6 * w);
+        }
+
+        // Sunlit pollen motes drift
+        if (motes.visible && !state.paused) {
+          const posAttr = moteGeo.attributes.position;
+          for (let i = 0; i < moteCount; i++) {
+            const p = motePhases[i];
+            posAttr.array[i * 3] += Math.sin(elapsed * 0.4 + p) * 0.0014 * (0.4 + w);
+            posAttr.array[i * 3 + 1] += 0.0018 * (0.3 + w);
+            if (posAttr.array[i * 3 + 1] > 6.5) posAttr.array[i * 3 + 1] = 0.8;
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        // Modulate wind audio filter subtly
+        if (state.audioEnabled && windFilter && audioCtx) {
+          const freq = 260 + w * 280 + Math.sin(elapsed * 0.55) * 65;
+          windFilter.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.2);
+        }
+
+        renderer.render(scene, camera);
+
+        // FPS counter
+        frameCount++;
+        const now = performance.now();
+        if (now - lastFpsTime >= 600) {
+          const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+          document.getElementById('fps-counter').textContent = `${fps} FPS`;
+          frameCount = 0;
+          lastFpsTime = now;
+        }
+      }
+
+      window.addEventListener('beforeunload', () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        disposables.forEach((d) => {
+          if (d && typeof d.dispose === 'function') d.dispose();
+        });
+        if (renderer) renderer.dispose();
+        if (audioCtx) audioCtx.close();
+      });
+
+      // Start & hide loader smoothly
+      animate();
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          document.getElementById('loader').classList.add('hidden');
+        }, 280);
+      });
+    })();
+  </script>
+</body>
+</html>

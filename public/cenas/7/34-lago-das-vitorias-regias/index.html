@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lago das Vitórias-Régias — Ecossistema Botânico Amazônico 3D</title>
+  <meta name="description" content="Lago das Vitórias-Régias — experiência interativa 3D da coleção Cenas 3D no Sangi3D.">
+  <link href="/Sistema/shared/vendor/fonts/823ce7ca3c9a.css" rel="stylesheet">
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <style>
+    :root {
+      --bg-glass: rgba(9, 23, 20, 0.72);
+      --bg-glass-strong: rgba(7, 18, 16, 0.86);
+      --border-glass: rgba(138, 224, 194, 0.22);
+      --accent: #4ade80;
+      --accent-warm: #f472b6;
+      --accent-cyan: #38bdf8;
+      --text-main: #ecfdf5;
+      --text-muted: #9ec5b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #061412;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Underwater vignette overlay */
+    #underwater-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(28, 145, 130, 0.08) 0%, rgba(5, 34, 32, 0.52) 100%);
+      box-shadow: inset 0 0 90px rgba(4, 24, 24, 0.75);
+    }
+    #underwater-overlay.active {
+      opacity: 1;
+    }
+
+    /* Loading Screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0e2c26 0%, #05110f 100%);
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-ring {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 3px solid rgba(74, 222, 128, 0.18);
+      border-top-color: #4ade80;
+      animation: spin 1s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ecfdf5;
+    }
+    .loader-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .hud-top > * {
+      pointer-events: auto;
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #86efac, #16a34a);
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.7);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+    }
+    .brand-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 5px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    .btn-pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .btn-pill:hover {
+      color: var(--text-main);
+      background: rgba(138, 224, 194, 0.12);
+    }
+    .btn-pill.active {
+      background: rgba(74, 222, 128, 0.22);
+      border-color: rgba(74, 222, 128, 0.5);
+      color: #ecfdf5;
+    }
+    .btn-pill.dive-active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+    }
+
+    /* Right Environmental Control Panel */
+    .control-panel {
+      position: fixed;
+      top: 72px;
+      right: 12px;
+      z-index: 10;
+      width: 292px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .control-panel.collapsed {
+      opacity: 0;
+      transform: translateX(20px);
+      pointer-events: none;
+    }
+    .control-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    .control-panel::-webkit-scrollbar-thumb {
+      background: rgba(138, 224, 194, 0.25);
+      border-radius: 4px;
+    }
+
+    .panel-section {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(138, 224, 194, 0.14);
+    }
+    .panel-section:last-child {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: none;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .badge-val {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #a7f3d0;
+      background: rgba(74, 222, 128, 0.12);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .slider-row {
+      margin-bottom: 10px;
+    }
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      margin-bottom: 5px;
+      color: #d1fae5;
+    }
+    .slider-label span:last-child {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(167, 243, 208, 0.18);
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #4ade80;
+      border: 2px solid #06211a;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.65);
+      cursor: pointer;
+    }
+    input[type="range"].pink-slider::-webkit-slider-thumb {
+      background: #f472b6;
+      box-shadow: 0 0 8px rgba(244, 114, 182, 0.65);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .preset-btn {
+      appearance: none;
+      border: 1px solid rgba(138, 224, 194, 0.18);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .preset-btn:hover {
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--text-main);
+    }
+    .preset-btn.active {
+      background: rgba(74, 222, 128, 0.24);
+      border-color: rgba(74, 222, 128, 0.55);
+      color: #ecfdf5;
+    }
+
+    .quality-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .action-btn {
+      width: 100%;
+      margin-top: 7px;
+      appearance: none;
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      background: rgba(74, 222, 128, 0.14);
+      color: #d1fae5;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 7px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: rgba(74, 222, 128, 0.24);
+    }
+
+    /* Macro Focal Strip */
+    .macro-bar {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      padding: 5px 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+    .macro-bar.visible {
+      display: flex;
+    }
+
+    /* Free Exploration Mobile D-pad */
+    .free-controls {
+      position: fixed;
+      bottom: 64px;
+      left: 14px;
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 8px;
+    }
+    .free-controls.visible {
+      display: flex;
+    }
+    .free-row {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+    }
+    .free-key {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(138, 224, 194, 0.25);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .free-key:active {
+      background: rgba(74, 222, 128, 0.3);
+    }
+
+    /* Botanical Info Card */
+    .info-card {
+      position: fixed;
+      bottom: 56px;
+      left: 12px;
+      z-index: 10;
+      width: 280px;
+      max-width: calc(100vw - 24px);
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .info-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .info-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .info-card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #a7f3d0;
+    }
+    .info-card-sci {
+      font-size: 0.72rem;
+      font-style: italic;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .info-card-desc {
+      font-size: 0.76rem;
+      line-height: 1.42;
+      color: #e2f6ee;
+    }
+    .info-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    /* Bottom Status Hint Bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .hud-bottom > * {
+      pointer-events: auto;
+    }
+    .hint-pill {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .depth-indicator {
+      font-weight: 600;
+      color: #a7f3d0;
+      font-variant-numeric: tabular-nums;
+    }
+    .depth-indicator.submerged {
+      color: #7dd3fc;
+    }
+
+    /* Immersive Mode */
+    body.immersive .hud-top,
+    body.immersive .control-panel,
+    body.immersive .macro-bar,
+    body.immersive .free-controls,
+    body.immersive .info-card,
+    body.immersive .hud-bottom {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #exit-immersive-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 30;
+      display: none;
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    body.immersive #exit-immersive-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @media (max-width: 720px) {
+      .brand-sub { display: none; }
+      .control-panel {
+        top: auto;
+        bottom: 54px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-height: 46vh;
+      }
+      .hint-text-desktop { display: none; }
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="loading-screen">
+    <div class="loader-ring"></div>
+    <div class="loader-title">Lago das Vitórias-Régias</div>
+    <div class="loader-sub">Cultivando folhas, cáusticas e fauna amazônica...</div>
+  </div>
+
+  <div id="canvas-container"></div>
+  <div id="underwater-overlay"></div>
+
+  <button id="exit-immersive-btn" type="button">Sair do Modo Imersivo</button>
+
+  <!-- Top Navigation & Camera Modes -->
+  <header class="hud-top">
+    <div class="brand-pill">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">Lago das Vitórias-Régias</div>
+        <div class="brand-sub">Victoria amazonica · Ecossistema 3D</div>
+      </div>
+    </div>
+
+    <div class="toolbar-group" role="group" aria-label="Modos de Câmera">
+      <button class="btn-pill active" id="btn-cam-orbit" type="button">Orbital</button>
+      <button class="btn-pill" id="btn-cam-macro" type="button">Macro</button>
+      <button class="btn-pill" id="btn-cam-free" type="button">Exploração Livre</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button class="btn-pill" id="btn-dive" type="button">Mergulhar</button>
+      <button class="btn-pill" id="btn-audio" type="button">Som: Off</button>
+      <button class="btn-pill active" id="btn-panel-toggle" type="button">Ambiente</button>
+      <button class="btn-pill" id="btn-immersive" type="button">Imersivo</button>
+    </div>
+  </header>
+
+  <!-- Environmental & Botanical Control Panel -->
+  <aside class="control-panel" id="control-panel" aria-label="Controles Ambientais">
+    <div class="panel-section">
+      <div class="section-header">
+        <span class="section-title">Ciclo de Florescimento</span>
+        <span class="badge-val" id="bloom-stage-label">Noite 1 · Branca</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Abertura das Flores</span>
+          <span id="val-bloom">52%</span>
+        </div>
+        <input type="range" id="slider-bloom" class="pink-slider" min="0" max="100" value="52">
+      </div>
+      <button class="action-btn" id="btn-auto-bloom" type="button">Pausar Auto-Ciclo</button>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-header">
+        <span class="section-title">Iluminação &amp; Clima</span>
+        <span class="badge-val" id="time-label">09:30</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Hora do Dia</span>
+          <span id="val-time">Manhã Dourada</span>
+        </div>
+        <input type="range" id="slider-time" min="0" max="24" step="0.1" value="9.5">
+      </div>
+      <div class="preset-grid">
+        <button class="preset-btn" data-time="6.2" type="button">Aurora</button>
+        <button class="preset-btn active" data-time="9.5" type="button">Manhã</button>
+        <button class="preset-btn" data-time="17.6" type="button">Poente</button>
+        <button class="preset-btn" data-time="22.0" type="button">Luar</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Vento &amp; Ondulação</span>
+          <span id="val-wind">32%</span>
+        </div>
+        <input type="range" id="slider-wind" min="0" max="100" value="32">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Chuva Amazônica</span>
+          <span id="val-rain">0%</span>
+        </div>
+        <input type="range" id="slider-rain" min="0" max="100" value="0">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Gotas nas Folhas</span>
+          <span id="val-dew">68%</span>
+        </div>
+        <input type="range" id="slider-dew" min="0" max="100" value="68">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">
+          <span>Clareza &amp; Cáusticas</span>
+          <span id="val-clarity">78%</span>
+        </div>
+        <input type="range" id="slider-clarity" min="15" max="100" value="78">
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-header">
+        <span class="section-title">Desempenho Gráfico</span>
+      </div>
+      <div class="quality-row">
+        <button class="preset-btn" data-quality="low" type="button">Leve</button>
+        <button class="preset-btn active" data-quality="medium" type="button">Equilibrada</button>
+        <button class="preset-btn" data-quality="high" type="button">Alta</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Macro Focus Selector -->
+  <div class="macro-bar" id="macro-bar">
+    <button class="btn-pill active" data-macro="0" type="button">Flor Principal</button>
+    <button class="btn-pill" data-macro="1" type="button">Gotas &amp; Borda</button>
+    <button class="btn-pill" data-macro="2" type="button">Cardume Submerso</button>
+    <button class="btn-pill" data-macro="3" type="button">Face Inferior &amp; Cáusticas</button>
+    <button class="btn-pill" data-macro="4" type="button">Libélula em Voo</button>
+  </div>
+
+  <!-- Touch / On-screen Controls for Free Exploration -->
+  <div class="free-controls" id="free-controls">
+    <div class="free-row">
+      <button class="free-key" data-key="q" type="button" title="Subir">↑</button>
+      <button class="free-key" data-key="w" type="button" title="Frente">W</button>
+      <button class="free-key" data-key="e" type="button" title="Mergulhar">↓</button>
+    </div>
+    <div class="free-row">
+      <button class="free-key" data-key="a" type="button" title="Esquerda">A</button>
+      <button class="free-key" data-key="s" type="button" title="Trás">S</button>
+      <button class="free-key" data-key="d" type="button" title="Direita">D</button>
+    </div>
+  </div>
+
+  <!-- Botanical Inspection Tooltip -->
+  <div class="info-card" id="info-card">
+    <div class="info-card-header">
+      <div class="info-card-title" id="info-title">Vitória-Régia</div>
+      <button class="info-close" id="info-close" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div class="info-card-sci" id="info-sci">Victoria amazonica</div>
+    <div class="info-card-desc" id="info-desc"></div>
+  </div>
+
+  <!-- Bottom Bar -->
+  <footer class="hud-bottom">
+    <div class="hint-pill">
+      <span class="depth-indicator" id="depth-indicator">Superfície · +2.4m</span>
+      <span class="hint-text-desktop" id="nav-hint">Arraste para orbitar · Role para aproximar · Clique na água para criar ondas</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        document.getElementById('loading-screen').innerHTML =
+          '<div class="loader-title">Biblioteca Three.js indisponível</div><div class="loader-sub">Verifique sua conexão para carregar o motor 3D.</div>';
+        return;
+      }
+
+      // =========================================================================
+      // STATE & CONFIGURATION
+      // =========================================================================
+      const WATER_Y = 0.0;
+      const LAKEBED_Y = -4.2;
+      const LAGOON_RADIUS = 18.0;
+
+      const state = {
+        cameraMode: 'orbit', // 'orbit' | 'macro' | 'free'
+        macroIndex: 0,
+        isUnderwater: false,
+        bloomCycle: 0.52,
+        autoBloom: true,
+        autoBloomDir: 1,
+        timeOfDay: 9.5,
+        wind: 0.32,
+        rain: 0.0,
+        dew: 0.68,
+        clarity: 0.78,
+        quality: 'medium',
+        audioEnabled: false,
+        panelOpen: true,
+        immersive: false
+      };
+
+      const keysDown = Object.create(null);
+
+      // Interactive ripples uniform data (up to 8 simultaneous ripples)
+      const MAX_RIPPLES = 8;
+      const rippleCenters = [];
+      const rippleTimes = new Float32Array(MAX_RIPPLES);
+      const rippleStrengths = new Float32Array(MAX_RIPPLES);
+      for (let i = 0; i < MAX_RIPPLES; i++) {
+        rippleCenters.push(new THREE.Vector2(999, 999));
+        rippleTimes[i] = -100.0;
+        rippleStrengths[i] = 0.0;
+      }
+      let nextRippleIdx = 0;
+
+      // =========================================================================
+      // PROCEDURAL TEXTURE GENERATORS (PBR)
+      // =========================================================================
+      function createLilyPadTextures() {
+        const size = 1024;
+        const cDiff = document.createElement('canvas');
+        const cBump = document.createElement('canvas');
+        const cRough = document.createElement('canvas');
+        const cUnder = document.createElement('canvas');
+        cDiff.width = cBump.width = cRough.width = cUnder.width = size;
+        cDiff.height = cBump.height = cRough.height = cUnder.height = size;
+
+        const dCtx = cDiff.getContext('2d');
+        const bCtx = cBump.getContext('2d');
+        const rCtx = cRough.getContext('2d');
+        const uCtx = cUnder.getContext('2d');
+
+        const cx = size / 2;
+        const cy = size / 2;
+        const maxR = size * 0.485;
+
+        // Top diffuse base radial gradient
+        const grad = dCtx.createRadialGradient(cx, cy, 8, cx, cy, maxR);
+        grad.addColorStop(0.0, '#4f8c45');
+        grad.addColorStop(0.18, '#387639');
+        grad.addColorStop(0.68, '#285e32');
+        grad.addColorStop(0.92, '#3a6b31');
+        grad.addColorStop(0.98, '#5a3a2f'); // bronze-red rim lip
+        grad.addColorStop(1.0, '#4a2127');
+        dCtx.fillStyle = grad;
+        dCtx.fillRect(0, 0, size, size);
+
+        // Bump & Roughness bases
+        bCtx.fillStyle = '#707070';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#5c5c5c'; // waxy medium-low roughness
+        rCtx.fillRect(0, 0, size, size);
+
+        // Underside deep burgundy-purple base
+        const uGrad = uCtx.createRadialGradient(cx, cy, 12, cx, cy, maxR);
+        uGrad.addColorStop(0.0, '#5a1e2f');
+        uGrad.addColorStop(0.5, '#461527');
+        uGrad.addColorStop(0.95, '#330d1d');
+        uGrad.addColorStop(1.0, '#260915');
+        uCtx.fillStyle = uGrad;
+        uCtx.fillRect(0, 0, size, size);
+
+        // Organic mottling / cell grain
+        for (let i = 0; i < 1800; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Math.sqrt(Math.random()) * maxR * 0.96;
+          const x = cx + Math.cos(ang) * rad;
+          const y = cy + Math.sin(ang) * rad;
+          const r = 2 + Math.random() * 14;
+          dCtx.fillStyle = Math.random() > 0.5 ? 'rgba(110, 175, 84, 0.045)' : 'rgba(18, 52, 26, 0.05)';
+          dCtx.beginPath();
+          dCtx.arc(x, y, r, 0, Math.PI * 2);
+          dCtx.fill();
+
+          bCtx.fillStyle = Math.random() > 0.5 ? 'rgba(210,210,210,0.08)' : 'rgba(40,40,40,0.08)';
+          bCtx.beginPath();
+          bCtx.arc(x, y, r * 0.45, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+
+        // Concentric cross-veins (characteristic quilted grid of Victoria amazonica)
+        const rings = 11;
+        for (let ri = 1; ri <= rings; ri++) {
+          const rr = (ri / (rings + 0.5)) * maxR * 0.95;
+          dCtx.strokeStyle = 'rgba(128, 186, 94, 0.22)';
+          dCtx.lineWidth = Math.max(1.2, 3.2 - ri * 0.18);
+          bCtx.strokeStyle = 'rgba(205, 205, 205, 0.42)';
+          bCtx.lineWidth = dCtx.lineWidth + 0.8;
+          uCtx.strokeStyle = 'rgba(148, 66, 92, 0.52)';
+          uCtx.lineWidth = Math.max(2.0, 5.2 - ri * 0.28);
+
+          for (const ctx of [dCtx, bCtx, uCtx]) {
+            ctx.beginPath();
+            const segs = 64;
+            for (let s = 0; s <= segs; s++) {
+              const a = (s / segs) * Math.PI * 2;
+              const wob = Math.sin(a * 14 + ri) * 3.5;
+              const px = cx + Math.cos(a) * (rr + wob);
+              const py = cy + Math.sin(a) * (rr + wob);
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          }
+        }
+
+        // Primary & bifurcating radial veins
+        const numPrimary = 16;
+        function drawVein(ctx, x0, y0, ang, len, width, depth, color) {
+          if (depth > 2 || len < 14) return;
+          const midAng = ang + (Math.sin(ang * 3 + depth) * 0.04);
+          const x1 = x0 + Math.cos(midAng) * len;
+          const y1 = y0 + Math.sin(midAng) * len;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.quadraticCurveTo(
+            (x0 + x1) * 0.5 + Math.cos(midAng + 1.57) * len * 0.04,
+            (y0 + y1) * 0.5 + Math.sin(midAng + 1.57) * len * 0.04,
+            x1, y1
+          );
+          ctx.stroke();
+
+          if (depth < 2) {
+            const spread = depth === 0 ? 0.24 : 0.20;
+            drawVein(ctx, x1, y1, midAng - spread, len * 0.62, width * 0.62, depth + 1, color);
+            drawVein(ctx, x1, y1, midAng + spread, len * 0.62, width * 0.62, depth + 1, color);
+          }
+        }
+
+        for (let i = 0; i < numPrimary; i++) {
+          const ang = (i / numPrimary) * Math.PI * 2 + 0.08;
+          const len = maxR * 0.44;
+          drawVein(dCtx, cx, cy, ang, len, 4.8, 0, 'rgba(155, 206, 108, 0.52)');
+          drawVein(bCtx, cx, cy, ang, len, 6.2, 0, 'rgba(245, 245, 245, 0.72)');
+          drawVein(rCtx, cx, cy, ang, len, 5.5, 0, 'rgba(150, 150, 150, 0.55)');
+          drawVein(uCtx, cx, cy, ang, len, 9.5, 0, 'rgba(168, 76, 102, 0.85)');
+        }
+
+        // Central petiole hub
+        dCtx.fillStyle = '#6ea854';
+        dCtx.beginPath();
+        dCtx.arc(cx, cy, 12, 0, Math.PI * 2);
+        dCtx.fill();
+
+        const diffTex = new THREE.CanvasTexture(cDiff);
+        const bumpTex = new THREE.CanvasTexture(cBump);
+        const roughTex = new THREE.CanvasTexture(cRough);
+        const underTex = new THREE.CanvasTexture(cUnder);
+        diffTex.encoding = THREE.sRGBEncoding;
+        underTex.encoding = THREE.sRGBEncoding;
+        [diffTex, bumpTex, roughTex, underTex].forEach(t => {
+          t.anisotropy = 4;
+          t.needsUpdate = true;
+        });
+
+        return { diffTex, bumpTex, roughTex, underTex };
+      }
+
+      function createPetalTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 512, 0, 0);
+        g.addColorStop(0.0, '#f7e6c4');
+        g.addColorStop(0.25, '#ffffff');
+        g.addColorStop(0.85, '#fffcf7');
+        g.addColorStop(1.0, '#f7ebf0');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 512);
+
+        // Delicate longitudinal veins
+        ctx.strokeStyle = 'rgba(220, 195, 205, 0.28)';
+        ctx.lineWidth = 1.4;
+        for (let i = -6; i <= 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(128 + i * 5, 512);
+          ctx.quadraticCurveTo(128 + i * 16, 256, 128 + i * 9, 10);
+          ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createLakebedTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#2d291f';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Silt swirls & submerged pebbles
+        for (let i = 0; i < 1400; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const r = 2 + Math.random() * 16;
+          const shade = Math.random();
+          if (shade < 0.35) ctx.fillStyle = 'rgba(72, 63, 45, 0.25)';
+          else if (shade < 0.7) ctx.fillStyle = 'rgba(34, 44, 32, 0.25)';
+          else ctx.fillStyle = 'rgba(104, 88, 62, 0.22)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(6, 6);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createAngelfishTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 256, 256);
+        g.addColorStop(0, '#d7e3d8');
+        g.addColorStop(0.5, '#b8cbc0');
+        g.addColorStop(1, '#7e978b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Characteristic vertical dark stripes
+        ctx.fillStyle = 'rgba(18, 28, 26, 0.82)';
+        [45, 108, 165, 215].forEach((x, idx) => {
+          ctx.fillRect(x, 0, idx === 1 ? 26 : 16, 256);
+        });
+        // Golden dorsal tint
+        ctx.fillStyle = 'rgba(235, 195, 90, 0.25)';
+        ctx.fillRect(0, 0, 256, 55);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createEnvReflectionTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0.0, '#1e5a78');
+        g.addColorStop(0.38, '#7cc6c9');
+        g.addColorStop(0.50, '#d8f0dc');
+        g.addColorStop(0.53, '#17402a');
+        g.addColorStop(0.75, '#0b2b24');
+        g.addColorStop(1.0, '#041412');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Sun glow spot
+        const sg = ctx.createRadialGradient(360, 80, 4, 360, 80, 65);
+        sg.addColorStop(0, 'rgba(255, 250, 225, 0.95)');
+        sg.addColorStop(0.4, 'rgba(255, 224, 155, 0.45)');
+        sg.addColorStop(1, 'rgba(255, 224, 155, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, 512, 256);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // =========================================================================
+      // RENDERER, SCENE, CAMERA & LIGHTING
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const aboveFogColor = new THREE.Color(0x9ec8bc);
+      const underFogColor = new THREE.Color(0x0b3a34);
+      scene.fog = new THREE.FogExp2(aboveFogColor.getHex(), 0.015);
+
+      const envTex = createEnvReflectionTexture();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envRT = pmrem.fromEquirectangular(envTex);
+      scene.environment = envRT.texture;
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.06, 160);
+
+      // Motivated Lighting Rig
+      const hemiLight = new THREE.HemisphereLight(0xbce8ef, 0x1a3b2c, 0.72);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.2);
+      sunLight.position.set(14, 18, 10);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 55;
+      const dShadow = 16;
+      sunLight.shadow.camera.left = -dShadow;
+      sunLight.shadow.camera.right = dShadow;
+      sunLight.shadow.camera.top = dShadow;
+      sunLight.shadow.camera.bottom = -dShadow;
+      sunLight.shadow.bias = -0.0008;
+      scene.add(sunLight);
+
+      // Soft underwater fill light for subsurface glow on pad undersides
+      const underBounceLight = new THREE.DirectionalLight(0x28b8a4, 0.48);
+      underBounceLight.position.set(-5, -10, -4);
+      scene.add(underBounceLight);
+
+      // =========================================================================
+      // PROCEDURAL SKY DOME SHADER
+      // =========================================================================
+      const skyUniforms = {
+        uTopColor: { value: new THREE.Color(0x1f6b99) },
+        uHorizonColor: { value: new THREE.Color(0xbbe0d4) },
+        uBottomColor: { value: new THREE.Color(0x123328) },
+        uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4).normalize() },
+        uSunColor: { value: new THREE.Color(0xfff4d6) },
+        uNightFactor: { value: 0.0 },
+        uTime: { value: 0.0 }
+      };
+
+      const skyGeo = new THREE.SphereGeometry(95, 32, 24);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTopColor;
+          uniform vec3 uHorizonColor;
+          uniform vec3 uBottomColor;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform float uNightFactor;
+          uniform float uTime;
+          varying vec3 vWorldPos;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+              f.y
+            );
+          }
+
+          void main() {
+            vec3 dir = normalize(vWorldPos);
+            float h = dir.y;
+            vec3 col = h > 0.0
+              ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.58))
+              : mix(uHorizonColor, uBottomColor, clamp(-h * 3.0, 0.0, 1.0));
+
+            // Soft tropical cloud wisps
+            if (h > 0.03) {
+              vec2 uv = dir.xz / (h + 0.25) * 1.4 + vec2(uTime * 0.008, uTime * 0.003);
+              float c = noise(uv * 2.0) * 0.6 + noise(uv * 4.5) * 0.4;
+              float cloudMask = smoothstep(0.55, 0.85, c) * smoothstep(0.03, 0.25, h) * (1.0 - uNightFactor * 0.7);
+              col = mix(col, mix(uHorizonColor, vec3(1.0), 0.55), cloudMask * 0.42);
+            }
+
+            // Sun / Moon disc & halo
+            float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(sunAmt, 10.0) * 0.32;
+            col += uSunColor * smoothstep(0.996, 0.9992, sunAmt) * 1.4;
+
+            // Stars at night
+            if (uNightFactor > 0.15 && h > 0.08) {
+              vec2 starUV = floor(dir.xz / (h + 0.1) * 140.0);
+              float s = hash(starUV);
+              if (s > 0.993) {
+                float twinkle = 0.6 + 0.4 * sin(uTime * 3.0 + s * 100.0);
+                col += vec3(0.85, 0.95, 1.0) * uNightFactor * twinkle * smoothstep(0.08, 0.35, h);
+              }
+            }
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyMesh);
+
+      // =========================================================================
+      // WATER WAVE HEIGHT FUNCTION (SHARED BY WATER SHADER & FLOATING PHYSICS)
+      // =========================================================================
+      function getWaveHeight(x, z, t) {
+        const w = 0.25 + state.wind * 1.15;
+        let h =
+          Math.sin(x * 0.55 + t * 1.15) * 0.022 * w +
+          Math.cos(z * 0.48 - t * 0.95) * 0.018 * w +
+          Math.sin((x * 0.35 + z * 0.42) * 1.1 + t * 1.45) * 0.014 * w;
+
+        for (let i = 0; i < MAX_RIPPLES; i++) {
+          const age = t - rippleTimes[i];
+          if (age > 0 && age < 6.0) {
+            const dx = x - rippleCenters[i].x;
+            const dz = z - rippleCenters[i].y;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            const waveFront = age * 2.4;
+            const envelope = Math.exp(-Math.abs(dist - waveFront) * 1.6) * Math.exp(-age * 0.65);
+            h += Math.sin((dist - waveFront) * 6.5) * 0.065 * rippleStrengths[i] * envelope;
+          }
+        }
+        return h;
+      }
+
+      function spawnRipple(x, z, strength) {
+        rippleCenters[nextRippleIdx].set(x, z);
+        rippleTimes[nextRippleIdx] = clockElapsed;
+        rippleStrengths[nextRippleIdx] = strength || 1.0;
+        nextRippleIdx = (nextRippleIdx + 1) % MAX_RIPPLES;
+      }
+
+      // =========================================================================
+      // WATER SURFACE (CUSTOM DOUBLE-SIDED SHADER WITH RIPPLES & SNELL'S WINDOW)
+      // =========================================================================
+      const waterUniforms = {
+        uTime: { value: 0 },
+        uWind: { value: state.wind },
+        uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.4).normalize() },
+        uSunColor: { value: new THREE.Color(0xfff2cf) },
+        uSkyColor: { value: new THREE.Color(0x7cc4cf) },
+        uWaterDeep: { value: new THREE.Color(0x092b25) },
+        uWaterShallow: { value: new THREE.Color(0x165e52) },
+        uClarity: { value: state.clarity },
+        uRipples: { value: rippleCenters },
+        uRippleTimes: { value: rippleTimes },
+        uRippleStrengths: { value: rippleStrengths }
+      };
+
+      const waterGeo = new THREE.CircleGeometry(LAGOON_RADIUS + 4, 96);
+      waterGeo.rotateX(-Math.PI / 2);
+      // Subdivide ring-like via PlaneGeometry clipped in fragment for clean uniform ripples
+      const waterPlaneGeo = new THREE.PlaneGeometry(46, 46, 128, 128);
+      waterPlaneGeo.rotateX(-Math.PI / 2);
+
+      const waterMat = new THREE.ShaderMaterial({
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        uniforms: waterUniforms,
+        vertexShader: `
+          uniform float uTime;
+          uniform float uWind;
+          uniform vec2 uRipples[8];
+          uniform float uRippleTimes[8];
+          uniform float uRippleStrengths[8];
+
+          varying vec3 vWorldPos;
+          varying vec3 vNormalW;
+          varying float vRippleGlow;
+
+          float evalWave(vec2 p, out float rGlow) {
+            float w = 0.25 + uWind * 1.15;
+            float h =
+              sin(p.x * 0.55 + uTime * 1.15) * 0.022 * w +
+              cos(p.y * 0.48 - uTime * 0.95) * 0.018 * w +
+              sin((p.x * 0.35 + p.y * 0.42) * 1.1 + uTime * 1.45) * 0.014 * w;
+
+            rGlow = 0.0;
+            for (int i = 0; i < 8; i++) {
+              float age = uTime - uRippleTimes[i];
+              if (age > 0.0 && age < 6.0) {
+                float dist = length(p - uRipples[i]);
+                float wf = age * 2.4;
+                float env = exp(-abs(dist - wf) * 1.6) * exp(-age * 0.65);
+                float wave = sin((dist - wf) * 6.5) * 0.065 * uRippleStrengths[i] * env;
+                h += wave;
+                rGlow += abs(wave) * 14.0;
+              }
+            }
+            return h;
+          }
+
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            float g0;
+            float h0 = evalWave(wp.xz, g0);
+            float eps = 0.14;
+            float g1, g2;
+            float hx = evalWave(wp.xz + vec2(eps, 0.0), g1);
+            float hz = evalWave(wp.xz + vec2(0.0, eps), g2);
+
+            wp.y += h0;
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(vec3(h0 - hx, eps, h0 - hz));
+            vRippleGlow = clamp(g0, 0.0, 1.0);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform vec3 uSkyColor;
+          uniform vec3 uWaterDeep;
+          uniform vec3 uWaterShallow;
+          uniform float uClarity;
+
+          varying vec3 vWorldPos;
+          varying vec3 vNormalW;
+          varying float vRippleGlow;
+
+          void main() {
+            float distFromCenter = length(vWorldPos.xz);
+            if (distFromCenter > 22.0) discard;
+
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 N = normalize(vNormalW);
+
+            // Micro-ripple detail in fragment
+            float micro =
+              sin(vWorldPos.x * 3.8 + uTime * 2.1) * cos(vWorldPos.z * 3.5 - uTime * 1.7) * 0.035 +
+              sin((vWorldPos.x - vWorldPos.z) * 5.2 + uTime * 2.8) * 0.02;
+            N = normalize(N + vec3(micro, 0.0, -micro));
+
+            vec3 L = normalize(uSunDir);
+
+            if (gl_FrontFacing) {
+              // ABOVE WATER
+              float ndotv = max(dot(N, V), 0.0);
+              float fresnel = pow(1.0 - ndotv, 3.4);
+              fresnel = clamp(0.08 + fresnel * 0.86, 0.08, 0.94);
+
+              vec3 waterTint = mix(uWaterShallow, uWaterDeep, smoothstep(2.0, 15.0, distFromCenter));
+              vec3 reflCol = mix(uSkyColor, uWaterShallow * 1.35, 0.22);
+              vec3 col = mix(waterTint, reflCol, fresnel);
+
+              // Crisp sun specular reflection
+              vec3 H = normalize(L + V);
+              float spec = pow(max(dot(N, H), 0.0), 140.0);
+              float broadSpec = pow(max(dot(N, H), 0.0), 22.0) * 0.22;
+              col += uSunColor * (spec * 1.9 + broadSpec);
+
+              // Subtle ripple crest highlight
+              col += vec3(0.75, 0.95, 0.92) * vRippleGlow * 0.25;
+
+              float edgeFade = smoothstep(22.0, 18.5, distFromCenter);
+              float alpha = mix(0.86 - uClarity * 0.36, 0.95, fresnel) * edgeFade;
+              gl_FragColor = vec4(col, alpha);
+            } else {
+              // UNDERWATER (Snell's window looking up)
+              vec3 Ndown = -N;
+              float ndotv = max(dot(Ndown, V), 0.0);
+              float snellWindow = smoothstep(0.28, 0.72, ndotv);
+              vec3 skyThrough = mix(uWaterShallow * 1.4, uSkyColor * 1.15, snellWindow);
+              vec3 totalInternal = uWaterDeep * 1.25;
+              vec3 col = mix(totalInternal, skyThrough, snellWindow);
+
+              // Shimmering sunlight refracted through ripples
+              float shimmer = pow(max(dot(Ndown, normalize(-L + V * 0.5)), 0.0), 16.0);
+              col += uSunColor * (shimmer * 0.75 + vRippleGlow * 0.35) * snellWindow;
+
+              float alpha = mix(0.76, 0.38, snellWindow);
+              gl_FragColor = vec4(col, alpha);
+            }
+          }
+        `
+      });
+      const waterMesh = new THREE.Mesh(waterPlaneGeo, waterMat);
+      waterMesh.position.y = WATER_Y;
+      waterMesh.renderOrder = 2;
+      scene.add(waterMesh);
+
+      // =========================================================================
+      // LAKEBED WITH ANIMATED CAUSTICS & LILY PAD SHADOWS
+      // =========================================================================
+      const lakebedTex = createLakebedTexture();
+      const padShadowUniforms = [];
+      for (let i = 0; i < 14; i++) padShadowUniforms.push(new THREE.Vector3(99, 99, 0.1));
+
+      const lakebedUniforms = {
+        uMap: { value: lakebedTex },
+        uTime: { value: 0 },
+        uSunColor: { value: new THREE.Color(0xfff1cf) },
+        uCausticIntensity: { value: 0.75 },
+        uPads: { value: padShadowUniforms }
+      };
+
+      const bedGeo = new THREE.PlaneGeometry(48, 48, 64, 64);
+      bedGeo.rotateX(-Math.PI / 2);
+      const bedPos = bedGeo.attributes.position;
+      for (let i = 0; i < bedPos.count; i++) {
+        const x = bedPos.getX(i);
+        const z = bedPos.getZ(i);
+        const r = Math.sqrt(x * x + z * z);
+        // Dish-shaped lagoon bed rising smoothly to the shoreline banks
+        const bankRise = Math.pow(Math.max(0, (r - 10.5) / 10.5), 2.1) * 4.8;
+        const undul = Math.sin(x * 0.4) * Math.cos(z * 0.35) * 0.25 + Math.sin(x * 1.1 + z * 0.9) * 0.08;
+        bedPos.setY(i, LAKEBED_Y + bankRise + undul);
+      }
+      bedGeo.computeVertexNormals();
+
+      const bedMat = new THREE.ShaderMaterial({
+        uniforms: lakebedUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          varying vec3 vNormalW;
+          void main() {
+            vUv = uv * 6.0;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform float uTime;
+          uniform vec3 uSunColor;
+          uniform float uCausticIntensity;
+          uniform vec3 uPads[14];
+
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          varying vec3 vNormalW;
+
+          float causticPattern(vec2 p, float t) {
+            vec2 p1 = p * 1.35 + vec2(t * 0.28, -t * 0.21);
+            vec2 p2 = p * 1.75 + vec2(-t * 0.22, t * 0.31);
+            float a = sin(p1.x + sin(p1.y * 1.4 + t * 0.7)) + cos(p1.y + cos(p1.x * 1.3 - t * 0.5));
+            float b = sin(p2.x - cos(p2.y * 1.2 - t * 0.6)) + cos(p2.y + sin(p2.x * 1.5 + t * 0.8));
+            float v = 1.0 - abs(a * 0.25 + b * 0.25);
+            return pow(clamp(v, 0.0, 1.0), 4.5);
+          }
+
+          void main() {
+            vec3 base = texture2D(uMap, vUv).rgb;
+            float isUnderwater = smoothstep(0.25, -0.35, vWorldPos.y);
+
+            // Grassy moss tint on emergent banks
+            vec3 bankCol = vec3(0.14, 0.27, 0.14);
+            base = mix(bankCol, base * vec3(0.75, 0.92, 0.88), isUnderwater);
+
+            // Soft shadow under each giant lily pad
+            float padShadow = 1.0;
+            for (int i = 0; i < 14; i++) {
+              float d = length(vWorldPos.xz - uPads[i].xy);
+              float s = smoothstep(uPads[i].z * 0.65, uPads[i].z * 1.35, d);
+              padShadow *= mix(0.32, 1.0, s);
+            }
+
+            // Animated caustics on submerged lakebed
+            float caust = causticPattern(vWorldPos.xz * 0.72, uTime);
+            vec3 caustCol = uSunColor * vec3(0.58, 1.0, 0.92) * caust * uCausticIntensity * isUnderwater * padShadow;
+
+            float depthDarken = clamp(1.0 + vWorldPos.y * 0.11, 0.42, 1.0);
+            vec3 finalCol = base * depthDarken * (0.45 + 0.55 * padShadow) + caustCol * 0.85;
+
+            // Distance underwater fog blend
+            float dist = length(cameraPosition - vWorldPos);
+            float fogAmt = 1.0 - exp(-pow(dist * (cameraPosition.y < 0.0 ? 0.075 : 0.02), 2.0));
+            vec3 fogC = cameraPosition.y < 0.0 ? vec3(0.04, 0.22, 0.20) : vec3(0.22, 0.36, 0.32);
+            finalCol = mix(finalCol, fogC, clamp(fogAmt, 0.0, 0.92));
+
+            gl_FragColor = vec4(finalCol, 1.0);
+          }
+        `
+      });
+      const lakebedMesh = new THREE.Mesh(bedGeo, bedMat);
+      lakebedMesh.receiveShadow = true;
+      scene.add(lakebedMesh);
+
+      // =========================================================================
+      // UNDERWATER GOD RAYS (VOLUMETRIC LIGHT SHAFTS)
+      // =========================================================================
+      const godRayGroup = new THREE.Group();
+      const godRayMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uColor: { value: new THREE.Color(0x64e8d2) },
+          uOpacity: { value: 0.16 },
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float fadeY = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+            float stripes = 0.65 + 0.35 * sin(vUv.x * 18.0 + uTime * 0.9);
+            float a = fadeY * stripes * uOpacity;
+            gl_FragColor = vec4(uColor, a);
+          }
+        `
+      });
+
+      const rayPositions = [
+        [-2.8, -1.9, 1.8], [2.4, -2.0, -1.6], [0.2, -1.8, -3.4],
+        [-4.5, -1.7, -2.8], [4.6, -1.8, 2.2], [-1.2, -2.0, 4.2]
+      ];
+      rayPositions.forEach(([x, y, z], idx) => {
+        const coneGeo = new THREE.CylinderGeometry(0.45 + (idx % 3) * 0.2, 1.35 + (idx % 2) * 0.4, 4.1, 14, 1, true);
+        const cone = new THREE.Mesh(coneGeo, godRayMat);
+        cone.position.set(x, y, z);
+        cone.rotation.z = -0.22;
+        cone.rotation.x = 0.12;
+        godRayGroup.add(cone);
+      });
+      scene.add(godRayGroup);
+
+      // =========================================================================
+      // VICTORIA AMAZONICA LILY PADS (VARIED SIZES, RIMS, NOTCHES & STEMS)
+      // =========================================================================
+      const padTextures = createLilyPadTextures();
+      const padTopMat = new THREE.MeshPhysicalMaterial({
+        map: padTextures.diffTex,
+        bumpMap: padTextures.bumpTex,
+        bumpScale: 0.035,
+        roughnessMap: padTextures.roughTex,
+        roughness: 0.44,
+        metalness: 0.02,
+        clearcoat: 0.38,
+        clearcoatRoughness: 0.28,
+        emissive: new THREE.Color(0x0c2410),
+        emissiveIntensity: 0.28
+      });
+
+      const padUnderMat = new THREE.MeshStandardMaterial({
+        map: padTextures.underTex,
+        bumpMap: padTextures.bumpTex,
+        bumpScale: 0.055,
+        roughness: 0.62,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+
+      const stemMat = new THREE.MeshStandardMaterial({
+        color: 0x3b2628,
+        roughness: 0.78,
+        metalness: 0.02
+      });
+
+      function createLilyPadGeometry(radius, rimHeight) {
+        const radialSegs = 64;
+        const rings = 10;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        // Center vertex
+        positions.push(0, 0.01, 0);
+        uvs.push(0.5, 0.5);
+
+        for (let r = 1; r <= rings; r++) {
+          const t = r / rings;
+          for (let s = 0; s < radialSegs; s++) {
+            const ang = (s / radialSegs) * Math.PI * 2;
+            // Subtle organic edge undulation + 2 drainage notches
+            const notch1 = Math.exp(-Math.pow((ang - 0.55) * 9.0, 2.0));
+            const notch2 = Math.exp(-Math.pow((ang - 3.65) * 9.0, 2.0));
+            const notchFactor = 1.0 - (notch1 + notch2) * 0.14 * Math.pow(t, 4.0);
+            const organic = 1.0 + Math.sin(ang * 5.0) * 0.018 + Math.cos(ang * 9.0) * 0.01;
+
+            let rad, y;
+            if (r <= rings - 2) {
+              // Flat slightly cupped interior
+              const innerT = r / (rings - 2);
+              rad = radius * innerT * organic * notchFactor;
+              y = 0.015 + Math.pow(innerT, 2.0) * 0.025 + Math.sin(ang * 16.0) * 0.004 * innerT;
+            } else if (r === rings - 1) {
+              // Upturned vertical rim wall
+              rad = radius * 1.005 * organic * notchFactor;
+              const rimNotch = 1.0 - (notch1 + notch2) * 0.78;
+              y = 0.04 + rimHeight * rimNotch;
+            } else {
+              // Slight outward lip at top of rim
+              rad = radius * 1.022 * organic * notchFactor;
+              const rimNotch = 1.0 - (notch1 + notch2) * 0.78;
+              y = 0.036 + rimHeight * 0.96 * rimNotch;
+            }
+
+            const x = Math.cos(ang) * rad;
+            const z = Math.sin(ang) * rad;
+            positions.push(x, y, z);
+
+            const uvScale = Math.min(t * 0.49, 0.49);
+            uvs.push(0.5 + Math.cos(ang) * uvScale, 0.5 + Math.sin(ang) * uvScale);
+          }
+        }
+
+        // Center fan
+        for (let s = 0; s < radialSegs; s++) {
+          const next = (s + 1) % radialSegs;
+          indices.push(0, 1 + next, 1 + s);
+        }
+        // Rings
+        for (let r = 1; r < rings; r++) {
+          const rowA = 1 + (r - 1) * radialSegs;
+          const rowB = 1 + r * radialSegs;
+          for (let s = 0; s < radialSegs; s++) {
+            const next = (s + 1) % radialSegs;
+            indices.push(rowA + s, rowA + next, rowB + next);
+            indices.push(rowA + s, rowB + next, rowB + s);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Curated natural arrangement of 14 Victoria amazonica pads of varying sizes
+      const padSpecs = [
+        { x: 0.0, z: 0.4, r: 2.25, rim: 0.17, hasFlower: true, bloomOffset: 0.0 },
+        { x: -3.5, z: -1.6, r: 1.95, rim: 0.15, hasFlower: true, bloomOffset: 0.12 },
+        { x: 3.4, z: -1.9, r: 1.80, rim: 0.14, hasFlower: true, bloomOffset: -0.14 },
+        { x: -1.8, z: 3.6, r: 1.62, rim: 0.13, hasFlower: true, bloomOffset: 0.22 },
+        { x: 3.3, z: 2.7, r: 1.48, rim: 0.12, hasFlower: true, bloomOffset: -0.08 },
+        { x: -5.4, z: 1.8, r: 1.75, rim: 0.14, hasFlower: false, bloomOffset: 0 },
+        { x: 0.8, z: -4.4, r: 1.65, rim: 0.13, hasFlower: true, bloomOffset: 0.18 },
+        { x: 6.1, z: 0.2, r: 1.38, rim: 0.11, hasFlower: false, bloomOffset: 0 },
+        { x: -3.9, z: -4.8, r: 1.25, rim: 0.10, hasFlower: false, bloomOffset: 0 },
+        { x: 5.5, z: -4.2, r: 1.15, rim: 0.10, hasFlower: true, bloomOffset: -0.22 },
+        { x: -0.4, z: 5.8, r: 1.10, rim: 0.09, hasFlower: false, bloomOffset: 0 },
+        { x: -6.4, z: -2.2, r: 0.92, rim: 0.08, hasFlower: false, bloomOffset: 0 },
+        { x: 2.1, z: 5.3, r: 0.78, rim: 0.07, hasFlower: false, bloomOffset: 0 },
+        { x: -1.7, z: -2.3, r: 0.62, rim: 0.06, hasFlower: false, bloomOffset: 0 }
+      ];
+
+      const lilyPads = [];
+      const interactiveObjects = [];
+
+      padSpecs.forEach((spec, idx) => {
+        const group = new THREE.Group();
+        group.position.set(spec.x, WATER_Y, spec.z);
+        const initYaw = idx * 1.13;
+        group.rotation.y = initYaw;
+
+        const topGeo = createLilyPadGeometry(spec.r, spec.rim);
+        const topMesh = new THREE.Mesh(topGeo, padTopMat);
+        topMesh.castShadow = true;
+        topMesh.receiveShadow = true;
+        topMesh.userData = {
+          kind: 'pad',
+          title: `Vitória-Régia (${(spec.r * 2).toFixed(1)} m de diâmetro)`,
+          sci: 'Victoria amazonica',
+          desc: 'Suas folhas flutuantes exibem bordas erguidas com fendas de drenagem para escoar a chuva tropical e uma rede de nervuras aeríferas na face inferior arroxeada.'
+        };
+        group.add(topMesh);
+        interactiveObjects.push(topMesh);
+
+        // Burgundy ribbed underside slightly offset below top surface
+        const underMesh = new THREE.Mesh(topGeo, padUnderMat);
+        underMesh.position.y = -0.025;
+        underMesh.scale.set(0.992, 0.92, 0.992);
+        group.add(underMesh);
+
+        scene.add(group);
+
+        // Flexible submerged petiole (stem) descending to lakebed
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(spec.x, -0.05, spec.z),
+          new THREE.Vector3(spec.x + Math.sin(idx) * 0.45, -1.5, spec.z + Math.cos(idx) * 0.45),
+          new THREE.Vector3(spec.x - Math.cos(idx) * 0.35, -3.0, spec.z + Math.sin(idx) * 0.35),
+          new THREE.Vector3(spec.x * 0.92, LAKEBED_Y + 0.1, spec.z * 0.92)
+        ]);
+        const stemGeo = new THREE.TubeGeometry(curve, 14, 0.028 + spec.r * 0.01, 6, false);
+        const stemMesh = new THREE.Mesh(stemGeo, stemMat);
+        scene.add(stemMesh);
+
+        padShadowUniforms[idx].set(spec.x, spec.z, spec.r);
+
+        lilyPads.push({
+          group,
+          topMesh,
+          stemMesh,
+          baseX: spec.x,
+          baseZ: spec.z,
+          radius: spec.r,
+          rim: spec.rim,
+          yaw: initYaw,
+          phase: idx * 0.91
+        });
+      });
+
+      // =========================================================================
+      // AQUATIC FLOWERS (GRADUAL OPENING & WHITE-TO-ROSE BOTANICAL CYCLE)
+      // =========================================================================
+      const petalTex = createPetalTexture();
+      const flowers = [];
+
+      function createPetalGeometry(len, wid) {
+        const geo = new THREE.PlaneGeometry(wid, len, 4, 8);
+        geo.translate(0, len * 0.5, 0);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const ny = Math.max(0, Math.min(1, y / len)); // 0 at base, 1 at tip
+          // Tapered lotus-petal silhouette
+          const widthProfile = Math.sin(Math.pow(ny, 0.72) * Math.PI);
+          const nx = x * widthProfile;
+          // Cupped curvature along width & length
+          const cup = (nx * nx) * 1.15 - Math.pow(ny, 1.8) * len * 0.18;
+          pos.setXYZ(i, nx, y, cup);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const sepalGeo = createPetalGeometry(0.36, 0.16);
+      const outerPetalGeo = createPetalGeometry(0.38, 0.15);
+      const midPetalGeo = createPetalGeometry(0.32, 0.125);
+      const innerPetalGeo = createPetalGeometry(0.24, 0.095);
+
+      const sepalMat = new THREE.MeshPhysicalMaterial({
+        color: 0x563932,
+        roughness: 0.65,
+        clearcoat: 0.15,
+        clearcoatRoughness: 0.5,
+        sheen: new THREE.Color(0x8a645a),
+        side: THREE.DoubleSide
+      });
+
+      const stamenMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: new THREE.Color(0x92400e),
+        emissiveIntensity: 0.45,
+        roughness: 0.45
+      });
+
+      padSpecs.forEach((spec, idx) => {
+        if (!spec.hasFlower) return;
+        const flowerGroup = new THREE.Group();
+        const angle = idx * 1.7 + 0.6;
+        const fx = spec.x + Math.cos(angle) * (spec.r + 0.36);
+        const fz = spec.z + Math.sin(angle) * (spec.r + 0.36);
+        flowerGroup.position.set(fx, WATER_Y + 0.02, fz);
+        const scale = 0.82 + (idx % 3) * 0.16;
+        flowerGroup.scale.setScalar(scale);
+
+        // Unique petal material per flower so each shifts white -> rose smoothly
+        const petalMat = new THREE.MeshPhysicalMaterial({
+          map: petalTex,
+          color: new THREE.Color(0xfffdf6),
+          roughness: 0.34,
+          metalness: 0.0,
+          clearcoat: 0.15,
+          emissive: new THREE.Color(0x402a30),
+          emissiveIntensity: 0.14,
+          side: THREE.DoubleSide
+        });
+
+        const rings = [];
+        const ringDefs = [
+          { count: 6, geo: sepalGeo, mat: sepalMat, r: 0.07, closedTilt: 0.16, openTilt: 1.38 },
+          { count: 10, geo: outerPetalGeo, mat: petalMat, r: 0.06, closedTilt: 0.14, openTilt: 1.18 },
+          { count: 12, geo: midPetalGeo, mat: petalMat, r: 0.045, closedTilt: 0.10, openTilt: 0.85 },
+          { count: 10, geo: innerPetalGeo, mat: petalMat, r: 0.028, closedTilt: 0.06, openTilt: 0.48 }
+        ];
+
+        ringDefs.forEach((rd, rIdx) => {
+          const pivots = [];
+          for (let i = 0; i < rd.count; i++) {
+            const a = (i / rd.count) * Math.PI * 2 + rIdx * 0.31;
+            const pivot = new THREE.Group();
+            pivot.rotation.y = a;
+            pivot.position.set(Math.sin(a) * rd.r, 0.015, Math.cos(a) * rd.r);
+            const petal = new THREE.Mesh(rd.geo, rd.mat);
+            petal.castShadow = true;
+            petal.userData = {
+              kind: 'flower',
+              title: 'Flor da Vitória-Régia',
+              sci: 'Victoria amazonica (Ciclo de 48h)',
+              desc: 'Desabrocha ao entardecer com pétalas branco-marfim e aroma adocicado (Noite 1). Na segunda noite, reabre em tons rosados após a polinização por besouros.'
+            };
+            pivot.add(petal);
+            if (rIdx === 1 && i < 3) interactiveObjects.push(petal);
+            flowerGroup.add(pivot);
+            pivots.push(pivot);
+          }
+          rings.push({ pivots, closedTilt: rd.closedTilt, openTilt: rd.openTilt });
+        });
+
+        // Golden central stamen crown
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), stamenMat);
+        core.scale.set(1.0, 0.58, 1.0);
+        core.position.y = 0.05;
+        flowerGroup.add(core);
+
+        scene.add(flowerGroup);
+
+        // Submerged flower stalk
+        const fStemGeo = new THREE.CylinderGeometry(0.022, 0.032, 3.8, 6);
+        const fStem = new THREE.Mesh(fStemGeo, stemMat);
+        fStem.position.set(fx, -1.9, fz);
+        scene.add(fStem);
+
+        flowers.push({
+          group: flowerGroup,
+          petalMat,
+          rings,
+          baseX: fx,
+          baseZ: fz,
+          bloomOffset: spec.bloomOffset,
+          phase: idx * 1.3
+        });
+      });
+
+      // =========================================================================
+      // WATER DROPLETS ON LILY PAD SURFACES (INSTANCED MESH)
+      // =========================================================================
+      const dropletsData = [];
+      lilyPads.forEach((pad, padIdx) => {
+        const count = Math.floor(12 + pad.radius * 10);
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = Math.sqrt(Math.random()) * pad.radius * 0.86;
+          const size = 0.014 + Math.random() * 0.028;
+          dropletsData.push({
+            padIdx,
+            lx: Math.cos(ang) * dist,
+            lz: Math.sin(ang) * dist,
+            ly: 0.02 + Math.pow(dist / pad.radius, 2.0) * 0.022 + size * 0.45,
+            baseSize: size,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      });
+
+      const dropletGeo = new THREE.SphereGeometry(1, 10, 8);
+      const dropletMat = new THREE.MeshPhysicalMaterial({
+        color: 0xdffbf8,
+        roughness: 0.04,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        transparent: true,
+        opacity: 0.82,
+        envMapIntensity: 1.8
+      });
+      const dropletInstanced = new THREE.InstancedMesh(dropletGeo, dropletMat, dropletsData.length);
+      scene.add(dropletInstanced);
+
+      // =========================================================================
+      // AMAZONIAN FISH (ACARÁ-BANDEIRA, NEON-CARDINAL, TUCUNARÉ)
+      // =========================================================================
+      const fishList = [];
+      const angelTex = createAngelfishTexture();
+
+      function buildFish(species) {
+        const root = new THREE.Group();
+        let bodyMat, finMat, tailMesh;
+
+        if (species === 'angel') {
+          // Acará-bandeira: tall diamond body & trailing fins
+          bodyMat = new THREE.MeshStandardMaterial({
+            map: angelTex,
+            roughness: 0.32,
+            metalness: 0.18
+          });
+          finMat = new THREE.MeshStandardMaterial({
+            color: 0xb9d6cc,
+            transparent: true,
+            opacity: 0.68,
+            roughness: 0.4,
+            side: THREE.DoubleSide
+          });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), bodyMat);
+          body.scale.set(0.28, 1.25, 1.05);
+          root.add(body);
+
+          const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 4), finMat);
+          dorsal.position.set(0, 0.24, -0.04);
+          dorsal.rotation.x = -0.35;
+          dorsal.scale.set(0.18, 1, 1);
+          root.add(dorsal);
+
+          const anal = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.32, 4), finMat);
+          anal.position.set(0, -0.23, -0.04);
+          anal.rotation.x = Math.PI + 0.35;
+          anal.scale.set(0.18, 1, 1);
+          root.add(anal);
+
+          tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.18, 4), finMat);
+          tailMesh.position.set(0, 0, -0.21);
+          tailMesh.rotation.x = Math.PI / 2;
+          tailMesh.scale.set(0.16, 1, 1);
+          root.add(tailMesh);
+        } else if (species === 'neon') {
+          // Neon-cardinal: iridescent cyan + crimson stripe
+          bodyMat = new THREE.MeshStandardMaterial({
+            color: 0x00e5ff,
+            emissive: new THREE.Color(0x0088cc),
+            emissiveIntensity: 0.45,
+            roughness: 0.2,
+            metalness: 0.4
+          });
+          const redMat = new THREE.MeshStandardMaterial({
+            color: 0xff2e55,
+            emissive: new THREE.Color(0xaa1133),
+            emissiveIntensity: 0.35,
+            roughness: 0.25
+          });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), bodyMat);
+          body.scale.set(0.42, 0.62, 2.35);
+          root.add(body);
+
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), redMat);
+          belly.scale.set(0.44, 0.42, 1.8);
+          belly.position.set(0, -0.018, -0.02);
+          root.add(belly);
+
+          tailMesh = new THREE.Mesh(
+            new THREE.ConeGeometry(0.038, 0.08, 3),
+            new THREE.MeshStandardMaterial({ color: 0x99eeff, transparent: true, opacity: 0.6 })
+          );
+          tailMesh.position.set(0, 0, -0.14);
+          tailMesh.rotation.x = Math.PI / 2;
+          tailMesh.scale.set(0.2, 1, 1);
+          root.add(tailMesh);
+        } else {
+          // Tucunaré juvenil: golden-olive sleek body
+          bodyMat = new THREE.MeshStandardMaterial({
+            color: 0x9aa64b,
+            roughness: 0.35,
+            metalness: 0.22
+          });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), bodyMat);
+          body.scale.set(0.55, 0.85, 2.5);
+          root.add(body);
+
+          tailMesh = new THREE.Mesh(
+            new THREE.ConeGeometry(0.12, 0.24, 4),
+            new THREE.MeshStandardMaterial({ color: 0xc28e32, roughness: 0.4 })
+          );
+          tailMesh.position.set(0, 0, -0.38);
+          tailMesh.rotation.x = Math.PI / 2;
+          tailMesh.scale.set(0.18, 1, 1);
+          root.add(tailMesh);
+        }
+
+        return { root, tailMesh };
+      }
+
+      const speciesPlan = [
+        ...Array(8).fill('angel'),
+        ...Array(16).fill('neon'),
+        ...Array(4).fill('tucunare')
+      ];
+
+      speciesPlan.forEach((sp, i) => {
+        const { root, tailMesh } = buildFish(sp);
+        const orbitR = sp === 'neon' ? 2.2 + (i % 5) * 0.65 : 2.5 + Math.random() * 6.5;
+        const depth = sp === 'neon' ? -0.65 - (i % 4) * 0.25 : sp === 'angel' ? -1.1 - Math.random() * 1.3 : -1.9 - Math.random() * 1.1;
+        const angle = (i / speciesPlan.length) * Math.PI * 2;
+        const speed = sp === 'neon' ? 0.55 + Math.random() * 0.2 : sp === 'angel' ? 0.24 + Math.random() * 0.14 : 0.34 + Math.random() * 0.15;
+
+        root.position.set(Math.cos(angle) * orbitR, depth, Math.sin(angle) * orbitR);
+        scene.add(root);
+
+        fishList.push({
+          root,
+          tailMesh,
+          species: sp,
+          angle,
+          orbitR,
+          centerX: sp === 'neon' ? -1.2 : (Math.random() - 0.5) * 3.0,
+          centerZ: sp === 'neon' ? 1.4 : (Math.random() - 0.5) * 3.0,
+          baseDepth: depth,
+          speed,
+          dir: i % 2 === 0 ? 1 : -1,
+          phase: Math.random() * Math.PI * 2,
+          burst: 0
+        });
+      });
+
+      // =========================================================================
+      // DRAGONFLIES (LIBÉLULAS ARTICULADAS COM ASAS TRANSLÚCIDAS)
+      // =========================================================================
+      const dragonflies = [];
+      const wingMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd8f8ff,
+        roughness: 0.12,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.44,
+        clearcoat: 0.9,
+        side: THREE.DoubleSide
+      });
+
+      const dfColors = [0x14b8a6, 0x38bdf8, 0x22c55e, 0xf59e0b, 0x06b6d4];
+      for (let i = 0; i < 9; i++) {
+        const df = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: dfColors[i % dfColors.length],
+          metalness: 0.65,
+          roughness: 0.22
+        });
+
+        const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), bodyMat);
+        thorax.scale.set(0.85, 0.9, 1.4);
+        df.add(thorax);
+
+        const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 0.24, 6), bodyMat);
+        abdomen.rotation.x = Math.PI / 2;
+        abdomen.position.z = -0.15;
+        df.add(abdomen);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), bodyMat);
+        head.position.z = 0.055;
+        df.add(head);
+
+        const wingGeo = new THREE.PlaneGeometry(0.18, 0.042);
+        wingGeo.translate(0.09, 0, 0);
+
+        const wings = [];
+        [
+          { side: 1, z: 0.015 },
+          { side: -1, z: 0.015 },
+          { side: 1, z: -0.025 },
+          { side: -1, z: -0.025 }
+        ].forEach(w => {
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.018, w.z);
+          const mesh = new THREE.Mesh(wingGeo, wingMat);
+          if (w.side < 0) mesh.scale.x = -1;
+          pivot.add(mesh);
+          df.add(pivot);
+          wings.push({ pivot, side: w.side });
+        });
+
+        df.scale.setScalar(1.25);
+        scene.add(df);
+
+        dragonflies.push({
+          group: df,
+          wings,
+          radius: 2.0 + (i % 4) * 1.45,
+          height: 0.55 + (i % 3) * 0.42,
+          speed: 0.45 + (i % 5) * 0.14,
+          phase: i * 1.25,
+          dir: i % 2 === 0 ? 1 : -1
+        });
+      }
+
+      // =========================================================================
+      // MARGINAL AMAZONIAN VEGETATION, SUBMERGED GRASS & BOULDERS
+      // =========================================================================
+      const reedMat = new THREE.MeshStandardMaterial({
+        color: 0x2b6230,
+        roughness: 0.62,
+        side: THREE.DoubleSide
+      });
+      const broadLeafMat = new THREE.MeshPhysicalMaterial({
+        color: 0x265d2d,
+        roughness: 0.42,
+        clearcoat: 0.25,
+        side: THREE.DoubleSide
+      });
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0x3b4036,
+        roughness: 0.88,
+        metalness: 0.04
+      });
+
+      // Shoreline reeds (InstancedMesh)
+      const reedCount = 190;
+      const reedGeo = new THREE.ConeGeometry(0.055, 2.3, 4);
+      reedGeo.translate(0, 1.15, 0);
+      const reedInst = new THREE.InstancedMesh(reedGeo, reedMat, reedCount);
+      const reedMeta = [];
+      const dummy = new THREE.Object3D();
+
+      for (let i = 0; i < reedCount; i++) {
+        const ang = (i / reedCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+        const rad = 11.8 + Math.random() * 6.5;
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        const hScale = 0.65 + Math.random() * 1.15;
+        const yBase = -0.5 + Math.max(0, (rad - 13.5) * 0.15);
+        reedMeta.push({ x, yBase, z, hScale, phase: Math.random() * Math.PI * 2, rotY: Math.random() * Math.PI * 2 });
+        dummy.position.set(x, yBase, z);
+        dummy.rotation.set(0, reedMeta[i].rotY, 0);
+        dummy.scale.set(1, hScale, 1);
+        dummy.updateMatrix();
+        reedInst.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(reedInst);
+
+      // Broad tropical elephant-ear / marginal foliage clusters
+      const broadLeafGeo = createPetalGeometry(1.55, 0.72);
+      const broadCount = 54;
+      const broadInst = new THREE.InstancedMesh(broadLeafGeo, broadLeafMat, broadCount);
+      for (let i = 0; i < broadCount; i++) {
+        const ang = (i / broadCount) * Math.PI * 2 + Math.random() * 0.1;
+        const rad = 13.2 + Math.random() * 5.2;
+        dummy.position.set(Math.cos(ang) * rad, -0.15 + Math.random() * 0.65, Math.sin(ang) * rad);
+        dummy.rotation.set(0.45 + Math.random() * 0.55, ang + Math.PI + (Math.random() - 0.5), 0);
+        const sc = 0.75 + Math.random() * 0.7;
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        broadInst.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(broadInst);
+
+      // Distant misty Amazonian jungle canopy silhouette ring
+      const canopyMat = new THREE.MeshStandardMaterial({
+        color: 0x133322,
+        roughness: 0.95
+      });
+      const canopyGeo = new THREE.DodecahedronGeometry(3.8, 1);
+      const canopyInst = new THREE.InstancedMesh(canopyGeo, canopyMat, 36);
+      for (let i = 0; i < 36; i++) {
+        const ang = (i / 36) * Math.PI * 2;
+        const rad = 22.5 + (i % 3) * 3.5;
+        dummy.position.set(Math.cos(ang) * rad, 2.2 + (i % 4) * 1.4, Math.sin(ang) * rad);
+        dummy.rotation.set(Math.random(), Math.random(), Math.random());
+        dummy.scale.set(1.2 + Math.random() * 0.7, 1.1 + Math.random() * 0.9, 1.2 + Math.random() * 0.7);
+        dummy.updateMatrix();
+        canopyInst.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(canopyInst);
+
+      // Underwater Vallisneria swaying grass blades
+      const subGrassCount = 150;
+      const subGrassGeo = new THREE.PlaneGeometry(0.12, 1.45, 1, 4);
+      subGrassGeo.translate(0, 0.72, 0);
+      const subGrassMat = new THREE.MeshStandardMaterial({
+        color: 0x1f6b47,
+        roughness: 0.7,
+        side: THREE.DoubleSide
+      });
+      const subGrassInst = new THREE.InstancedMesh(subGrassGeo, subGrassMat, subGrassCount);
+      const subGrassMeta = [];
+      for (let i = 0; i < subGrassCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 1.5 + Math.sqrt(Math.random()) * 9.5;
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        const sc = 0.55 + Math.random() * 0.95;
+        subGrassMeta.push({ x, z, sc, rotY: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2 });
+        dummy.position.set(x, LAKEBED_Y + 0.05, z);
+        dummy.rotation.set(0, subGrassMeta[i].rotY, 0);
+        dummy.scale.set(1, sc, 1);
+        dummy.updateMatrix();
+        subGrassInst.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(subGrassInst);
+
+      // Submerged river stones & shoreline rocks
+      const rockGeo = new THREE.DodecahedronGeometry(0.55, 1);
+      const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, 34);
+      for (let i = 0; i < 34; i++) {
+        const isShore = i < 16;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = isShore ? 11.5 + Math.random() * 4.5 : 1.5 + Math.random() * 8.5;
+        dummy.position.set(
+          Math.cos(ang) * rad,
+          isShore ? -0.35 + Math.random() * 0.45 : LAKEBED_Y + 0.15,
+          Math.sin(ang) * rad
+        );
+        dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        const sx = 0.6 + Math.random() * 1.4;
+        const sy = 0.4 + Math.random() * 0.6;
+        const sz = 0.6 + Math.random() * 1.2;
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        rockInst.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(rockInst);
+
+      // =========================================================================
+      // PARTICLES: RAIN, UNDERWATER PLANKTON/BUBBLES, AND DUSK FIREFLIES
+      // =========================================================================
+      // Rain streaks
+      const rainCount = 700;
+      const rainPositions = new Float32Array(rainCount * 3);
+      for (let i = 0; i < rainCount; i++) {
+        rainPositions[i * 3] = (Math.random() - 0.5) * 30;
+        rainPositions[i * 3 + 1] = Math.random() * 14;
+        rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 30;
+      }
+      const rainGeo = new THREE.BufferGeometry();
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+      const rainMat = new THREE.PointsMaterial({
+        color: 0xcbe9ee,
+        size: 0.08,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const rainPoints = new THREE.Points(rainGeo, rainMat);
+      scene.add(rainPoints);
+
+      // Underwater suspended particles / micro-bubbles
+      const bubbleCount = 260;
+      const bubblePos = new Float32Array(bubbleCount * 3);
+      for (let i = 0; i < bubbleCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * 11.5;
+        bubblePos[i * 3] = Math.cos(a) * r;
+        bubblePos[i * 3 + 1] = LAKEBED_Y + Math.random() * 3.9;
+        bubblePos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const bubbleGeo = new THREE.BufferGeometry();
+      bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePos, 3));
+      const bubbleMat = new THREE.PointsMaterial({
+        color: 0x99f6e4,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false
+      });
+      const bubblePoints = new THREE.Points(bubbleGeo, bubbleMat);
+      scene.add(bubblePoints);
+
+      // Dusk / Night Fireflies (Vagalumes)
+      const fireflyCount = 48;
+      const fireflyPos = new Float32Array(fireflyCount * 3);
+      const fireflySeeds = [];
+      for (let i = 0; i < fireflyCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 1.5 + Math.random() * 11.0;
+        fireflyPos[i * 3] = Math.cos(a) * r;
+        fireflyPos[i * 3 + 1] = 0.4 + Math.random() * 2.2;
+        fireflyPos[i * 3 + 2] = Math.sin(a) * r;
+        fireflySeeds.push({ a, r, y: fireflyPos[i * 3 + 1], sp: 0.3 + Math.random() * 0.5, ph: Math.random() * 6.28 });
+      }
+      const fireflyGeo = new THREE.BufferGeometry();
+      fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+      const fireflyMat = new THREE.PointsMaterial({
+        color: 0xd9f99d,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const fireflyPoints = new THREE.Points(fireflyGeo, fireflyMat);
+      scene.add(fireflyPoints);
+
+      // =========================================================================
+      // CAMERA CONTROLLER (ORBITAL, MACRO, EXPLORAÇÃO LIVRE + SMOOTH TRANSITION)
+      // =========================================================================
+      const orbit = {
+        target: new THREE.Vector3(0, 0.05, 0),
+        desiredTarget: new THREE.Vector3(0, 0.05, 0),
+        theta: 0.62,
+        desiredTheta: 0.62,
+        phi: 1.12,
+        desiredPhi: 1.12,
+        radius: 9.8,
+        desiredRadius: 9.8
+      };
+
+      const freeCam = {
+        pos: new THREE.Vector3(0, 2.2, 8.5),
+        yaw: 0,
+        pitch: -0.22
+      };
+
+      const macroTargets = [
+        {
+          name: 'Flor Principal',
+          getPos: () => new THREE.Vector3(flowers[0].baseX + 0.95, 0.72, flowers[0].baseZ + 1.05),
+          getLook: () => new THREE.Vector3(flowers[0].baseX, 0.16, flowers[0].baseZ)
+        },
+        {
+          name: 'Gotas & Borda',
+          getPos: () => new THREE.Vector3(1.55, 0.52, 1.95),
+          getLook: () => new THREE.Vector3(0.45, 0.06, 0.65)
+        },
+        {
+          name: 'Cardume Submerso',
+          getPos: () => new THREE.Vector3(-2.6, -1.35, 3.6),
+          getLook: () => new THREE.Vector3(-0.9, -1.15, 0.8)
+        },
+        {
+          name: 'Face Inferior & Cáusticas',
+          getPos: () => new THREE.Vector3(1.8, -1.95, 2.2),
+          getLook: () => new THREE.Vector3(0.0, -0.15, 0.35)
+        },
+        {
+          name: 'Libélula em Voo',
+          getPos: () => {
+            const p = dragonflies[0].group.position;
+            return new THREE.Vector3(p.x + 0.85, p.y + 0.32, p.z + 0.85);
+          },
+          getLook: () => dragonflies[0].group.position.clone()
+        }
+      ];
+
+      let desiredFov = 48;
+      let isDragging = false;
+      let dragButton = 0;
+      let lastPtrX = 0;
+      let lastPtrY = 0;
+      let ptrDownX = 0;
+      let ptrDownY = 0;
+      let pinchStartDist = 0;
+
+      const domEl = renderer.domElement;
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+
+      function handleTapOrClick(clientX, clientY) {
+        ndc.x = (clientX / window.innerWidth) * 2 - 1;
+        ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+
+        // Check botanical objects first
+        const hits = raycaster.intersectObjects(interactiveObjects, false);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const data = hit.object.userData;
+          if (data && data.title) {
+            showInfoCard(data.title, data.sci, data.desc);
+            spawnRipple(hit.point.x, hit.point.z, 0.85);
+            triggerWaterPlink(true);
+            return;
+          }
+        }
+
+        // Otherwise intersect water plane to spawn ripple
+        const waterHits = raycaster.intersectObject(waterMesh, false);
+        if (waterHits.length > 0) {
+          const p = waterHits[0].point;
+          spawnRipple(p.x, p.z, 1.25);
+          triggerWaterPlink(false);
+          // Startle nearby fish gently
+          fishList.forEach(f => {
+            const dx = f.root.position.x - p.x;
+            const dz = f.root.position.z - p.z;
+            if (dx * dx + dz * dz < 14.0) f.burst = 1.0;
+          });
+        }
+      }
+
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragButton = e.button;
+        lastPtrX = ptrDownX = e.clientX;
+        lastPtrY = ptrDownY = e.clientY;
+        domEl.setPointerCapture(e.pointerId);
+      });
+
+      domEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+
+        if (state.cameraMode === 'orbit') {
+          if (dragButton === 2) {
+            // Pan
+            const panSpeed = orbit.radius * 0.0014;
+            const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+            const fwd = new THREE.Vector3(-right.z, 0, right.x).normalize();
+            orbit.desiredTarget.addScaledVector(right, -dx * panSpeed);
+            orbit.desiredTarget.addScaledVector(fwd, dy * panSpeed);
+            orbit.desiredTarget.x = THREE.MathUtils.clamp(orbit.desiredTarget.x, -9, 9);
+            orbit.desiredTarget.z = THREE.MathUtils.clamp(orbit.desiredTarget.z, -9, 9);
+          } else {
+            orbit.desiredTheta -= dx * 0.0062;
+            orbit.desiredPhi = THREE.MathUtils.clamp(orbit.desiredPhi - dy * 0.0055, 0.16, 2.38);
+          }
+        } else if (state.cameraMode === 'free') {
+          freeCam.yaw -= dx * 0.0045;
+          freeCam.pitch = THREE.MathUtils.clamp(freeCam.pitch - dy * 0.0042, -1.25, 1.25);
+        }
+      });
+
+      domEl.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const moved = Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY);
+        if (moved < 6) {
+          handleTapOrClick(e.clientX, e.clientY);
+        }
+      });
+
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (state.cameraMode === 'orbit') {
+          orbit.desiredRadius = THREE.MathUtils.clamp(orbit.desiredRadius + e.deltaY * 0.006, 2.2, 18.5);
+        } else if (state.cameraMode === 'free') {
+          const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(freeCam.pitch, freeCam.yaw, 0, 'YXZ'));
+          freeCam.pos.addScaledVector(dir, -e.deltaY * 0.004);
+        }
+      }, { passive: false });
+
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && state.cameraMode === 'orbit') {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = pinchStartDist - dist;
+          pinchStartDist = dist;
+          orbit.desiredRadius = THREE.MathUtils.clamp(orbit.desiredRadius + delta * 0.025, 2.2, 18.5);
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        keysDown[e.key.toLowerCase()] = true;
+      });
+      window.addEventListener('keyup', (e) => {
+        keysDown[e.key.toLowerCase()] = false;
+      });
+
+      // =========================================================================
+      // WEB AUDIO API — PROCEDURAL AMAZONIAN LAGOON SOUNDSCAPE
+      // =========================================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let waterFilter = null;
+      let rainGain = null;
+      let cricketGain = null;
+
+      function initAudio() {
+        if (audioCtx) return;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0001;
+        masterGain.connect(audioCtx.destination);
+
+        // Filtered noise for soft lagoon water lapping & rain
+        const bufSize = audioCtx.sampleRate * 3;
+        const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const out = noiseBuf.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const white = Math.random() * 2 - 1;
+          out[i] = (lastOut + 0.03 * white) / 1.03;
+          lastOut = out[i];
+        }
+
+        const waterSrc = audioCtx.createBufferSource();
+        waterSrc.buffer = noiseBuf;
+        waterSrc.loop = true;
+        waterFilter = audioCtx.createBiquadFilter();
+        waterFilter.type = 'lowpass';
+        waterFilter.frequency.value = 520;
+        const waterGain = audioCtx.createGain();
+        waterGain.gain.value = 0.35;
+        waterSrc.connect(waterFilter);
+        waterFilter.connect(waterGain);
+        waterGain.connect(masterGain);
+        waterSrc.start();
+
+        // Rain hiss layer
+        const rainBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const rOut = rainBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) rOut[i] = Math.random() * 2 - 1;
+        const rainSrc = audioCtx.createBufferSource();
+        rainSrc.buffer = rainBuf;
+        rainSrc.loop = true;
+        const rainFilt = audioCtx.createBiquadFilter();
+        rainFilt.type = 'bandpass';
+        rainFilt.frequency.value = 1800;
+        rainGain = audioCtx.createGain();
+        rainGain.gain.value = 0.0;
+        rainSrc.connect(rainFilt);
+        rainFilt.connect(rainGain);
+        rainGain.connect(masterGain);
+        rainSrc.start();
+
+        // Subtle rainforest dusk crickets / ambient harmonic
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = 4200;
+        const lfo = audioCtx.createOscillator();
+        lfo.frequency.value = 6.5;
+        const lfoGain = audioCtx.createGain();
+        lfoGain.gain.value = 0.012;
+        cricketGain = audioCtx.createGain();
+        cricketGain.gain.value = 0.008;
+        lfo.connect(lfoGain);
+        lfoGain.connect(cricketGain.gain);
+        osc.connect(cricketGain);
+        cricketGain.connect(masterGain);
+        osc.start();
+        lfo.start();
+      }
+
+      function triggerWaterPlink(isSoft) {
+        if (!state.audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        const baseFreq = isSoft ? 620 : 340 + Math.random() * 140;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.14);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      // =========================================================================
+      // DYNAMIC LIGHTING & ENVIRONMENT UPDATER
+      // =========================================================================
+      const cDaySky = new THREE.Color(0x1f6b99);
+      const cDawnSky = new THREE.Color(0x3a4e7a);
+      const cDuskSky = new THREE.Color(0x2e2956);
+      const cNightSky = new THREE.Color(0x06101f);
+
+      const cDayHor = new THREE.Color(0xbce2d7);
+      const cDawnHor = new THREE.Color(0xf4b68c);
+      const cDuskHor = new THREE.Color(0xe68466);
+      const cNightHor = new THREE.Color(0x0d2233);
+
+      function updateEnvironmentFromTime() {
+        const h = state.timeOfDay; // 0..24
+        // Sun elevation angle
+        const sunAngle = ((h - 6.0) / 12.0) * Math.PI; // 0 at 6h, PI/2 at 12h, PI at 18h
+        const isDay = h >= 5.5 && h <= 18.8;
+        const elev = isDay ? Math.sin(Math.max(0.04, Math.min(Math.PI - 0.04, sunAngle))) : 0.45;
+        const azim = isDay ? Math.cos(sunAngle) * 0.9 : -0.5;
+
+        const sunDir = new THREE.Vector3(azim, Math.max(0.12, elev), 0.55).normalize();
+        sunLight.position.copy(sunDir).multiplyScalar(24);
+        skyUniforms.uSunDir.value.copy(sunDir);
+        waterUniforms.uSunDir.value.copy(sunDir);
+
+        let topC = new THREE.Color();
+        let horC = new THREE.Color();
+        let sunC = new THREE.Color();
+        let nightF = 0;
+        let sunInt = 2.0;
+
+        if (h >= 5.0 && h < 8.0) {
+          const t = (h - 5.0) / 3.0;
+          topC.lerpColors(cDawnSky, cDaySky, t);
+          horC.lerpColors(cDawnHor, cDayHor, t);
+          sunC.setHex(0xffd2a1).lerp(new THREE.Color(0xfff4d6), t);
+          sunInt = 0.9 + t * 1.3;
+          nightF = Math.max(0, 1.0 - t * 1.8);
+        } else if (h >= 8.0 && h < 16.0) {
+          topC.copy(cDaySky);
+          horC.copy(cDayHor);
+          sunC.setHex(0xfff5dc);
+          sunInt = 2.25;
+          nightF = 0;
+        } else if (h >= 16.0 && h < 19.5) {
+          const t = (h - 16.0) / 3.5;
+          topC.lerpColors(cDaySky, cDuskSky, t);
+          horC.lerpColors(cDayHor, cDuskHor, t);
+          sunC.setHex(0xfff2d2).lerp(new THREE.Color(0xff8e63), t);
+          sunInt = 2.2 - t * 1.45;
+          nightF = Math.max(0, (t - 0.55) * 2.0);
+        } else {
+          topC.copy(cNightSky);
+          horC.copy(cNightHor);
+          sunC.setHex(0x9ec5ff); // Moonlight
+          sunInt = 0.65;
+          nightF = 1.0;
+        }
+
+        // Dim slightly with heavy rain
+        const rainDim = 1.0 - state.rain * 0.32;
+        sunLight.color.copy(sunC);
+        sunLight.intensity = sunInt * rainDim;
+        hemiLight.color.copy(horC);
+        hemiLight.intensity = (0.78 - nightF * 0.42) * rainDim;
+
+        skyUniforms.uTopColor.value.copy(topC);
+        skyUniforms.uHorizonColor.value.copy(horC);
+        skyUniforms.uSunColor.value.copy(sunC);
+        skyUniforms.uNightFactor.value = nightF;
+
+        waterUniforms.uSunColor.value.copy(sunC);
+        waterUniforms.uSkyColor.value.copy(horC);
+        lakebedUniforms.uSunColor.value.copy(sunC);
+        lakebedUniforms.uCausticIntensity.value = (0.25 + state.clarity * 0.78) * (1.0 - nightF * 0.62) * rainDim;
+
+        aboveFogColor.copy(horC).lerp(new THREE.Color(0x1f3a32), 0.25 + state.rain * 0.2);
+        underFogColor.setHex(0x0b3c35).multiplyScalar(1.0 - nightF * 0.58);
+
+        godRayMat.uniforms.uOpacity.value = Math.max(0, (1.0 - nightF * 0.85) * state.clarity * 0.19 * rainDim);
+        fireflyMat.opacity = Math.max(0, nightF * 0.92 + (h > 17.2 && h < 20.0 ? 0.45 : 0));
+      }
+
+      // =========================================================================
+      // UI BINDINGS & INTERACTIVITY
+      // =========================================================================
+      const btnOrbit = document.getElementById('btn-cam-orbit');
+      const btnMacro = document.getElementById('btn-cam-macro');
+      const btnFree = document.getElementById('btn-cam-free');
+      const btnDive = document.getElementById('btn-dive');
+      const btnAudio = document.getElementById('btn-audio');
+      const btnPanel = document.getElementById('btn-panel-toggle');
+      const btnImmersive = document.getElementById('btn-immersive');
+      const btnExitImmersive = document.getElementById('exit-immersive-btn');
+      const controlPanel = document.getElementById('control-panel');
+      const macroBar = document.getElementById('macro-bar');
+      const freeControls = document.getElementById('free-controls');
+      const underwaterOverlay = document.getElementById('underwater-overlay');
+      const depthIndicator = document.getElementById('depth-indicator');
+      const navHint = document.getElementById('nav-hint');
+
+      const sliderBloom = document.getElementById('slider-bloom');
+      const valBloom = document.getElementById('val-bloom');
+      const bloomStageLabel = document.getElementById('bloom-stage-label');
+      const btnAutoBloom = document.getElementById('btn-auto-bloom');
+
+      const sliderTime = document.getElementById('slider-time');
+      const timeLabel = document.getElementById('time-label');
+      const valTime = document.getElementById('val-time');
+
+      const sliderWind = document.getElementById('slider-wind');
+      const valWind = document.getElementById('val-wind');
+      const sliderRain = document.getElementById('slider-rain');
+      const valRain = document.getElementById('val-rain');
+      const sliderDew = document.getElementById('slider-dew');
+      const valDew = document.getElementById('val-dew');
+      const sliderClarity = document.getElementById('slider-clarity');
+      const valClarity = document.getElementById('val-clarity');
+
+      const infoCard = document.getElementById('info-card');
+      const infoTitle = document.getElementById('info-title');
+      const infoSci = document.getElementById('info-sci');
+      const infoDesc = document.getElementById('info-desc');
+      const infoClose = document.getElementById('info-close');
+
+      function showInfoCard(title, sci, desc) {
+        infoTitle.textContent = title;
+        infoSci.textContent = sci;
+        infoDesc.textContent = desc;
+        infoCard.classList.add('visible');
+      }
+      infoClose.addEventListener('click', () => infoCard.classList.remove('visible'));
+
+      function setCameraMode(mode) {
+        state.cameraMode = mode;
+        btnOrbit.classList.toggle('active', mode === 'orbit');
+        btnMacro.classList.toggle('active', mode === 'macro');
+        btnFree.classList.toggle('active', mode === 'free');
+        macroBar.classList.toggle('visible', mode === 'macro');
+        freeControls.classList.toggle('visible', mode === 'free');
+
+        if (mode === 'free') {
+          freeCam.pos.copy(camera.position);
+          const dir = new THREE.Vector3();
+          camera.getWorldDirection(dir);
+          freeCam.yaw = Math.atan2(-dir.x, -dir.z);
+          freeCam.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.95, 0.95));
+          desiredFov = 54;
+          navHint.textContent = 'WASD para mover · Q/E subir/mergulhar · Arraste para olhar';
+        } else if (mode === 'macro') {
+          desiredFov = 36;
+          navHint.textContent = 'Modo Macro Botânico · Escolha um ponto focal abaixo';
+        } else {
+          desiredFov = 48;
+          navHint.textContent = 'Arraste para orbitar · Role para aproximar · Clique na água para criar ondas';
+        }
+      }
+
+      btnOrbit.addEventListener('click', () => setCameraMode('orbit'));
+      btnMacro.addEventListener('click', () => setCameraMode('macro'));
+      btnFree.addEventListener('click', () => setCameraMode('free'));
+
+      btnDive.addEventListener('click', () => {
+        if (state.cameraMode === 'macro') {
+          setCameraMode('orbit');
+        }
+        if (camera.position.y >= WATER_Y) {
+          // Dive underwater
+          if (state.cameraMode === 'orbit') {
+            orbit.desiredPhi = 1.92;
+            orbit.desiredRadius = Math.min(orbit.desiredRadius, 7.2);
+            orbit.desiredTarget.y = -0.85;
+          } else {
+            freeCam.pos.y = -1.65;
+          }
+        } else {
+          // Return above surface
+          if (state.cameraMode === 'orbit') {
+            orbit.desiredPhi = 1.10;
+            orbit.desiredTarget.y = 0.05;
+          } else {
+            freeCam.pos.y = 1.85;
+          }
+        }
+      });
+
+      btnAudio.addEventListener('click', () => {
+        initAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        state.audioEnabled = !state.audioEnabled;
+        btnAudio.textContent = state.audioEnabled ? 'Som: On' : 'Som: Off';
+        btnAudio.classList.toggle('active', state.audioEnabled);
+        if (masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(state.audioEnabled ? 0.55 : 0.0001, audioCtx.currentTime, 0.18);
+        }
+      });
+
+      btnPanel.addEventListener('click', () => {
+        state.panelOpen = !state.panelOpen;
+        controlPanel.classList.toggle('collapsed', !state.panelOpen);
+        btnPanel.classList.toggle('active', state.panelOpen);
+      });
+
+      btnImmersive.addEventListener('click', () => {
+        state.immersive = true;
+        document.body.classList.add('immersive');
+      });
+      btnExitImmersive.addEventListener('click', () => {
+        state.immersive = false;
+        document.body.classList.remove('immersive');
+      });
+
+      function updateBloomLabels() {
+        const pct = Math.round(state.bloomCycle * 100);
+        valBloom.textContent = `${pct}%`;
+        sliderBloom.value = pct;
+        if (pct < 20) bloomStageLabel.textContent = 'Botão Fechado';
+        else if (pct < 62) bloomStageLabel.textContent = 'Noite 1 · Branca';
+        else if (pct < 88) bloomStageLabel.textContent = 'Noite 2 · Rosada';
+        else bloomStageLabel.textContent = 'Pleno Florescimento';
+      }
+
+      sliderBloom.addEventListener('input', () => {
+        state.bloomCycle = parseFloat(sliderBloom.value) / 100;
+        state.autoBloom = false;
+        btnAutoBloom.textContent = 'Retomar Auto-Ciclo';
+        updateBloomLabels();
+      });
+
+      btnAutoBloom.addEventListener('click', () => {
+        state.autoBloom = !state.autoBloom;
+        btnAutoBloom.textContent = state.autoBloom ? 'Pausar Auto-Ciclo' : 'Retomar Auto-Ciclo';
+      });
+
+      function formatTimeLabel(h) {
+        const hh = Math.floor(h) % 24;
+        const mm = Math.floor((h - Math.floor(h)) * 60);
+        timeLabel.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        if (h >= 5 && h < 7.5) valTime.textContent = 'Amanhecer';
+        else if (h >= 7.5 && h < 12) valTime.textContent = 'Manhã Dourada';
+        else if (h >= 12 && h < 16.5) valTime.textContent = 'Sol a Pino';
+        else if (h >= 16.5 && h < 19.2) valTime.textContent = 'Entardecer';
+        else valTime.textContent = 'Luar Amazônico';
+      }
+
+      sliderTime.addEventListener('input', () => {
+        state.timeOfDay = parseFloat(sliderTime.value);
+        formatTimeLabel(state.timeOfDay);
+        updateEnvironmentFromTime();
+        document.querySelectorAll('[data-time]').forEach(b => b.classList.remove('active'));
+      });
+
+      document.querySelectorAll('[data-time]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.timeOfDay = parseFloat(btn.dataset.time);
+          sliderTime.value = state.timeOfDay;
+          formatTimeLabel(state.timeOfDay);
+          updateEnvironmentFromTime();
+          document.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      sliderWind.addEventListener('input', () => {
+        state.wind = parseFloat(sliderWind.value) / 100;
+        valWind.textContent = `${sliderWind.value}%`;
+        waterUniforms.uWind.value = state.wind;
+      });
+
+      sliderRain.addEventListener('input', () => {
+        state.rain = parseFloat(sliderRain.value) / 100;
+        valRain.textContent = `${sliderRain.value}%`;
+        rainMat.opacity = state.rain * 0.65;
+        updateEnvironmentFromTime();
+      });
+
+      sliderDew.addEventListener('input', () => {
+        state.dew = parseFloat(sliderDew.value) / 100;
+        valDew.textContent = `${sliderDew.value}%`;
+      });
+
+      sliderClarity.addEventListener('input', () => {
+        state.clarity = parseFloat(sliderClarity.value) / 100;
+        valClarity.textContent = `${sliderClarity.value}%`;
+        waterUniforms.uClarity.value = state.clarity;
+        updateEnvironmentFromTime();
+      });
+
+      document.querySelectorAll('[data-macro]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.macroIndex = parseInt(btn.dataset.macro, 10);
+          document.querySelectorAll('[data-macro]').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      // On-screen buttons for Free Exploration mode
+      document.querySelectorAll('.free-key').forEach(btn => {
+        const k = btn.dataset.key;
+        const press = (e) => { e.preventDefault(); keysDown[k] = true; };
+        const release = () => { keysDown[k] = false; };
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointerleave', release);
+      });
+
+      // Quality Profile switcher
+      document.querySelectorAll('[data-quality]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = btn.dataset.quality;
+          state.quality = q;
+          document.querySelectorAll('[data-quality]').forEach(b => b.classList.toggle('active', b === btn));
+          if (q === 'low') {
+            renderer.setPixelRatio(1);
+            renderer.shadowMap.enabled = false;
+          } else if (q === 'medium') {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            renderer.shadowMap.enabled = true;
+          } else {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+          }
+        });
+      });
+
+      // Resize Handling
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // ANIMATION LOOP
+      // =========================================================================
+      const clock = new THREE.Clock();
+      let clockElapsed = 0;
+      let rainRippleTimer = 0;
+      const whiteCol = new THREE.Color(0xfffef8);
+      const roseCol = new THREE.Color(0xec6ea6);
+      const deepRoseCol = new THREE.Color(0xd94688);
+      const tmpVec = new THREE.Vector3();
+      const tmpPos = new THREE.Vector3();
+      const tmpQuat = new THREE.Quaternion();
+      const tmpScale = new THREE.Vector3();
+      const tmpMat4 = new THREE.Matrix4();
+
+      // Initialize lighting & labels
+      formatTimeLabel(state.timeOfDay);
+      updateBloomLabels();
+      updateEnvironmentFromTime();
+
+      // Hide loader smoothly
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          document.getElementById('loading-screen').classList.add('hidden');
+        }, 350);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        clockElapsed += dt;
+        const t = clockElapsed;
+
+        // Update shader times
+        skyUniforms.uTime.value = t;
+        waterUniforms.uTime.value = t;
+        lakebedUniforms.uTime.value = t;
+        godRayMat.uniforms.uTime.value = t;
+
+        // Auto-bloom cycle
+        if (state.autoBloom) {
+          state.bloomCycle += dt * 0.032 * state.autoBloomDir;
+          if (state.bloomCycle >= 1.0) {
+            state.bloomCycle = 1.0;
+            state.autoBloomDir = -1;
+          } else if (state.bloomCycle <= 0.05) {
+            state.bloomCycle = 0.05;
+            state.autoBloomDir = 1;
+          }
+          updateBloomLabels();
+        }
+
+        // 1. Lily Pads buoyancy & gentle wave tilt
+        for (let i = 0; i < lilyPads.length; i++) {
+          const pad = lilyPads[i];
+          const driftX = Math.sin(t * 0.25 + pad.phase) * 0.05 * (0.4 + state.wind);
+          const driftZ = Math.cos(t * 0.21 + pad.phase) * 0.05 * (0.4 + state.wind);
+          const px = pad.baseX + driftX;
+          const pz = pad.baseZ + driftZ;
+
+          const hC = getWaveHeight(px, pz, t);
+          const sampleR = Math.min(pad.radius * 0.55, 0.85);
+          const hX = getWaveHeight(px + sampleR, pz, t);
+          const hZ = getWaveHeight(px, pz + sampleR, t);
+
+          pad.group.position.set(px, WATER_Y + hC, pz);
+          pad.group.rotation.x = THREE.MathUtils.lerp(pad.group.rotation.x, (hZ - hC) / sampleR * 0.85, 0.14);
+          pad.group.rotation.z = THREE.MathUtils.lerp(pad.group.rotation.z, -(hX - hC) / sampleR * 0.85, 0.14);
+          pad.group.rotation.y = pad.yaw + Math.sin(t * 0.18 + pad.phase) * 0.04;
+          pad.group.updateMatrixWorld();
+        }
+
+        // 2. Water droplets glued to lily pad surfaces
+        const dewScale = state.dew * (1.0 + state.rain * 0.45);
+        for (let i = 0; i < dropletsData.length; i++) {
+          const d = dropletsData[i];
+          const pad = lilyPads[d.padIdx];
+          tmpPos.set(d.lx, d.ly, d.lz).applyMatrix4(pad.group.matrixWorld);
+          const s = d.baseSize * dewScale;
+          tmpScale.set(s * 1.15, s * 0.62, s * 1.15);
+          tmpQuat.copy(pad.group.quaternion);
+          tmpMat4.compose(tmpPos, tmpQuat, tmpScale);
+          dropletInstanced.setMatrixAt(i, tmpMat4);
+        }
+        dropletInstanced.instanceMatrix.needsUpdate = true;
+
+        // 3. Flowers gradual opening & Day 1 white -> Day 2 rose color transition
+        for (let i = 0; i < flowers.length; i++) {
+          const f = flowers[i];
+          const localCycle = THREE.MathUtils.clamp(state.bloomCycle + f.bloomOffset, 0.0, 1.0);
+          const openAmount = Math.sin(Math.min(localCycle * 1.25, 1.0) * Math.PI * 0.5);
+
+          const fh = getWaveHeight(f.baseX, f.baseZ, t);
+          f.group.position.set(f.baseX, WATER_Y + fh + 0.015, f.baseZ);
+          f.group.rotation.z = Math.sin(t * 0.9 + f.phase) * 0.03 * (0.4 + state.wind);
+
+          for (let r = 0; r < f.rings.length; r++) {
+            const ring = f.rings[r];
+            const tilt = THREE.MathUtils.lerp(ring.closedTilt, ring.openTilt, openAmount);
+            for (let p = 0; p < ring.pivots.length; p++) {
+              ring.pivots[p].children[0].rotation.x = tilt + Math.sin(t * 1.2 + p) * 0.015;
+            }
+          }
+
+          // White (0..0.52) -> Soft Rose (0.52..0.85) -> Deep Amazon Rose (0.85..1.0)
+          if (localCycle < 0.52) {
+            f.petalMat.color.copy(whiteCol);
+          } else if (localCycle < 0.85) {
+            const ct = (localCycle - 0.52) / 0.33;
+            f.petalMat.color.lerpColors(whiteCol, roseCol, ct);
+          } else {
+            const ct = (localCycle - 0.85) / 0.15;
+            f.petalMat.color.lerpColors(roseCol, deepRoseCol, ct);
+          }
+        }
+
+        // 4. Fish swimming & tail undulation
+        for (let i = 0; i < fishList.length; i++) {
+          const f = fishList[i];
+          f.burst = Math.max(0, f.burst - dt * 1.2);
+          const spd = f.speed * (1.0 + f.burst * 2.2);
+          f.angle += dt * spd * f.dir / Math.max(1.5, f.orbitR * 0.55);
+
+          const x = f.centerX + Math.cos(f.angle) * f.orbitR + Math.sin(t * 0.6 + f.phase) * 0.45;
+          const z = f.centerZ + Math.sin(f.angle) * f.orbitR + Math.cos(t * 0.5 + f.phase) * 0.45;
+          const y = f.baseDepth + Math.sin(t * 0.9 + f.phase) * 0.18;
+
+          tmpVec.set(x, y, z);
+          f.root.lookAt(tmpVec);
+          f.root.position.copy(tmpVec);
+          f.tailMesh.rotation.y = Math.sin(t * (9.5 + f.burst * 14.0) + f.phase) * 0.42;
+        }
+
+        // 5. Dragonflies hovering, darting & wing flutter
+        for (let i = 0; i < dragonflies.length; i++) {
+          const df = dragonflies[i];
+          const a = t * df.speed * df.dir + df.phase;
+          const nx = Math.cos(a) * df.radius + Math.sin(a * 2.1) * 0.9;
+          const nz = Math.sin(a) * df.radius * 0.85 + Math.cos(a * 1.7) * 0.9;
+          const ny = df.height + Math.sin(t * 2.1 + df.phase) * 0.22;
+
+          tmpVec.set(nx, ny, nz);
+          df.group.lookAt(tmpVec);
+          df.group.position.copy(tmpVec);
+
+          const beat = Math.sin(t * 38.0 + df.phase) * 0.55;
+          for (let w = 0; w < df.wings.length; w++) {
+            df.wings[w].pivot.rotation.z = beat * df.wings[w].side;
+          }
+        }
+
+        // 6. Marginal reeds & underwater grass wind/current sway
+        const windAmp = 0.04 + state.wind * 0.16;
+        for (let i = 0; i < reedCount; i++) {
+          const r = reedMeta[i];
+          dummy.position.set(r.x, r.yBase, r.z);
+          dummy.rotation.set(
+            Math.sin(t * 1.4 + r.phase) * windAmp,
+            r.rotY,
+            Math.cos(t * 1.1 + r.phase) * windAmp * 0.7
+          );
+          dummy.scale.set(1, r.hScale, 1);
+          dummy.updateMatrix();
+          reedInst.setMatrixAt(i, dummy.matrix);
+        }
+        reedInst.instanceMatrix.needsUpdate = true;
+
+        for (let i = 0; i < subGrassCount; i++) {
+          const g = subGrassMeta[i];
+          dummy.position.set(g.x, LAKEBED_Y + 0.05, g.z);
+          dummy.rotation.set(Math.sin(t * 1.1 + g.phase) * 0.18, g.rotY, Math.cos(t * 0.9 + g.phase) * 0.12);
+          dummy.scale.set(1, g.sc, 1);
+          dummy.updateMatrix();
+          subGrassInst.setMatrixAt(i, dummy.matrix);
+        }
+        subGrassInst.instanceMatrix.needsUpdate = true;
+
+        // 7. Rain, underwater bubbles & fireflies
+        if (state.rain > 0.02) {
+          const rp = rainGeo.attributes.position.array;
+          for (let i = 0; i < rainCount; i++) {
+            rp[i * 3 + 1] -= dt * (11.0 + state.rain * 7.0);
+            rp[i * 3] += dt * state.wind * 2.2;
+            if (rp[i * 3 + 1] < 0) {
+              rp[i * 3 + 1] = 12.0 + Math.random() * 4.0;
+              rp[i * 3] = (Math.random() - 0.5) * 26;
+              rp[i * 3 + 2] = (Math.random() - 0.5) * 26;
+            }
+          }
+          rainGeo.attributes.position.needsUpdate = true;
+
+          rainRippleTimer += dt;
+          const interval = Math.max(0.08, 0.45 - state.rain * 0.36);
+          if (rainRippleTimer > interval) {
+            rainRippleTimer = 0;
+            spawnRipple((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 0.45 + state.rain * 0.45);
+          }
+        }
+
+        const bp = bubbleGeo.attributes.position.array;
+        for (let i = 0; i < bubbleCount; i++) {
+          bp[i * 3 + 1] += dt * 0.14;
+          bp[i * 3] += Math.sin(t + i) * dt * 0.04;
+          if (bp[i * 3 + 1] > -0.15) bp[i * 3 + 1] = LAKEBED_Y + 0.1;
+        }
+        bubbleGeo.attributes.position.needsUpdate = true;
+
+        if (fireflyMat.opacity > 0.02) {
+          const fp = fireflyGeo.attributes.position.array;
+          for (let i = 0; i < fireflyCount; i++) {
+            const s = fireflySeeds[i];
+            const ang = s.a + t * s.sp * 0.25;
+            fp[i * 3] = Math.cos(ang) * s.r;
+            fp[i * 3 + 1] = s.y + Math.sin(t * 1.8 + s.ph) * 0.35;
+            fp[i * 3 + 2] = Math.sin(ang) * s.r;
+          }
+          fireflyGeo.attributes.position.needsUpdate = true;
+        }
+
+        // 8. Camera updates (Orbital, Macro, Free)
+        camera.fov = THREE.MathUtils.lerp(camera.fov, desiredFov, 0.08);
+        camera.updateProjectionMatrix();
+
+        if (state.cameraMode === 'orbit') {
+          orbit.theta = THREE.MathUtils.lerp(orbit.theta, orbit.desiredTheta, 0.1);
+          orbit.phi = THREE.MathUtils.lerp(orbit.phi, orbit.desiredPhi, 0.1);
+          orbit.radius = THREE.MathUtils.lerp(orbit.radius, orbit.desiredRadius, 0.1);
+          orbit.target.lerp(orbit.desiredTarget, 0.1);
+
+          const sinPhi = Math.sin(orbit.phi);
+          const cx = orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta);
+          const cy = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+          const cz = orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta);
+          camera.position.set(cx, THREE.MathUtils.clamp(cy, LAKEBED_Y + 0.45, 16.0), cz);
+          camera.lookAt(orbit.target);
+        } else if (state.cameraMode === 'macro') {
+          const mt = macroTargets[state.macroIndex] || macroTargets[0];
+          const targetPos = mt.getPos();
+          // Subtle botanical breathing micro-motion
+          targetPos.x += Math.sin(t * 0.55) * 0.06;
+          targetPos.y += Math.cos(t * 0.45) * 0.04;
+          camera.position.lerp(targetPos, 0.065);
+          camera.lookAt(mt.getLook());
+        } else if (state.cameraMode === 'free') {
+          const moveSpeed = 4.2 * dt;
+          const euler = new THREE.Euler(freeCam.pitch, freeCam.yaw, 0, 'YXZ');
+          const fwd = new THREE.Vector3(0, 0, -1).applyEuler(euler);
+          const right = new THREE.Vector3(1, 0, 0).applyEuler(euler);
+
+          if (keysDown['w'] || keysDown['arrowup']) freeCam.pos.addScaledVector(fwd, moveSpeed);
+          if (keysDown['s'] || keysDown['arrowdown']) freeCam.pos.addScaledVector(fwd, -moveSpeed);
+          if (keysDown['a'] || keysDown['arrowleft']) freeCam.pos.addScaledVector(right, -moveSpeed);
+          if (keysDown['d'] || keysDown['arrowright']) freeCam.pos.addScaledVector(right, moveSpeed);
+          if (keysDown['q'] || keysDown[' ']) freeCam.pos.y += moveSpeed * 0.85;
+          if (keysDown['e'] || keysDown['shift']) freeCam.pos.y -= moveSpeed * 0.85;
+
+          // Keep inside lagoon volume
+          const rXZ = Math.hypot(freeCam.pos.x, freeCam.pos.z);
+          if (rXZ > 15.5) {
+            freeCam.pos.x *= 15.5 / rXZ;
+            freeCam.pos.z *= 15.5 / rXZ;
+          }
+          freeCam.pos.y = THREE.MathUtils.clamp(freeCam.pos.y, LAKEBED_Y + 0.45, 12.0);
+          camera.position.lerp(freeCam.pos, 0.22);
+          camera.quaternion.setFromEuler(euler);
+        }
+
+        // 9. Underwater vs Above-water Atmospheric Transition
+        const nowUnder = camera.position.y < WATER_Y;
+        if (nowUnder !== state.isUnderwater) {
+          state.isUnderwater = nowUnder;
+          underwaterOverlay.classList.toggle('active', nowUnder);
+          btnDive.textContent = nowUnder ? 'Superfície' : 'Mergulhar';
+          btnDive.classList.toggle('dive-active', nowUnder);
+          depthIndicator.classList.toggle('submerged', nowUnder);
+        }
+
+        if (nowUnder) {
+          scene.fog.color.lerp(underFogColor, 0.12);
+          scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, 0.135 - state.clarity * 0.065, 0.1);
+          godRayGroup.visible = true;
+          depthIndicator.textContent = `Submerso · ${camera.position.y.toFixed(1)}m`;
+        } else {
+          scene.fog.color.lerp(aboveFogColor, 0.12);
+          scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, 0.014 + state.rain * 0.022, 0.1);
+          godRayGroup.visible = false;
+          depthIndicator.textContent = `Superfície · +${camera.position.y.toFixed(1)}m`;
+        }
+
+        // Update Web Audio filter & rain volume smoothly
+        if (audioCtx && state.audioEnabled) {
+          const targetCutoff = nowUnder ? 185 : 560 + state.wind * 420;
+          waterFilter.frequency.setTargetAtTime(targetCutoff, audioCtx.currentTime, 0.15);
+          rainGain.gain.setTargetAtTime(nowUnder ? state.rain * 0.03 : state.rain * 0.22, audioCtx.currentTime, 0.15);
+          const isNightish = state.timeOfDay > 17.5 || state.timeOfDay < 6.0;
+          cricketGain.gain.setTargetAtTime(nowUnder ? 0.0001 : (isNightish ? 0.016 : 0.004), audioCtx.currentTime, 0.25);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // Trigger one gentle initial ripple
+      spawnRipple(1.4, 1.8, 0.9);
+      animate();
+    })();
+  </script>
+</body>
+</html>

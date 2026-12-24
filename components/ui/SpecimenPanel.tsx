@@ -12,7 +12,7 @@ const VIEWS: [ViewId, string][] = [
 
 /** botoes da planta aberta pela lupa: vistas e as animacoes que ela tem */
 export function SpecimenPanel() {
-  const { focus, view, on, setView, run, close } = useFocus();
+  const { focus, view, on, setView, run, close, enter } = useFocus();
   const specimen = specimenById(focus);
   if (!specimen) return null;
 
@@ -39,10 +39,25 @@ export function SpecimenPanel() {
       <div className="flex flex-wrap justify-end gap-1">
         {specimen.actions.map((id) =>
           // so as animacoes continuas ficam marcadas como ligadas
-          button((id === "act" && specimen.actLabel) || ACTION_LABELS[id], () => run(id), (TOGGLES as readonly string[]).includes(id) ? Boolean(on[id as Toggle]) : undefined),
+          button(ACTION_LABELS[id], () => run(id), (TOGGLES as readonly string[]).includes(id) ? Boolean(on[id as Toggle]) : undefined),
         )}
         {button("Fechar", close)}
       </div>
+      {specimen.scenes?.length ? (
+        <div className="flex flex-col items-stretch gap-1 self-stretch border-t border-white/15 pt-1.5">
+          <p className="text-right text-[11px] text-white/70">Cena completa</p>
+          {specimen.scenes.map(([scene, label]) => (
+            <button
+              key={scene}
+              type="button"
+              onClick={() => enter(scene)}
+              className="rounded-full bg-emerald-300/90 px-2.5 py-1 text-xs font-semibold text-slate-900 transition hover:bg-emerald-200"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

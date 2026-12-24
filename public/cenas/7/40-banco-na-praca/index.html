@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Banco na Praça — Experiência 3D Fotorrealista (Three.js)</title>
+  <meta name="description" content="Banco na Praça — praça brasileira fotorrealista, viva e contemplativa em Three.js no Sangi3D.">
+  <style>
+    :root {
+      --bg: #0c0d0c;
+      --panel-bg: rgba(16, 18, 16, 0.72);
+      --panel-border: rgba(255, 245, 232, 0.14);
+      --text: #f4f0e8;
+      --text-muted: #b7b0a4;
+      --accent: #cf7a4c;
+      --accent-soft: rgba(207, 122, 76, 0.22);
+      --ok: #78b97c;
+      --warn: #e0a852;
+      --radius: 14px;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100vh; height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+    }
+
+    #viewport {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #242923 0%, #090a09 100%);
+    }
+
+    #scene-canvas {
+      display: block; width: 100%; height: 100%;
+      touch-action: none; cursor: grab;
+    }
+    #scene-canvas:active { cursor: grabbing; }
+
+    #optical-vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(
+        ellipse 68% 64% at 50% 54%,
+        rgba(0, 0, 0, 0) 52%,
+        rgba(8, 10, 7, 0.22) 82%,
+        rgba(4, 5, 4, 0.52) 100%
+      );
+      transition: opacity 0.35s ease;
+    }
+
+    #frame-guide {
+      position: fixed; inset: 0; pointer-events: none;
+      display: none; align-items: center; justify-content: center; z-index: 5;
+    }
+    #frame-guide.active { display: flex; }
+    #frame-guide .guide-box {
+      height: min(92dvh, 92vh); aspect-ratio: 3 / 4; max-width: 94vw;
+      border: 1.5px dashed rgba(243, 239, 232, 0.55);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+      border-radius: 6px; position: relative;
+    }
+    #frame-guide .guide-label {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(14, 15, 14, 0.78); color: var(--text);
+      font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--panel-border);
+      white-space: nowrap;
+    }
+
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      transition: opacity 0.35s ease;
+    }
+    body.contemplation #hud { opacity: 0; pointer-events: none; }
+
+    #restore-hud-btn {
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      z-index: 20; display: none; pointer-events: auto;
+      min-height: 44px; padding: 0 14px; border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--text);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+    }
+    body.contemplation #restore-hud-btn { display: inline-flex; align-items: center; gap: 8px; }
+
+    .top-bar {
+      position: absolute;
+      top: calc(14px + var(--safe-top));
+      left: calc(14px + var(--safe-left));
+      right: calc(14px + var(--safe-right));
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      pointer-events: none;
+    }
+
+    .title-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 10px 15px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+      max-width: min(360px, 56vw);
+    }
+    .title-card h1 { margin: 0; font-size: clamp(14px, 2vw, 17px); font-weight: 600; letter-spacing: 0.01em; }
+    .title-card p { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; pointer-events: auto; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text);
+      min-height: 42px; min-width: 42px;
+      padding: 0 13px; border-radius: 999px;
+      font-size: 13px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      cursor: pointer;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(34, 38, 34, 0.88); border-color: rgba(255, 245, 232, 0.28); }
+    .btn:active { transform: scale(0.97); }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #fff4ec; }
+    .btn:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+
+    .bottom-bar {
+      position: absolute;
+      left: calc(14px + var(--safe-left));
+      right: calc(14px + var(--safe-right));
+      bottom: calc(14px + var(--safe-bottom));
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      pointer-events: none;
+    }
+
+    .camera-pills {
+      display: flex; gap: 6px; pointer-events: auto;
+      overflow-x: auto; max-width: 100%; padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .camera-pills::-webkit-scrollbar { display: none; }
+
+    .status-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px; color: var(--text-muted);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; }
+
+    #drawer {
+      position: fixed;
+      top: calc(68px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      width: min(350px, calc(100vw - 28px));
+      max-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom));
+      overflow-y: auto;
+      background: rgba(15, 17, 15, 0.90);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      pointer-events: auto;
+      transform: translateY(-8px) scale(0.98);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+      z-index: 15;
+    }
+    #drawer.open { opacity: 1; transform: translateY(0) scale(1); visibility: visible; }
+
+    .drawer-section + .drawer-section {
+      margin-top: 14px; padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .drawer-section h2 {
+      margin: 0 0 10px; font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.09em; color: var(--text-muted); font-weight: 600;
+    }
+    .control-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 9px; font-size: 13px;
+    }
+    .control-row:last-child { margin-bottom: 0; }
+    .control-row select, .control-row input[type="range"] { width: 152px; accent-color: var(--accent); }
+    .control-row select {
+      background: rgba(255, 255, 255, 0.08); color: var(--text);
+      border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px 10px; font-size: 13px;
+    }
+    .control-row select option { background: #181a18; color: #f4f0e8; }
+
+    .spot-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    }
+    .spot-grid .btn { min-height: 36px; border-radius: 10px; font-size: 12px; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px; padding: 8px 10px;
+    }
+    .metric-box span { display: block; font-size: 11px; color: var(--text-muted); }
+    .metric-box strong { font-size: 14px; font-weight: 600; }
+
+    .kbd-list { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-muted); display: grid; gap: 5px; }
+    .kbd-list li { display: flex; justify-content: space-between; gap: 8px; }
+    kbd {
+      background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px; padding: 1px 6px; font-size: 11px; color: var(--text); font-family: inherit;
+    }
+
+    /* Mobile walk D-pad */
+    #walk-pad {
+      position: fixed;
+      left: calc(16px + var(--safe-left));
+      bottom: calc(76px + var(--safe-bottom));
+      z-index: 12;
+      display: none;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 4px;
+      pointer-events: auto;
+    }
+    #walk-pad.visible { display: grid; }
+    #walk-pad button {
+      border-radius: 10px; border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--text);
+      font-size: 16px; cursor: pointer;
+    }
+
+    #toast {
+      position: fixed; left: 50%; bottom: calc(74px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(15, 17, 15, 0.90);
+      border: 1px solid var(--panel-border);
+      color: var(--text); padding: 8px 14px; border-radius: 999px; font-size: 12.5px;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 30; backdrop-filter: blur(10px);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #status-overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: rgba(9, 10, 9, 0.88); z-index: 50;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #status-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .overlay-card {
+      max-width: 440px; width: 100%;
+      background: rgba(20, 22, 20, 0.95);
+      border: 1px solid var(--panel-border); border-radius: 18px;
+      padding: 24px; text-align: center; box-shadow: var(--shadow);
+    }
+    .overlay-card h2 { margin: 0 0 8px; font-size: 18px; }
+    .overlay-card p { margin: 0; font-size: 14px; color: var(--text-muted); }
+    .spinner {
+      width: 34px; height: 34px; margin: 0 auto 14px;
+      border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.14);
+      border-top-color: var(--accent); animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 640px) {
+      .title-card { padding: 8px 11px; max-width: 52vw; }
+      .title-card p { display: none; }
+      .btn .btn-label { display: none; }
+      .camera-pills .btn .btn-label { display: inline; font-size: 12px; }
+      .status-pill { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../../Sistema/shared/vendor/three.module.js",
+        "three/addons/": "../../../Sistema/shared/vendor/addons/"
+      }
+    }
+  </script>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+</head>
+<body>
+  <main id="viewport" aria-label="Cena 3D interativa de uma praça brasileira com banco de madeira">
+    <canvas id="scene-canvas" tabindex="0" aria-label="Canvas 3D interativo. Arraste para explorar, clique na fonte ou nas folhas para interagir, pressione R para restaurar a vista original."></canvas>
+    <div id="optical-vignette" aria-hidden="true"></div>
+    <div id="frame-guide" aria-hidden="true">
+      <div class="guide-box"><div class="guide-label">Enquadramento de Referência 3:4</div></div>
+    </div>
+  </main>
+
+  <button id="restore-hud-btn" type="button" aria-label="Restaurar interface">
+    <span>Mostrar interface</span>
+  </button>
+
+  <div id="hud">
+    <header class="top-bar">
+      <div class="title-card">
+        <h1>Banco na Praça</h1>
+        <p>Praça brasileira viva e fotorrealista</p>
+      </div>
+
+      <div class="top-actions" role="toolbar" aria-label="Controles principais">
+        <button id="btn-reset" class="btn" type="button" title="Restaurar vista original (R)" aria-label="Restaurar vista original">
+          <span aria-hidden="true">↺</span><span class="btn-label">Referência</span>
+        </button>
+        <button id="btn-audio" class="btn" type="button" title="Ativar/desativar som espacial (M)" aria-label="Ativar som ambiente" aria-pressed="false">
+          <span aria-hidden="true">🔇</span><span class="btn-label">Áudio</span>
+        </button>
+        <button id="btn-contemplate" class="btn" type="button" title="Modo contemplativo — ocultar interface (H)" aria-label="Modo contemplação" aria-pressed="false">
+          <span aria-hidden="true">◉</span><span class="btn-label">Contemplar</span>
+        </button>
+        <button id="btn-drawer" class="btn" type="button" title="Abrir painel de ajustes" aria-label="Abrir ajustes" aria-expanded="false" aria-controls="drawer">
+          <span aria-hidden="true">☰</span><span class="btn-label">Ajustes</span>
+        </button>
+      </div>
+    </header>
+
+    <aside id="drawer" aria-label="Ajustes da cena e instruções">
+      <section class="drawer-section">
+        <h2>Clima e Horário</h2>
+        <div class="control-row">
+          <label for="weather-select">Condição</label>
+          <select id="weather-select">
+            <option value="amanhecer">Amanhecer</option>
+            <option value="manha">Manhã</option>
+            <option value="meio_dia">Meio-dia</option>
+            <option value="fim_de_tarde" selected>Fim de tarde</option>
+            <option value="anoitecer">Anoitecer</option>
+            <option value="noite">Noite</option>
+            <option value="chuva_leve">Chuva leve</option>
+            <option value="pos_chuva">Depois da chuva</option>
+            <option value="nublado">Dia nublado</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Ambiente</h2>
+        <div class="control-row">
+          <label for="wind-strength">Intensidade do vento</label>
+          <input id="wind-strength" type="range" min="0" max="1" step="0.05" value="0.38" aria-label="Intensidade do vento" />
+        </div>
+        <div class="control-row">
+          <label for="toggle-lamps">Iluminação da praça</label>
+          <button id="toggle-lamps" class="btn" style="min-height:36px;padding:0 12px;" type="button">Auto</button>
+        </div>
+        <div class="control-row">
+          <label for="toggle-motion">Brisa e vida</label>
+          <button id="toggle-motion" class="btn" style="min-height:36px;padding:0 12px;" type="button" aria-pressed="true">Ativo</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Explorar Pontos</h2>
+        <div class="spot-grid">
+          <button class="btn" type="button" data-spot="bench">Banco Central</button>
+          <button class="btn" type="button" data-spot="fountain">Fonte de Pedra</button>
+          <button class="btn" type="button" data-spot="coreto">Coreto</button>
+          <button class="btn" type="button" data-spot="pergola">Pergolado</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Fotografia & Áudio</h2>
+        <div class="control-row">
+          <label for="exposure">Exposição</label>
+          <input id="exposure" type="range" min="0.7" max="1.5" step="0.02" value="1.08" aria-label="Exposição" />
+        </div>
+        <div class="control-row">
+          <label for="toggle-guide">Moldura 3:4</label>
+          <button id="toggle-guide" class="btn" style="min-height:36px;padding:0 12px;" type="button" aria-pressed="false">Oculta</button>
+        </div>
+        <div class="control-row">
+          <label for="audio-volume">Volume espacial</label>
+          <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.35" aria-label="Volume do áudio" />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button id="btn-screenshot" class="btn" style="flex:1;min-height:38px;" type="button">Capturar PNG</button>
+          <button id="btn-fullscreen" class="btn" style="flex:1;min-height:38px;" type="button">Tela cheia</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Qualidade Gráfica</h2>
+        <div class="control-row">
+          <label for="quality-select">Perfil</label>
+          <select id="quality-select">
+            <option value="auto" selected>Auto (Adaptativo)</option>
+            <option value="low">Baixo</option>
+            <option value="medium">Médio</option>
+            <option value="high">Alto</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box"><span>FPS</span><strong id="m-fps">--</strong></div>
+          <div class="metric-box"><span>Perfil ativo</span><strong id="m-tier">--</strong></div>
+          <div class="metric-box"><span>Draw calls</span><strong id="m-calls">--</strong></div>
+          <div class="metric-box"><span>Triângulos</span><strong id="m-tris">--</strong></div>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Atalhos</h2>
+        <ul class="kbd-list">
+          <li><span>Vista original / Modos</span><span><kbd>R</kbd> <kbd>1</kbd>–<kbd>7</kbd></span></li>
+          <li><span>Caminhar (modo Caminhar)</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+          <li><span>Pausar brisa / Ocultar HUD</span><span><kbd>Espaço</kbd> <kbd>H</kbd></span></li>
+          <li><span>Áudio / Postes</span><span><kbd>M</kbd> <kbd>L</kbd></span></li>
+        </ul>
+      </section>
+    </aside>
+
+    <div id="walk-pad" aria-label="Controles de caminhada">
+      <span></span><button type="button" data-walk="w" aria-label="Avançar">▲</button><span></span>
+      <button type="button" data-walk="a" aria-label="Esquerda">◀</button>
+      <button type="button" data-walk="s" aria-label="Recuar">▼</button>
+      <button type="button" data-walk="d" aria-label="Direita">▶</button>
+    </div>
+
+    <footer class="bottom-bar">
+      <nav class="camera-pills" aria-label="Modos de exploração">
+        <button id="cam-ref" class="btn active" type="button" aria-pressed="true"><span class="btn-label">1 · Original</span></button>
+        <button id="cam-sit" class="btn" type="button" aria-pressed="false"><span class="btn-label">2 · Sentar</span></button>
+        <button id="cam-walk" class="btn" type="button" aria-pressed="false"><span class="btn-label">3 · Caminhar</span></button>
+        <button id="cam-canopy" class="btn" type="button" aria-pressed="false"><span class="btn-label">4 · Copas</span></button>
+        <button id="cam-macro" class="btn" type="button" aria-pressed="false"><span class="btn-label">5 · Macro</span></button>
+        <button id="cam-aerial" class="btn" type="button" aria-pressed="false"><span class="btn-label">6 · Aérea</span></button>
+        <button id="cam-tour" class="btn" type="button" aria-pressed="false"><span class="btn-label">7 · Passeio</span></button>
+      </nav>
+      <div class="status-pill" aria-live="polite">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Clique na fonte ou folhas • Arraste para explorar</span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div id="status-overlay" role="status" aria-live="polite">
+    <div class="overlay-card" id="overlay-content">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2>Construindo praça 3D...</h2>
+      <p>Gerando texturas PBR, botânica procedural, fonte e ecossistema.</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { WindSystem } from './js/wind.js';
+    import { TextureGenerator } from './js/textures.js';
+    import { AmbientAudioSystem } from './js/audio.js';
+    import { buildHeroBench } from './js/bench.js';
+    import { buildPlazaTrees } from './js/trees.js';
+    import { buildTerrainAndFlora, getGroundHeight } from './js/terrain.js';
+    import { buildPlazaFountain } from './js/fountain.js';
+    import { buildPlazaArchitecture } from './js/plaza.js';
+    import { buildUrbanSurroundings } from './js/city.js';
+    import { buildWildlifeEcosystem } from './js/wildlife.js';
+    import { buildEnvironmentAndWeather, WEATHER_PRESETS } from './js/environment.js';
+    import { setupCameraAndInteractions } from './js/camera.js';
+
+    const overlay = document.getElementById('status-overlay');
+    const overlayContent = document.getElementById('overlay-content');
+
+    function showFatalError(title, message) {
+      overlay.classList.remove('hidden');
+      overlay.setAttribute('role', 'alert');
+      overlayContent.textContent = '';
+      const h = document.createElement('h2');
+      h.textContent = title;
+      const p = document.createElement('p');
+      p.style.marginTop = '8px';
+      p.textContent = message;
+      overlayContent.append(h, p);
+    }
+
+    let THREE, OrbitControls;
+    try {
+      [THREE, { OrbitControls }] = await Promise.all([
+        import('three'),
+        import('three/addons/controls/OrbitControls.js')
+      ]);
+    } catch (err) {
+      showFatalError(
+        'Não foi possível carregar o Three.js',
+        'Esta cena usa a cópia local do Three.js em Sistema/shared/vendor e precisa ser aberta por um servidor HTTP.'
+      );
+      throw err;
+    }
+
+    class PlazaBenchApp {
+      constructor() {
+        this.canvas = document.getElementById('scene-canvas');
+        this.disposed = false;
+        this.isHidden = false;
+        this.motionEnabled = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.clock = new THREE.Clock();
+        this.elapsed = 0;
+
+        this.qualityProfiles = {
+          low:    { label: 'Baixo',  dpr: 1.0,  shadowSize: 512,  foliageRatio: 0.45, grassRatio: 0.35 },
+          medium: { label: 'Médio',  dpr: 1.25, shadowSize: 1024, foliageRatio: 0.72, grassRatio: 0.65 },
+          high:   { label: 'Alto',   dpr: 1.5,  shadowSize: 2048, foliageRatio: 0.92, grassRatio: 0.90 },
+          ultra:  { label: 'Ultra',  dpr: 2.0,  shadowSize: 2048, foliageRatio: 1.0,  grassRatio: 1.0 }
+        };
+        this.qualityMode = 'auto';
+        this.activeTier = this.detectInitialTier();
+        this.fpsSamples = [];
+        this.lastPerfAdjust = performance.now();
+        this.lastTelemetryUpdate = 0;
+
+        this.instancedFoliage = [];
+        this.instancedGrass = null;
+        this.groundDetails = [];
+        this.wettableMaterials = [];
+        this.disposables = { geometries: [], materials: [] };
+
+        this.wind = new WindSystem();
+        this.audio = new AmbientAudioSystem();
+
+        this.initRenderer();
+        this.initSceneAndCamera();
+        this.texGen = new TextureGenerator(THREE, this.renderer.capabilities.getMaxAnisotropy());
+        this.bindUI();
+        this.bindEvents();
+        this.boot();
+      }
+
+      async boot() {
+        const steps = [
+          ['Preparando céu, luz e clima...', () => buildEnvironmentAndWeather(THREE, this)],
+          ['Reconstruindo terreno e flora...', () => buildTerrainAndFlora(THREE, this)],
+          ['Modelando banco de madeira e ferro...', () => buildHeroBench(THREE, this)],
+          ['Cultivando árvores botânicas...', () => buildPlazaTrees(THREE, this)],
+          ['Construindo praça e fonte de pedra...', () => {
+            buildPlazaArchitecture(THREE, this);
+            buildPlazaFountain(THREE, this);
+          }],
+          ['Montando bairro e ecossistema vivo...', () => {
+            buildUrbanSurroundings(THREE, this);
+            buildWildlifeEcosystem(THREE, this);
+          }]
+        ];
+
+        try {
+          for (const [label, work] of steps) {
+            await this.stage(label, work);
+          }
+          const tier = this.qualityMode === 'auto' ? this.detectInitialTier() : this.qualityMode;
+          this.applyQualityTier(tier, true);
+          overlay.classList.add('hidden');
+          this.animate();
+        } catch (err) {
+          console.error(err);
+          showFatalError('Falha ao construir a cena', (err && err.message) || String(err));
+        }
+      }
+
+      stage(label, work) {
+        const h2 = overlayContent.querySelector('h2');
+        if (h2) h2.textContent = label;
+        return new Promise((resolve) => {
+          requestAnimationFrame(() => setTimeout(() => {
+            work();
+            resolve();
+          }, 0));
+        });
+      }
+
+      detectInitialTier() {
+        const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const cores = navigator.hardwareConcurrency || 4;
+        if (isMobile) return cores >= 6 ? 'medium' : 'low';
+        return cores >= 8 ? 'high' : 'medium';
+      }
+
+      trackGeo(g) { this.disposables.geometries.push(g); return g; }
+      trackMat(m) { this.disposables.materials.push(m); return m; }
+
+      initRenderer() {
+        const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+        if (!gl) {
+          showFatalError('WebGL indisponível', 'Seu navegador não oferece suporte ativo a WebGL.');
+          throw new Error('WebGL unavailable');
+        }
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: true,
+          powerPreference: 'high-performance',
+          preserveDrawingBuffer: true
+        });
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+      }
+
+      initSceneAndCamera() {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color('#d8d5cc');
+        this.scene.fog = new THREE.FogExp2('#d8d5cc', 0.013);
+
+        setupCameraAndInteractions(THREE, this);
+        this.camAnim = null;
+        this.activePreset = 'ref';
+
+        const p = this.cameraPresets.ref;
+        this.camera = new THREE.PerspectiveCamera(this.presetFov('ref'), window.innerWidth / window.innerHeight, 0.06, 140);
+        this.camera.position.copy(p.pos);
+
+        this.controls = new OrbitControls(this.camera, this.canvas);
+        this.controls.target.copy(p.target);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.06;
+        this.controls.maxPolarAngle = Math.PI * 0.62;
+        this.controls.minPolarAngle = 0.12;
+        this.controls.minDistance = 0.45;
+        this.controls.maxDistance = 26.0;
+        this.controls.panSpeed = 0.68;
+        this.controls.rotateSpeed = 0.72;
+        this.controls.update();
+      }
+
+      applyQualityTier(tierKey, initial = false) {
+        const profile = this.qualityProfiles[tierKey] || this.qualityProfiles.medium;
+        if (!this.sunLight) return;
+        this.activeTier = tierKey;
+        this.fpsSamples.length = 0;
+
+        const targetDpr = Math.min(window.devicePixelRatio || 1, profile.dpr);
+        this.renderer.setPixelRatio(targetDpr);
+        this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+        if (this.sunLight.shadow.mapSize.width !== profile.shadowSize) {
+          this.sunLight.shadow.mapSize.set(profile.shadowSize, profile.shadowSize);
+          if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+          }
+        }
+
+        for (const f of this.instancedFoliage) {
+          f.mesh.count = Math.max(20, Math.floor(f.maxCount * profile.foliageRatio));
+        }
+        if (this.instancedGrass) {
+          this.instancedGrass.mesh.count = Math.max(60, Math.floor(this.instancedGrass.maxCount * profile.grassRatio));
+        }
+        for (const mesh of this.groundDetails) {
+          mesh.count = Math.floor(mesh.instanceMatrix.count * profile.grassRatio);
+        }
+
+        const tierEl = document.getElementById('m-tier');
+        if (tierEl) {
+          tierEl.textContent = this.qualityMode === 'auto' ? `Auto (${profile.label})` : profile.label;
+        }
+        if (!initial) this.showToast(`Perfil gráfico: ${profile.label}`);
+      }
+
+      presetFov(presetKey) {
+        const base = this.cameraPresets[presetKey].fov;
+        if (presetKey !== 'ref') return base;
+        const aspect = window.innerWidth / window.innerHeight;
+        const multiplier = Math.max(1, 0.62 / Math.max(aspect, 0.32));
+        return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) * multiplier));
+      }
+
+      transitionToPreset(presetKey, instant = false) {
+        const preset = this.cameraPresets[presetKey];
+        if (!preset) return;
+        this.activePreset = presetKey;
+        const presetFov = this.presetFov(presetKey);
+
+        Object.keys(this.cameraPresets).forEach((k) => {
+          const el = document.getElementById(`cam-${k}`);
+          if (!el) return;
+          el.classList.toggle('active', k === presetKey);
+          el.setAttribute('aria-pressed', String(k === presetKey));
+        });
+
+        const walkPad = document.getElementById('walk-pad');
+        if (walkPad) walkPad.classList.toggle('visible', presetKey === 'walk');
+
+        if (instant || !this.motionEnabled) {
+          this.camAnim = null;
+          this.camera.position.copy(preset.pos);
+          this.controls.target.copy(preset.target);
+          this.camera.fov = presetFov;
+          this.camera.updateProjectionMatrix();
+          this.controls.update();
+          return;
+        }
+
+        this.camAnim = {
+          startPos: this.camera.position.clone(),
+          endPos: preset.pos.clone(),
+          startTarget: this.controls.target.clone(),
+          endTarget: preset.target.clone(),
+          startFov: this.camera.fov,
+          endFov: presetFov,
+          t: 0,
+          duration: 0.9
+        };
+      }
+
+      focusSpot(spotKey) {
+        const spots = {
+          bench:    { pos: [0.0, 0.96, 3.85],   target: [0.0, 0.74, -0.35] },
+          fountain: { pos: [4.8, 1.65, 4.1],    target: [7.2, 0.75, 1.6] },
+          coreto:   { pos: [-4.2, 1.85, 5.2],   target: [-7.5, 1.6, 8.8] },
+          pergola:  { pos: [6.5, 1.7, 5.4],     target: [9.8, 1.5, 7.8] }
+        };
+        const sp = spots[spotKey];
+        if (!sp) return;
+        this.activePreset = 'custom';
+        this.camAnim = {
+          startPos: this.camera.position.clone(),
+          endPos: new THREE.Vector3(...sp.pos),
+          startTarget: this.controls.target.clone(),
+          endTarget: new THREE.Vector3(...sp.target),
+          startFov: this.camera.fov,
+          endFov: 48,
+          t: 0,
+          duration: 0.95
+        };
+      }
+
+      captureScreenshot() {
+        try {
+          this.renderer.render(this.scene, this.camera);
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+          this.canvas.toBlob((blob) => {
+            if (!blob) return this.showToast('Não foi possível capturar o canvas');
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `banco-na-praca-${stamp}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.showToast('Captura PNG salva');
+          }, 'image/png');
+        } catch {
+          this.showToast('Não foi possível capturar o canvas');
+        }
+      }
+
+      showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      bindUI() {
+        const drawer = document.getElementById('drawer');
+        const btnDrawer = document.getElementById('btn-drawer');
+        const btnReset = document.getElementById('btn-reset');
+        const btnAudio = document.getElementById('btn-audio');
+        const btnContemplate = document.getElementById('btn-contemplate');
+        const btnRestoreHud = document.getElementById('restore-hud-btn');
+        const qualitySelect = document.getElementById('quality-select');
+        const weatherSelect = document.getElementById('weather-select');
+        const windSlider = document.getElementById('wind-strength');
+        const toggleLamps = document.getElementById('toggle-lamps');
+        const toggleMotion = document.getElementById('toggle-motion');
+        const toggleGuide = document.getElementById('toggle-guide');
+        const audioVolume = document.getElementById('audio-volume');
+        const exposure = document.getElementById('exposure');
+        const btnScreenshot = document.getElementById('btn-screenshot');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+
+        btnDrawer.addEventListener('click', () => {
+          const open = drawer.classList.toggle('open');
+          btnDrawer.setAttribute('aria-expanded', String(open));
+          btnDrawer.classList.toggle('active', open);
+        });
+
+        btnReset.addEventListener('click', () => this.transitionToPreset('ref'));
+
+        Object.keys(this.cameraPresets).forEach((k) => {
+          const el = document.getElementById(`cam-${k}`);
+          if (el) el.addEventListener('click', () => this.transitionToPreset(k));
+        });
+
+        document.querySelectorAll('[data-spot]').forEach((btn) => {
+          btn.addEventListener('click', () => this.focusSpot(btn.dataset.spot));
+        });
+
+        weatherSelect.addEventListener('change', (e) => {
+          const key = e.target.value;
+          if (this.weatherSystem) {
+            this.weatherSystem.setPreset(key);
+            this.showToast(`Clima: ${WEATHER_PRESETS[key].label}`);
+          }
+        });
+
+        windSlider.addEventListener('input', (e) => {
+          this.wind.setBaseStrength(parseFloat(e.target.value));
+        });
+
+        toggleLamps.addEventListener('click', () => {
+          if (!this.weatherSystem) return;
+          const cur = this.weatherSystem.manualLampOverride;
+          const next = cur === null ? true : cur === true ? false : null;
+          this.weatherSystem.manualLampOverride = next;
+          toggleLamps.textContent = next === null ? 'Auto' : next ? 'Acesos' : 'Apagados';
+          toggleLamps.classList.toggle('active', next === true);
+        });
+
+        const toggleAudio = async () => {
+          const next = !this.audio.enabled;
+          await this.audio.setEnabled(next);
+          btnAudio.setAttribute('aria-pressed', String(next));
+          btnAudio.classList.toggle('active', next);
+          btnAudio.querySelector('span[aria-hidden="true"]').textContent = next ? '🔊' : '🔇';
+          this.showToast(next ? 'Som espacial ativado' : 'Som silenciado');
+        };
+        btnAudio.addEventListener('click', toggleAudio);
+        this.toggleAudio = toggleAudio;
+
+        const toggleContemplate = (force) => {
+          const on = typeof force === 'boolean' ? force : !document.body.classList.contains('contemplation');
+          document.body.classList.toggle('contemplation', on);
+          btnContemplate.setAttribute('aria-pressed', String(on));
+          btnContemplate.classList.toggle('active', on);
+          if (on) {
+            drawer.classList.remove('open');
+            btnDrawer.setAttribute('aria-expanded', 'false');
+          }
+        };
+        btnContemplate.addEventListener('click', () => toggleContemplate());
+        btnRestoreHud.addEventListener('click', () => toggleContemplate(false));
+        this.toggleContemplate = toggleContemplate;
+
+        qualitySelect.addEventListener('change', (e) => {
+          this.qualityMode = e.target.value;
+          const tier = this.qualityMode === 'auto' ? this.detectInitialTier() : this.qualityMode;
+          this.applyQualityTier(tier);
+        });
+
+        toggleMotion.addEventListener('click', () => {
+          this.motionEnabled = !this.motionEnabled;
+          toggleMotion.textContent = this.motionEnabled ? 'Ativo' : 'Pausado';
+          toggleMotion.setAttribute('aria-pressed', String(this.motionEnabled));
+          toggleMotion.classList.toggle('active', this.motionEnabled);
+          this.showToast(this.motionEnabled ? 'Movimento natural ativo' : 'Movimento pausado');
+        });
+
+        toggleGuide.addEventListener('click', () => {
+          const guide = document.getElementById('frame-guide');
+          const active = guide.classList.toggle('active');
+          toggleGuide.textContent = active ? 'Visível' : 'Oculta';
+          toggleGuide.setAttribute('aria-pressed', String(active));
+          toggleGuide.classList.toggle('active', active);
+        });
+
+        audioVolume.addEventListener('input', (e) => this.audio.setVolume(parseFloat(e.target.value)));
+        exposure.addEventListener('input', (e) => { this.renderer.toneMappingExposure = parseFloat(e.target.value); });
+
+        btnScreenshot.addEventListener('click', () => this.captureScreenshot());
+        btnFullscreen.addEventListener('click', () => {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+          else document.exitFullscreen?.().catch(() => {});
+        });
+
+        // Mobile walk D-pad bindings
+        document.querySelectorAll('[data-walk]').forEach((btn) => {
+          const k = btn.dataset.walk;
+          const setK = (v) => { this.walkKeys[k] = v; };
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setK(true); });
+          btn.addEventListener('pointerup', () => setK(false));
+          btn.addEventListener('pointerleave', () => setK(false));
+          btn.addEventListener('pointercancel', () => setK(false));
+        });
+      }
+
+      bindEvents() {
+        this.onResize = () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          this.camera.aspect = w / h;
+          if (this.activePreset === 'ref') this.camera.fov = this.presetFov('ref');
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h, false);
+        };
+        window.addEventListener('resize', this.onResize);
+
+        this.onVisibility = () => {
+          this.isHidden = document.hidden;
+          if (!document.hidden) this.clock.getDelta();
+        };
+        document.addEventListener('visibilitychange', this.onVisibility);
+
+        const presetOrder = ['ref', 'sit', 'walk', 'canopy', 'macro', 'aerial', 'tour'];
+        this.onKeyDown = (e) => {
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+          const k = e.key.toLowerCase();
+          if (k === 'w' || k === 'arrowup') this.walkKeys.w = true;
+          else if (k === 's' || k === 'arrowdown') this.walkKeys.s = true;
+          else if (k === 'a' || k === 'arrowleft') this.walkKeys.a = true;
+          else if (k === 'd' || k === 'arrowright') this.walkKeys.d = true;
+          else if (k === 'r') this.transitionToPreset('ref');
+          else if (k >= '1' && k <= '7') this.transitionToPreset(presetOrder[parseInt(k, 10) - 1]);
+          else if (k === ' ') { e.preventDefault(); document.getElementById('toggle-motion').click(); }
+          else if (k === 'h') this.toggleContemplate();
+          else if (k === 'm') this.toggleAudio();
+          else if (k === 'l') document.getElementById('toggle-lamps').click();
+          else if (k === 'escape' && document.body.classList.contains('contemplation')) this.toggleContemplate(false);
+        };
+        this.onKeyUp = (e) => {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || k === 'arrowup') this.walkKeys.w = false;
+          else if (k === 's' || k === 'arrowdown') this.walkKeys.s = false;
+          else if (k === 'a' || k === 'arrowleft') this.walkKeys.a = false;
+          else if (k === 'd' || k === 'arrowright') this.walkKeys.d = false;
+        };
+        window.addEventListener('keydown', this.onKeyDown);
+        window.addEventListener('keyup', this.onKeyUp);
+        window.addEventListener('beforeunload', () => this.dispose());
+      }
+
+      updatePerformanceAuto(dt) {
+        if (dt <= 0 || dt > 0.25) return;
+        const fps = 1 / dt;
+        this.fpsSamples.push(fps);
+        if (this.fpsSamples.length > 45) this.fpsSamples.shift();
+
+        const now = performance.now();
+        if (now - this.lastTelemetryUpdate > 500 && this.fpsSamples.length > 4) {
+          this.lastTelemetryUpdate = now;
+          const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+          document.getElementById('m-fps').textContent = Math.round(avg);
+          document.getElementById('m-calls').textContent = this.renderer.info.render.calls;
+          document.getElementById('m-tris').textContent = this.renderer.info.render.triangles.toLocaleString('pt-BR');
+        }
+
+        if (this.qualityMode !== 'auto' || this.fpsSamples.length < 35) return;
+        if (now - this.lastPerfAdjust < 4500) return;
+
+        const avgFps = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+        const order = ['low', 'medium', 'high', 'ultra'];
+        const idx = order.indexOf(this.activeTier);
+        if (avgFps < 28 && idx > 0) {
+          this.lastPerfAdjust = now;
+          this.applyQualityTier(order[idx - 1]);
+        } else if (avgFps > 56 && idx < order.length - 1) {
+          this.lastPerfAdjust = now;
+          this.applyQualityTier(order[idx + 1]);
+        }
+      }
+
+      updateFoliageAndLeaves(dt) {
+        if (!this.motionEnabled) return;
+        const wind = this.wind;
+        const t = this.elapsed;
+        const dummy = this._tmpDummy || (this._tmpDummy = new THREE.Object3D());
+        const speed = wind.currentSpeed;
+
+        // Sway tree canopy clusters
+        for (const f of this.instancedFoliage) {
+          const lim = f.mesh.count;
+          for (let i = 0; i < lim; i++) {
+            const tr = f.baseTransforms[i];
+            const sway = Math.sin(t * (1.2 + speed * 1.4) + tr.phase + tr.pos.x * 0.4) * f.swayAmp * (0.3 + speed * 1.5);
+            dummy.position.set(tr.pos.x + sway * wind.direction.x * 1.5, tr.pos.y, tr.pos.z + sway * wind.direction.z * 1.5);
+            dummy.rotation.set(tr.rot.x + sway * 0.6, tr.rot.y, tr.rot.z + sway * 0.8);
+            dummy.scale.setScalar(tr.scale);
+            dummy.updateMatrix();
+            f.mesh.setMatrixAt(i, dummy.matrix);
+          }
+          f.mesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // Sway grass blades
+        if (this.instancedGrass) {
+          const g = this.instancedGrass;
+          const lim = g.mesh.count;
+          for (let i = 0; i < lim; i++) {
+            const tr = g.baseTransforms[i];
+            const bend = Math.sin(t * (1.8 + speed * 2.2) + tr.phase + tr.pos.x * 0.7) * 0.14 * (0.2 + speed * 1.8);
+            dummy.position.copy(tr.pos);
+            dummy.rotation.set(tr.rot.x + bend * wind.direction.z, tr.rot.y, tr.rot.z - bend * wind.direction.x);
+            dummy.scale.set(tr.scaleX, tr.scaleY, 1);
+            dummy.updateMatrix();
+            g.mesh.setMatrixAt(i, dummy.matrix);
+          }
+          g.mesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // Interactive ground leaves physics
+        if (this.groundLeaves) {
+          const gl = this.groundLeaves;
+          let dirty = false;
+          for (let i = 0; i < gl.mesh.count; i++) {
+            const ld = gl.data[i];
+            if (ld.kickVel.lengthSq() > 0.0001) {
+              ld.pos.addScaledVector(ld.kickVel, dt);
+              ld.kickVel.y -= 1.8 * dt;
+              const gy = getGroundHeight(ld.pos.x, ld.pos.z) + 0.016;
+              if (ld.pos.y <= gy) {
+                ld.pos.y = gy;
+                ld.kickVel.multiplyScalar(0.5);
+                ld.kickVel.y = 0;
+              }
+              ld.rot.z += dt * 3.0;
+              dummy.position.copy(ld.pos);
+              dummy.rotation.copy(ld.rot);
+              dummy.scale.setScalar(ld.scale);
+              dummy.updateMatrix();
+              gl.mesh.setMatrixAt(i, dummy.matrix);
+              dirty = true;
+            }
+          }
+          if (dirty) gl.mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+
+      animate() {
+        if (this.disposed) return;
+        this.rafId = requestAnimationFrame(() => this.animate());
+        if (this.isHidden) return;
+
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        this.elapsed += dt;
+
+        if (this.camAnim) {
+          this.camAnim.t += dt;
+          const p = Math.min(1, this.camAnim.t / this.camAnim.duration);
+          const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          this.camera.position.lerpVectors(this.camAnim.startPos, this.camAnim.endPos, ease);
+          this.controls.target.lerpVectors(this.camAnim.startTarget, this.camAnim.endTarget, ease);
+          this.camera.fov = THREE.MathUtils.lerp(this.camAnim.startFov, this.camAnim.endFov, ease);
+          this.camera.updateProjectionMatrix();
+          if (p >= 1) this.camAnim = null;
+        }
+
+        this.wind.update(dt, this.motionEnabled);
+        this.updateExploration(dt);
+        this.updateFoliageAndLeaves(dt);
+
+        if (this.weatherSystem) this.weatherSystem.update(dt, this.elapsed, this.motionEnabled);
+        if (this.fountainSystem) this.fountainSystem.update(dt, this.elapsed, this.wind);
+        if (this.trafficSystem) this.trafficSystem.update(dt, this.motionEnabled);
+        if (this.wildlifeSystem && this.weatherSystem) {
+          this.wildlifeSystem.update(dt, this.elapsed, this.motionEnabled, this.weatherSystem.getTargetKey());
+        }
+        if (this.audio && this.fountainSystem && this.weatherSystem) {
+          this.audio.updateSpatial(
+            this.wind.currentSpeed,
+            this.camera.position,
+            this.fountainSystem.worldCenter,
+            this.weatherSystem.getTargetKey()
+          );
+        }
+
+        this.controls.update();
+        this.renderer.render(this.scene, this.camera);
+        this.updatePerformanceAuto(dt);
+      }
+
+      dispose() {
+        if (this.disposed) return;
+        this.disposed = true;
+        if (this.rafId) cancelAnimationFrame(this.rafId);
+        window.removeEventListener('resize', this.onResize);
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        window.removeEventListener('keydown', this.onKeyDown);
+        window.removeEventListener('keyup', this.onKeyUp);
+        this.audio.dispose();
+        this.texGen.dispose();
+        if (this.envRT) this.envRT.dispose();
+        for (const g of this.disposables.geometries) g?.dispose?.();
+        for (const m of this.disposables.materials) m?.dispose?.();
+        this.controls?.dispose();
+        this.renderer?.dispose();
+      }
+    }
+
+    window.plazaApp = new PlazaBenchApp();
+  </script>
+</body>
+</html>

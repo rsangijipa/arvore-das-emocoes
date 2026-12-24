@@ -10,6 +10,7 @@ import type { TreeSceneProps } from "@/components/3d/scene/types";
 import { World } from "@/components/3d/scene/World";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
 import { composeQuality, uniformDials } from "@/lib/theme/scene-tokens";
+import { useFocus } from "@/lib/garden/focus";
 import { useGraphicsStore } from "@/store/useGraphicsStore";
 import { useSceneStatus } from "@/store/useSceneStatus";
 
@@ -45,6 +46,8 @@ export default function TreeScene(props: TreeSceneProps) {
   const demote = useGraphicsStore((state) => state.demote);
   const { mode, dials, scale, frameCap, showStats } = settings;
   const automatic = mode === "auto";
+  /** com uma cena completa aberta por cima, o jardim nao gasta a placa */
+  const away = useFocus((state) => state.portal !== null);
 
   const quality = useMemo(
     () => composeQuality(mode === "custom" ? dials : uniformDials(mode === "auto" ? autoProfile : mode)),
@@ -80,7 +83,7 @@ export default function TreeScene(props: TreeSceneProps) {
       shadows={{ type: THREE.PCFSoftShadowMap }}
       camera={{ position: [0, 2.5, 10], fov: 38, near: 0.1, far: 1400 }}
       dpr={dpr}
-      frameloop={frameCap > 0 ? "never" : "always"}
+      frameloop={frameCap > 0 || away ? "never" : "always"}
       gl={{
         // com pos-processamento a suavizacao acontece no alvo HDR
         antialias: !quality.postprocessing,
@@ -96,14 +99,14 @@ export default function TreeScene(props: TreeSceneProps) {
           <AdaptiveQuality
             profile={autoProfile}
             resolution={resolution}
-            paused={props.messageOpen}
+            paused={props.messageOpen || away}
             frameCap={frameCap}
             onResolution={(next) => setEased({ buildKey, resolution: next })}
             onSuggestProfile={demote}
           />
         ) : null}
       </Suspense>
-      {frameCap > 0 ? <FrameLimiter cap={frameCap} /> : null}
+      {frameCap > 0 && !away ? <FrameLimiter cap={frameCap} /> : null}
       {showStats ? <FrameMeter /> : null}
       <ContextGuard
         onLost={onContextLost}

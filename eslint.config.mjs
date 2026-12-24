@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "public/**",
     "build/**",
     "next-env.d.ts",
     // processo principal do Electron: CommonJS, fora do projeto Next

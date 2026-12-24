@@ -1,0 +1,4326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jardim de Orquídeas Tropicais 3D — Estufa Botânica Interativa</title>
+  <meta name="description" content="Jardim de Orquídeas Tropicais — experiência interativa 3D da coleção Cenas 3D no Sangi3D.">
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #07110d;
+      --glass: rgba(11, 24, 19, 0.72);
+      --glass-strong: rgba(10, 22, 17, 0.88);
+      --glass-border: rgba(148, 224, 186, 0.18);
+      --glass-highlight: rgba(210, 250, 228, 0.08);
+      --accent: #52d69b;
+      --accent-warm: #f2b866;
+      --accent-orchid: #e67bd6;
+      --accent-blue: #67b8ff;
+      --text-main: #eef7f2;
+      --text-muted: #9eb9ac;
+      --text-soft: #6f8d7f;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-soft: 0 12px 36px rgba(0, 0, 0, 0.42);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Macro Lens Vignette Overlay */
+    #macro-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(4, 10, 8, 0.58) 100%);
+      z-index: 5;
+    }
+    #macro-vignette.active {
+      opacity: 1;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 40%, #10271e 0%, #060f0b 100%);
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(82, 214, 155, 0.16);
+      border-top-color: var(--accent);
+      border-right-color: var(--accent-orchid);
+      animation: spin 1.1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+    }
+    .loader-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Top Header Bar */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-soft);
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-orchid));
+      box-shadow: 0 0 12px rgba(82, 214, 155, 0.7);
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-size: 0.88rem;
+      font-weight: 650;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+    .brand-text span {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* Mode Switcher */
+    .mode-switcher {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-soft);
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .mode-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .mode-btn.active {
+      color: #06140e;
+      background: linear-gradient(135deg, var(--accent), #7beab5);
+      box-shadow: 0 2px 12px rgba(82, 214, 155, 0.35);
+    }
+
+    /* Quick Actions (Right) */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: var(--shadow-soft);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      border-color: rgba(82, 214, 155, 0.45);
+      background: rgba(18, 38, 30, 0.85);
+    }
+    .icon-btn.active {
+      border-color: var(--accent);
+      background: rgba(82, 214, 155, 0.2);
+      color: #a9f5d0;
+    }
+    .icon-btn.water-active {
+      border-color: var(--accent-blue);
+      background: rgba(103, 184, 255, 0.22);
+      color: #c2e3ff;
+    }
+
+    /* Left Telemetry / Climate Pill */
+    .telemetry-bar {
+      position: fixed;
+      top: 68px;
+      left: 14px;
+      z-index: 18;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .tele-chip {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .tele-chip strong {
+      color: var(--text-main);
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .vitality-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Side Control Panel */
+    .side-panel {
+      position: fixed;
+      top: 68px;
+      right: 14px;
+      bottom: 84px;
+      width: 312px;
+      max-width: calc(100vw - 28px);
+      z-index: 19;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .side-panel.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(148, 224, 186, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-title {
+      font-size: 0.84rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+    }
+    .panel-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .panel-close:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(82, 214, 155, 0.3) transparent;
+    }
+
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Sliders */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    .control-head strong {
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #07140e;
+      box-shadow: 0 0 10px rgba(82, 214, 155, 0.5);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Action Buttons Grid */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .action-btn {
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .action-btn:hover {
+      background: rgba(82, 214, 155, 0.14);
+      border-color: rgba(82, 214, 155, 0.4);
+    }
+    .action-btn.primary {
+      background: linear-gradient(135deg, rgba(82, 214, 155, 0.25), rgba(103, 184, 255, 0.2));
+      border-color: rgba(82, 214, 155, 0.5);
+    }
+    .action-btn.active {
+      background: rgba(82, 214, 155, 0.28);
+      border-color: var(--accent);
+      color: #c2ffe1;
+    }
+    .action-btn.full {
+      grid-column: span 2;
+    }
+
+    /* Preset Pills */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .preset-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .preset-pill:hover, .preset-pill.active {
+      color: var(--text-main);
+      border-color: var(--accent-warm);
+      background: rgba(242, 184, 102, 0.16);
+    }
+
+    /* Species List Cards */
+    .species-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .species-item {
+      padding: 9px 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.2s ease;
+      text-align: left;
+      color: var(--text-main);
+      font-family: inherit;
+    }
+    .species-item:hover {
+      background: rgba(82, 214, 155, 0.1);
+      border-color: rgba(82, 214, 155, 0.35);
+    }
+    .species-item.active {
+      background: rgba(230, 123, 214, 0.16);
+      border-color: var(--accent-orchid);
+    }
+    .species-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.25);
+    }
+    .species-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .species-meta strong {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .species-meta span {
+      display: block;
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    /* Macro Botanical Inspector Card (Bottom-Left) */
+    .inspector-card {
+      position: fixed;
+      left: 14px;
+      bottom: 84px;
+      width: 318px;
+      max-width: calc(100vw - 28px);
+      z-index: 19;
+      background: var(--glass-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(230, 123, 214, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+    .inspector-card.hidden {
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .inspector-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .inspector-badge {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-orchid);
+      font-weight: 700;
+    }
+    .inspector-name {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .inspector-sci {
+      font-size: 0.75rem;
+      font-style: italic;
+      color: var(--text-muted);
+    }
+    .inspector-desc {
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #cfe3d8;
+    }
+    .anatomy-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .anatomy-tag {
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(82, 214, 155, 0.12);
+      border: 1px solid rgba(82, 214, 155, 0.25);
+      color: #b7f5d5;
+    }
+
+    /* Bottom Dock (Camera & Quick Controls) */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-soft);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .bottom-dock::-webkit-scrollbar { display: none; }
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .dock-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .dock-btn.active {
+      color: #06140e;
+      background: var(--accent);
+    }
+    .dock-btn.macro-active {
+      color: #1c0519;
+      background: linear-gradient(135deg, #f39ce6, #c684ff);
+    }
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* Contemplation Mode Floating Exit Pill */
+    #contemplate-pill {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(30px);
+      z-index: 25;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(8, 19, 14, 0.62);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 224, 186, 0.22);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 550;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.45s ease;
+    }
+    #contemplate-pill.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    #contemplate-pill button {
+      border: none;
+      background: rgba(82, 214, 155, 0.22);
+      color: #b7f5d5;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 40;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(12, 30, 22, 0.92);
+      border: 1px solid rgba(82, 214, 155, 0.4);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 550;
+      box-shadow: var(--shadow-soft);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Contemplation HUD Hiding */
+    body.mode-contemplation .top-bar,
+    body.mode-contemplation .telemetry-bar,
+    body.mode-contemplation .side-panel,
+    body.mode-contemplation .bottom-dock,
+    body.mode-contemplation .inspector-card {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Responsive Mobile Adjustments */
+    @media (max-width: 820px) {
+      .brand-text span { display: none; }
+      .brand-text h1 { font-size: 0.8rem; }
+      .brand-pill { padding: 7px 11px; }
+      .mode-btn { padding: 6px 10px; font-size: 0.73rem; }
+      .icon-btn span.btn-lbl { display: none; }
+      .side-panel {
+        top: auto;
+        right: 10px;
+        left: 10px;
+        bottom: 72px;
+        width: auto;
+        max-height: 52vh;
+      }
+      .side-panel.collapsed {
+        transform: translateY(calc(100% + 24px));
+      }
+      .inspector-card {
+        left: 10px;
+        right: 10px;
+        bottom: 72px;
+        width: auto;
+      }
+      .telemetry-bar {
+        top: 62px;
+        left: 10px;
+        right: 10px;
+      }
+      .tele-chip {
+        padding: 4px 9px;
+        font-size: 0.69rem;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .top-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .mode-switcher {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mode-btn {
+        flex: 1;
+        justify-content: center;
+      }
+      .telemetry-bar {
+        top: 106px;
+      }
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-title">Jardim de Orquídeas Tropicais 3D</div>
+    <div class="loader-sub">Esculpindo pétalas PBR, musgos, raízes aéreas e iluminação da estufa...</div>
+  </div>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container" aria-label="Ambiente 3D interativo de estufa de orquídeas tropicais"></div>
+  <div id="macro-vignette"></div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="brand-pill">
+      <div class="brand-dot"></div>
+      <div class="brand-text">
+        <h1>Estufa de Orquídeas 3D</h1>
+        <span>Conservatório Tropical PBR</span>
+      </div>
+    </div>
+
+    <nav class="mode-switcher" aria-label="Modos da experiência">
+      <button class="mode-btn active" id="btn-mode-explore" data-mode="explore">🌿 Exploração</button>
+      <button class="mode-btn" id="btn-mode-cultivate" data-mode="cultivate">💧 Cultivo</button>
+      <button class="mode-btn" id="btn-mode-contemplate" data-mode="contemplate">✨ Contemplação</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-audio" title="Ativar/Silenciar sons tropicais">🔇 <span class="btn-lbl">Som</span></button>
+      <button class="icon-btn" id="btn-irrigate-top" title="Acionar nebulização (I)">💦 <span class="btn-lbl">Irrigar</span></button>
+      <button class="icon-btn active" id="btn-toggle-panel" title="Abrir/Recolher painel">🎛️ <span class="btn-lbl">Painel</span></button>
+    </div>
+  </header>
+
+  <!-- Live Microclimate Telemetry -->
+  <div class="telemetry-bar" aria-label="Telemetria do microclima">
+    <div class="tele-chip">🌡️ <strong id="tele-temp">25°C</strong></div>
+    <div class="tele-chip">💧 <strong id="tele-hum">78%</strong></div>
+    <div class="tele-chip">☀️ <strong id="tele-light">72%</strong></div>
+    <div class="tele-chip">🕒 <strong id="tele-time">09:30</strong></div>
+    <div class="tele-chip"><span class="vitality-dot" id="tele-vit-dot"></span> Vitalidade <strong id="tele-vit">94%</strong></div>
+  </div>
+
+  <!-- Side Control Panel -->
+  <aside class="side-panel" id="side-panel" aria-label="Controles da estufa">
+    <div class="panel-header">
+      <div class="panel-title" id="panel-title">Exploração & Espécies</div>
+      <button class="panel-close" id="btn-close-panel" title="Recolher painel">✕</button>
+    </div>
+
+    <div class="panel-scroll">
+      <!-- Species & Macro Selection -->
+      <div class="section-block" id="sec-species">
+        <div class="section-label">
+          <span>Espécies de Orquídeas (Câmera Macro)</span>
+          <span>5 táxons</span>
+        </div>
+        <div class="species-list" id="species-list"></div>
+      </div>
+
+      <!-- Irrigation & Growth -->
+      <div class="section-block" id="sec-cultivation">
+        <div class="section-label">
+          <span>Cultivo & Florescimento</span>
+          <span id="bloom-stage-label">Floração Plena</span>
+        </div>
+        <div class="btn-grid">
+          <button class="action-btn primary" id="btn-mist-toggle">💦 Nebulizar</button>
+          <button class="action-btn" id="btn-fertilize">🌱 Adubar Substrato</button>
+          <button class="action-btn full" id="btn-timelapse">⏩ Florescimento Acelerado</button>
+        </div>
+        <div class="control-row">
+          <div class="control-head">
+            <span>Estágio de Crescimento & Floração</span>
+            <strong id="val-growth">88%</strong>
+          </div>
+          <input type="range" id="slider-growth" min="0" max="100" value="88" />
+        </div>
+      </div>
+
+      <!-- Microclimate Controls -->
+      <div class="section-block" id="sec-climate">
+        <div class="section-label">
+          <span>Microclima da Estufa</span>
+        </div>
+        <div class="preset-row">
+          <button class="preset-pill active" data-preset="amazon">Manhã Amazônica</button>
+          <button class="preset-pill" data-preset="mist">Neblina Serrana</button>
+          <button class="preset-pill" data-preset="golden">Hora Dourada</button>
+          <button class="preset-pill" data-preset="night">Noite Úmida</button>
+        </div>
+        <div class="control-row">
+          <div class="control-head">
+            <span>Temperatura</span>
+            <strong id="val-temp">25°C</strong>
+          </div>
+          <input type="range" id="slider-temp" min="14" max="36" value="25" />
+        </div>
+        <div class="control-row">
+          <div class="control-head">
+            <span>Umidade & Orvalho</span>
+            <strong id="val-hum">78%</strong>
+          </div>
+          <input type="range" id="slider-hum" min="30" max="98" value="78" />
+        </div>
+        <div class="control-row">
+          <div class="control-head">
+            <span>Luminosidade / Sombrite</span>
+            <strong id="val-light">72%</strong>
+          </div>
+          <input type="range" id="slider-light" min="15" max="100" value="72" />
+        </div>
+      </div>
+
+      <!-- Dynamic Lighting Cycle -->
+      <div class="section-block" id="sec-lighting">
+        <div class="section-label">
+          <span>Ciclo Dinâmico de Luz</span>
+          <button class="preset-pill" id="btn-cycle-toggle">▶ Auto-Ciclo</button>
+        </div>
+        <div class="control-row">
+          <div class="control-head">
+            <span>Horário Solar</span>
+            <strong id="val-hour">09:30</strong>
+          </div>
+          <input type="range" id="slider-hour" min="0" max="24" step="0.1" value="9.5" />
+        </div>
+      </div>
+
+      <!-- Performance Quality Profile -->
+      <div class="section-block">
+        <div class="section-label">
+          <span>Qualidade Gráfica</span>
+          <span id="fps-readout">60 FPS</span>
+        </div>
+        <div class="preset-row">
+          <button class="preset-pill" data-quality="high">Cinema</button>
+          <button class="preset-pill active" data-quality="balanced">Equilibrada</button>
+          <button class="preset-pill" data-quality="eco">Leve (Mobile)</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Macro Botanical Inspector Card -->
+  <section class="inspector-card hidden" id="inspector-card" aria-label="Ficha botânica macro">
+    <div class="inspector-top">
+      <div>
+        <div class="inspector-badge">🔬 Observação Macro • Anatomia Floral</div>
+        <div class="inspector-name" id="insp-name">Orquídea-Borboleta</div>
+        <div class="inspector-sci" id="insp-sci">Phalaenopsis amabilis</div>
+      </div>
+      <button class="panel-close" id="btn-close-inspector" title="Sair do modo macro">✕</button>
+    </div>
+    <p class="inspector-desc" id="insp-desc"></p>
+    <div class="anatomy-tags" id="insp-tags"></div>
+    <div class="btn-grid">
+      <button class="action-btn" id="btn-insp-water">💧 Borrifar Flor</button>
+      <button class="action-btn" id="btn-insp-overview">🌿 Voltar à Estufa</button>
+    </div>
+  </section>
+
+  <!-- Bottom Camera Dock -->
+  <nav class="bottom-dock" aria-label="Câmeras e vistas">
+    <button class="dock-btn active" data-cam="overview">🏛️ Visão Geral</button>
+    <button class="dock-btn" data-cam="trunk">🪵 Tronco Central</button>
+    <button class="dock-btn" data-cam="bench">🪴 Bancada</button>
+    <button class="dock-btn" data-cam="vanda">🧺 Raízes Aéreas</button>
+    <div class="dock-sep"></div>
+    <button class="dock-btn" id="btn-macro-cycle">🔬 Câmera Macro</button>
+    <button class="dock-btn" id="btn-auto-orbit">🔄 Órbita</button>
+  </nav>
+
+  <!-- Contemplation Mode Exit Pill -->
+  <div id="contemplate-pill">
+    <span>Modo Contemplação — Respire a calma da estufa tropical</span>
+    <button id="btn-exit-contemplate">Mostrar Controles</button>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. STATE & BOTANICAL SPECIES CATALOG
+    // =========================================================================
+    const SPECIES_DATA = [
+      {
+        id: 'phalaenopsis',
+        name: 'Orquídea-Borboleta',
+        scientific: 'Phalaenopsis amabilis',
+        color: '#f7eef5',
+        accent: '#d9489b',
+        lipColor: '#f5b841',
+        desc: 'Pétalas aveludadas brancas com suave rubor rosado, sépalas simétricas, labelo trilobado dourado com cirros delicados e coluna central protegida por antera cerosa.',
+        anatomy: ['Sépala Dorsal', 'Pétalas Aladas', 'Labelo Trilobado', 'Coluna / Antera', 'Raízes Velame'],
+        position: new THREE.Vector3(-1.35, 1.38, 0.35),
+        macroOffset: new THREE.Vector3(0.46, 0.22, 0.72),
+        macroLookOffset: new THREE.Vector3(0.05, 0.42, 0.08)
+      },
+      {
+        id: 'cattleya',
+        name: 'Rainha das Orquídeas',
+        scientific: 'Cattleya labiata',
+        color: '#cf5ec8',
+        accent: '#6f0f5c',
+        lipColor: '#f7c948',
+        desc: 'Nativa do Brasil, exibe grandes flores perfumadas de magenta real com labelo tubular plissado em veludo carmesim e garganta dourada com nervuras guias de néctar.',
+        anatomy: ['Labelo Plissado', 'Garganta Dourada', 'Pseudobulbos', 'Casca de Pinus', 'Orvalho'],
+        position: new THREE.Vector3(0.18, 1.85, -0.35),
+        macroOffset: new THREE.Vector3(-0.35, 0.25, 0.78),
+        macroLookOffset: new THREE.Vector3(0.0, 0.34, 0.14)
+      },
+      {
+        id: 'paphiopedilum',
+        name: 'Sapatinho-de-Vênus',
+        scientific: 'Paphiopedilum callosum',
+        color: '#8f2247',
+        accent: '#59a653',
+        lipColor: '#691936',
+        desc: 'Orquídea terrestre de folhagem marmorizada; possui sépala dorsal estriada em bordô e esmeralda, pétalas laterais pontilhadas e labelo em formato de bolsa (sapatinho) brilhante.',
+        anatomy: ['Bolsa / Labelo', 'Sépala Estriada', 'Folhas Marmorizadas', 'Substrato Úmido'],
+        position: new THREE.Vector3(1.55, 1.15, 0.55),
+        macroOffset: new THREE.Vector3(-0.48, 0.28, 0.62),
+        macroLookOffset: new THREE.Vector3(0.0, 0.36, 0.0)
+      },
+      {
+        id: 'vanda',
+        name: 'Vanda Azul Suspensa',
+        scientific: 'Vanda coerulea',
+        color: '#5b7cff',
+        accent: '#28368f',
+        lipColor: '#1f2366',
+        desc: 'Cultivada em cesta vazada de madeira sem substrato, projeta longas raízes aéreas revestidas de velame prateado que ficam verde-esmeralda instantaneamente após a irrigação.',
+        anatomy: ['Raízes Aéreas', 'Velame Higroscópico', 'Pétalas Tesseladas', 'Cesta Vazada'],
+        position: new THREE.Vector3(-0.35, 2.52, 0.85),
+        macroOffset: new THREE.Vector3(0.55, -0.05, 0.76),
+        macroLookOffset: new THREE.Vector3(0.05, -0.06, 0.0)
+      },
+      {
+        id: 'oncidium',
+        name: 'Chuva-de-Ouro',
+        scientific: 'Oncidium sphacelatum',
+        color: '#ffcf2e',
+        accent: '#8c3c0e',
+        lipColor: '#ffb700',
+        desc: 'Haste arqueada e ramificada carregada de dezenas de flores douradas com manchas castanho-tigradas e labelo amplo em saia dançante que vibra à menor brisa da estufa.',
+        anatomy: ['Panícula Arqueada', 'Labelo Dançante', 'Manchas Tigradas', 'Esfagno & Musgo'],
+        position: new THREE.Vector3(1.25, 1.72, -1.05),
+        macroOffset: new THREE.Vector3(-0.44, 0.22, 0.76),
+        macroLookOffset: new THREE.Vector3(-0.08, 0.28, 0.12)
+      }
+    ];
+
+    const CAMERA_PRESETS = {
+      overview: { pos: new THREE.Vector3(0.3, 2.55, 5.45), target: new THREE.Vector3(0.0, 1.42, -0.15), fov: 46 },
+      trunk: { pos: new THREE.Vector3(-1.35, 2.15, 2.45), target: new THREE.Vector3(0.08, 1.55, -0.25), fov: 44 },
+      bench: { pos: new THREE.Vector3(2.95, 1.88, 2.15), target: new THREE.Vector3(1.38, 1.18, 0.25), fov: 44 },
+      vanda: { pos: new THREE.Vector3(0.95, 2.05, 2.55), target: new THREE.Vector3(-0.35, 2.0, 0.82), fov: 42 }
+    };
+
+    const state = {
+      mode: 'explore', // explore | cultivate | contemplate
+      temperature: 25,
+      humidity: 78,
+      luminosity: 72,
+      hour: 9.5,
+      autoCycle: false,
+      irrigating: false,
+      hydration: 0.78,
+      growth: 0.88,
+      timelapse: false,
+      macroActive: false,
+      selectedSpeciesId: null,
+      autoOrbit: false,
+      audioEnabled: false,
+      quality: 'balanced',
+      panelOpen: window.innerWidth > 820
+    };
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR TEXTURE GENERATORS (CANVAS -> THREE.CanvasTexture)
+    // =========================================================================
+    function createCanvasTex(size, drawFn, repeatX, repeatY, isColor) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      if (repeatX && repeatY) tex.repeat.set(repeatX, repeatY);
+      if (isColor) tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // ---------------------------------------------------------------
+    // Seeded tileable value-noise / fBm toolkit
+    // ---------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function smoothCurve(t) { return t * t * (3 - 2 * t); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+    function hash2(x, y) {
+      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    function tileableNoise(size, cellsX, cellsY, rand) {
+      const grid = new Float32Array(cellsX * cellsY);
+      for (let i = 0; i < grid.length; i++) grid[i] = rand();
+      const out = new Float32Array(size * size);
+      const sx = cellsX / size, sy = cellsY / size;
+      for (let y = 0; y < size; y++) {
+        const fy = y * sy, y0 = Math.floor(fy), ty = smoothCurve(fy - y0);
+        const ya = y0 % cellsY, yb = (ya + 1) % cellsY;
+        for (let x = 0; x < size; x++) {
+          const fx = x * sx, x0 = Math.floor(fx), tx = smoothCurve(fx - x0);
+          const xa = x0 % cellsX, xb = (xa + 1) % cellsX;
+          const v00 = grid[ya * cellsX + xa], v10 = grid[ya * cellsX + xb];
+          const v01 = grid[yb * cellsX + xa], v11 = grid[yb * cellsX + xb];
+          out[y * size + x] = (v00 + (v10 - v00) * tx) * (1 - ty) + (v01 + (v11 - v01) * tx) * ty;
+        }
+      }
+      return out;
+    }
+
+    function fbm(size, cellsX, cellsY, octaves, seed, gain) {
+      gain = gain === undefined ? 0.5 : gain;
+      const rand = mulberry32(seed);
+      const out = new Float32Array(size * size);
+      let amp = 1, norm = 0, cx = cellsX, cy = cellsY;
+      for (let o = 0; o < octaves; o++) {
+        const n = tileableNoise(size, Math.max(1, Math.round(cx)), Math.max(1, Math.round(cy)), rand);
+        for (let i = 0; i < out.length; i++) out[i] += n[i] * amp;
+        norm += amp; amp *= gain; cx *= 2; cy *= 2;
+      }
+      for (let i = 0; i < out.length; i++) out[i] /= norm;
+      return out;
+    }
+
+    function makeDataTexture(size, writer, repeatX, repeatY, isColor) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      writer(img.data, size);
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      if (repeatX) tex.repeat.set(repeatX, repeatY || repeatX);
+      if (isColor) tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function normalTextureFromHeight(height, size, strength) {
+      const data = new Uint8ClampedArray(size * size * 4);
+      const at = (x, y) => height[((((y % size) + size) % size) * size) + ((((x % size) + size) % size))];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+          const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+          let nx = -dx, ny = -dy, nz = 1;
+          const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          nx /= len; ny /= len; nz /= len;
+          const i = (y * size + x) * 4;
+          data[i] = (nx * 0.5 + 0.5) * 255;
+          data[i + 1] = (ny * 0.5 + 0.5) * 255;
+          data[i + 2] = (nz * 0.5 + 0.5) * 255;
+          data[i + 3] = 255;
+        }
+      }
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.putImageData(new ImageData(data, size, size), 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function grayTextureFromValues(values, size, lo, hi) {
+      return makeDataTexture(size, (data) => {
+        for (let i = 0; i < values.length; i++) {
+          const v = Math.round(lerp(lo, hi, clamp01(values[i])) * 255);
+          data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255;
+        }
+      }, 1, 1, false);
+    }
+
+    const textures = {};
+
+    function buildProceduralTextures() {
+      // ---------------- Bark ----------------
+      const S = 512;
+      const barkFissure = fbm(S, 3, 12, 4, 11, 0.55);
+      const barkGrain = fbm(S, 34, 8, 4, 12, 0.5);
+      const barkPatch = fbm(S, 3, 3, 3, 13, 0.55);
+      const barkHeight = new Float32Array(S * S);
+      for (let i = 0; i < barkHeight.length; i++) barkHeight[i] = barkFissure[i] * 0.66 + barkGrain[i] * 0.34;
+      textures.barkColor = makeDataTexture(S, (data) => {
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const i = y * S + x;
+            const fis = barkFissure[i], gr = barkGrain[i], pa = barkPatch[i];
+            let r = 84 + gr * 46 - fis * 44;
+            let g = 62 + gr * 34 - fis * 32;
+            let b = 46 + gr * 22 - fis * 22;
+            const mossAmt = clamp01((pa - 0.62) * 3.4);
+            r = lerp(r, 54 + gr * 28, mossAmt);
+            g = lerp(g, 88 + gr * 38, mossAmt);
+            b = lerp(b, 46 + gr * 20, mossAmt);
+            const speck = hash2(x * 1.7, y * 2.3);
+            if (speck > 0.985) { r += 26; g += 22; b += 14; }
+            const o = i * 4;
+            data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+          }
+        }
+      }, 2, 4, true);
+      textures.barkNormal = normalTextureFromHeight(barkHeight, S, 2.6);
+      textures.barkRough = grayTextureFromValues(barkHeight, S, 0.96, 0.70);
+
+      // ---------------- Moss ----------------
+      const M = 512;
+      const mossClump = fbm(M, 7, 7, 4, 21, 0.55);
+      const mossFine = fbm(M, 44, 44, 3, 22, 0.5);
+      const mossPatch = fbm(M, 3, 3, 3, 23, 0.5);
+      const mossHeight = new Float32Array(M * M);
+      for (let i = 0; i < mossHeight.length; i++) mossHeight[i] = mossFine[i] * 0.62 + mossClump[i] * 0.38;
+      textures.mossColor = makeDataTexture(M, (data) => {
+        for (let i = 0; i < M * M; i++) {
+          const fine = mossFine[i], clump = mossClump[i], pa = mossPatch[i];
+          const shade = 0.22 + clump * 0.42 + fine * 0.3;
+          let r = 14 + shade * 46;
+          let g = 34 + shade * 82;
+          let b = 16 + shade * 34;
+          const yellow = clamp01((pa - 0.58) * 2.6) * 0.4;
+          r = lerp(r, 86 + fine * 46, yellow);
+          g = lerp(g, 104 + fine * 44, yellow);
+          b = lerp(b, 36 + fine * 18, yellow);
+          const o = i * 4;
+          data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+        }
+      }, 3, 3, true);
+      textures.mossNormal = normalTextureFromHeight(mossHeight, M, 3.4);
+      textures.mossRough = grayTextureFromValues(mossHeight, M, 1.0, 0.76);
+
+      // ---------------- Stone floor ----------------
+      const F = 512;
+      const floorStain = fbm(F, 5, 5, 4, 31, 0.55);
+      const floorDirt = fbm(F, 26, 26, 3, 32, 0.5);
+      const tileCols = 6, tileRows = 6, tileSize = F / tileCols;
+      const floorHeight = new Float32Array(F * F);
+      textures.stoneColor = makeDataTexture(F, (data) => {
+        for (let y = 0; y < F; y++) {
+          const row = Math.floor(y / tileSize);
+          const ty = (y % tileSize) / tileSize;
+          for (let x = 0; x < F; x++) {
+            const tx0 = x / tileSize - (row % 2) * 0.5;
+            const col = Math.floor(tx0);
+            const tx = tx0 - col;
+            const edgePx = Math.min(Math.min(tx, 1 - tx) * tileSize, Math.min(ty, 1 - ty) * tileSize);
+            const grout = clamp01(edgePx / 5);
+            const tone = hash2(col + 11, row + 7);
+            const i = y * F + x;
+            const st = floorStain[i], dt = floorDirt[i];
+            const base = 58 + tone * 38 + st * 24 - dt * 20;
+            let r = base * 1.02, g = base * 1.07, b = base * 0.95;
+            const mossGrout = (1 - grout) * clamp01(0.45 + st * 0.8);
+            r = lerp(r, 46 + dt * 26, mossGrout);
+            g = lerp(g, 70 + dt * 34, mossGrout);
+            b = lerp(b, 42 + dt * 20, mossGrout);
+            const speck = hash2(x * 2.9, y * 1.3);
+            if (speck > 0.97) { r += 26; g += 26; b += 22; }
+            else if (speck < 0.02) { r -= 20; g -= 18; b -= 16; }
+            const o = i * 4;
+            data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+            floorHeight[i] = grout * 0.72 + dt * 0.28;
+          }
+        }
+      }, 4, 5, true);
+      textures.stoneNormal = normalTextureFromHeight(floorHeight, F, 3.6);
+      textures.stoneRough = grayTextureFromValues(floorHeight, F, 0.98, 0.72);
+
+      // ---------------- Wood ----------------
+      const W = 512;
+      const woodGrain = fbm(W, 3, 64, 4, 41, 0.5);
+      const woodWide = fbm(W, 2, 8, 3, 42, 0.55);
+      const woodHeight = new Float32Array(W * W);
+      textures.woodColor = makeDataTexture(W, (data) => {
+        for (let y = 0; y < W; y++) {
+          for (let x = 0; x < W; x++) {
+            const i = y * W + x;
+            const gr = woodGrain[i], wd = woodWide[i];
+            const ring = Math.abs(Math.sin((y / W) * Math.PI * 24 + wd * 3.4));
+            let r = 124 + gr * 44 - ring * 28;
+            let g = 88 + gr * 32 - ring * 20;
+            let b = 56 + gr * 20 - ring * 12;
+            const knot = hash2(Math.floor(x / 48), Math.floor(y / 48));
+            if (knot > 0.93) {
+              const kx = (x % 48) / 48 - 0.5, ky = (y % 48) / 48 - 0.5;
+              const kd = Math.sqrt(kx * kx + ky * ky);
+              if (kd < 0.28) {
+                const shade = 1 - kd / 0.28;
+                r = lerp(r, 74, shade * 0.85);
+                g = lerp(g, 48, shade * 0.85);
+                b = lerp(b, 28, shade * 0.85);
+              }
+            }
+            const o = i * 4;
+            data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+            woodHeight[i] = gr * 0.45 + ring * 0.35 + wd * 0.2;
+          }
+        }
+      }, 2, 2, true);
+      textures.woodNormal = normalTextureFromHeight(woodHeight, W, 2.2);
+      textures.woodRough = grayTextureFromValues(woodHeight, W, 0.92, 0.6);
+
+      // ---------------- Terracotta ----------------
+      const T = 256;
+      const terraGrain = fbm(T, 4, 40, 3, 51, 0.5);
+      const terraBlotch = fbm(T, 3, 3, 3, 52, 0.55);
+      const terraHeight = new Float32Array(T * T);
+      for (let i = 0; i < terraHeight.length; i++) terraHeight[i] = terraGrain[i] * 0.6 + terraBlotch[i] * 0.4;
+      textures.terraColor = makeDataTexture(T, (data) => {
+        for (let i = 0; i < T * T; i++) {
+          const gr = terraGrain[i], bl = terraBlotch[i];
+          const o = i * 4;
+          data[o] = 182 + gr * 28 - bl * 38;
+          data[o + 1] = 100 + gr * 22 - bl * 28;
+          data[o + 2] = 70 + gr * 16 - bl * 18;
+          data[o + 3] = 255;
+        }
+      }, 1, 1, true);
+      textures.terraNormal = normalTextureFromHeight(terraHeight, T, 1.8);
+      textures.terraRough = grayTextureFromValues(terraHeight, T, 0.9, 0.62);
+
+      // ---------------- Leaves ----------------
+      const L = 256;
+      const leafMottle = fbm(L, 8, 8, 4, 61, 0.55);
+      const leafGrain = fbm(L, 30, 30, 2, 62, 0.5);
+      const leafHeight = new Float32Array(L * L);
+      textures.leafColor = makeDataTexture(L, (data) => {
+        for (let y = 0; y < L; y++) {
+          for (let x = 0; x < L; x++) {
+            const i = y * L + x;
+            const mo = leafMottle[i], gr = leafGrain[i];
+            const mid = Math.abs(x / L - 0.5);
+            const rib = clamp01(1 - mid * 30);
+            const veinPhase = Math.abs(((y / L) * 12 + mid * 5.2) % 1 - 0.5);
+            const vein = clamp01(1 - veinPhase * 16) * 0.55;
+            const o = i * 4;
+            data[o] = 22 + mo * 24 + gr * 10 + (rib + vein) * 20;
+            data[o + 1] = 58 + mo * 44 + gr * 16 + (rib + vein) * 30;
+            data[o + 2] = 26 + mo * 18 + gr * 6 + (rib + vein) * 10;
+            data[o + 3] = 255;
+            leafHeight[i] = rib * 0.68 + vein * 0.32 + gr * 0.14;
+          }
+        }
+      }, 1, 1, true);
+      textures.leafNormal = normalTextureFromHeight(leafHeight, L, 2.0);
+      textures.leafRough = grayTextureFromValues(leafMottle, L, 0.54, 0.22);
+
+      // ---------------- Mottled Paphiopedilum leaf ----------------
+      const ML = 256;
+      const marble = fbm(ML, 6, 6, 4, 71, 0.55);
+      const marbleFine = fbm(ML, 26, 26, 2, 72, 0.5);
+      textures.mottledLeaf = makeDataTexture(ML, (data) => {
+        for (let y = 0; y < ML; y++) {
+          for (let x = 0; x < ML; x++) {
+            const i = y * ML + x;
+            const ma = marble[i], fi = marbleFine[i];
+            const blot = clamp01((ma - 0.46) * 2.8);
+            const o = i * 4;
+            data[o] = lerp(26 + fi * 16, 132 + fi * 46, blot);
+            data[o + 1] = lerp(62 + fi * 24, 178 + fi * 44, blot);
+            data[o + 2] = lerp(34 + fi * 12, 118 + fi * 30, blot);
+            data[o + 3] = 255;
+          }
+        }
+      }, 1, 2, true);
+      textures.mottledLeafNormal = normalTextureFromHeight(marble, ML, 1.5);
+      textures.mottledLeafRough = grayTextureFromValues(marble, ML, 0.5, 0.24);
+
+      // ---------------- Petal sets (map + normal + roughness) ----------------
+      function buildPetalSet(cfg) {
+        const P = 256;
+        const grain = fbm(P, 22, 22, 3, cfg.seed, 0.5);
+        const broad = fbm(P, 4, 4, 3, cfg.seed + 7, 0.55);
+        const height = new Float32Array(P * P);
+        const map = makeDataTexture(P, (data) => {
+          for (let y = 0; y < P; y++) {
+            for (let x = 0; x < P; x++) {
+              const i = y * P + x;
+              const gx = grain[i], bl = broad[i];
+              const u = x / P, v = y / P;
+              const t = clamp01(bl * 0.82 + gx * 0.18);
+              let r = lerp(cfg.base[0], cfg.tip[0], t);
+              let g = lerp(cfg.base[1], cfg.tip[1], t);
+              let b = lerp(cfg.base[2], cfg.tip[2], t);
+              const ang = Math.abs(u - 0.5);
+              const vein = Math.abs(((v * cfg.veins + ang * 2.4) % 1) - 0.5);
+              const vm = clamp01(1 - vein * 16) * cfg.veinAlpha;
+              r = lerp(r, cfg.veinColor[0], vm);
+              g = lerp(g, cfg.veinColor[1], vm);
+              b = lerp(b, cfg.veinColor[2], vm);
+              if (cfg.spots) {
+                const sp = hash2(Math.floor(x / 9), Math.floor(y / 7));
+                if (sp > 0.72 && v > 0.32) {
+                  r = lerp(r, cfg.spotColor[0], 0.85);
+                  g = lerp(g, cfg.spotColor[1], 0.85);
+                  b = lerp(b, cfg.spotColor[2], 0.85);
+                }
+              }
+              if (cfg.tessellate) {
+                const grid = (x % 22 < 2 || y % 22 < 2) ? 0.4 : 0;
+                r = lerp(r, cfg.veinColor[0], grid);
+                g = lerp(g, cfg.veinColor[1], grid);
+                b = lerp(b, cfg.veinColor[2], grid);
+              }
+              const o = i * 4;
+              data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+              height[i] = vm * 0.5 + gx * 0.28 + bl * 0.22;
+            }
+          }
+        }, 1, 1, true);
+        return {
+          map: map,
+          normalMap: normalTextureFromHeight(height, P, 1.9),
+          roughnessMap: grayTextureFromValues(height, P, 0.64, 0.3)
+        };
+      }
+
+      const petalSets = {
+        phal: buildPetalSet({ seed: 101, base: [246, 226, 240], tip: [255, 252, 255], veinColor: [226, 138, 198], veinAlpha: 0.32, veins: 6 }),
+        cattleya: buildPetalSet({ seed: 111, base: [138, 30, 118], tip: [242, 166, 236], veinColor: [255, 226, 250], veinAlpha: 0.5, veins: 7 }),
+        paphio: buildPetalSet({ seed: 121, base: [230, 239, 224], tip: [250, 252, 246], veinColor: [136, 30, 64], veinAlpha: 0.72, veins: 9 }),
+        vanda: buildPetalSet({ seed: 131, base: [40, 54, 150], tip: [170, 190, 255], veinColor: [22, 32, 116], veinAlpha: 0.55, veins: 5, tessellate: true }),
+        oncidium: buildPetalSet({ seed: 141, base: [255, 212, 44], tip: [255, 242, 168], veinColor: [124, 47, 12], veinAlpha: 0.5, veins: 5, spots: true, spotColor: [124, 47, 12] })
+      };
+
+      Object.keys(petalSets).forEach((k) => {
+        textures['petal' + k.charAt(0).toUpperCase() + k.slice(1)] = petalSets[k].map;
+        textures['petal' + k.charAt(0).toUpperCase() + k.slice(1) + 'Normal'] = petalSets[k].normalMap;
+        textures['petal' + k.charAt(0).toUpperCase() + k.slice(1) + 'Rough'] = petalSets[k].roughnessMap;
+      });
+
+      // ---------------- Condensation glass ----------------
+      textures.condensation = createCanvasTex(256, (ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        ctx.fillStyle = 'rgba(120, 156, 150, 0.1)';
+        ctx.fillRect(0, 0, s, s);
+        const rand = mulberry32(151);
+        for (let i = 0; i < 900; i++) {
+          const x = rand() * s, y = rand() * s;
+          const r = 0.6 + rand() * 2.6;
+          const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+          g.addColorStop(0, 'rgba(226, 244, 240, 0.42)');
+          g.addColorStop(1, 'rgba(210, 236, 234, 0.05)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let i = 0; i < 26; i++) {
+          const x = rand() * s, y = rand() * s * 0.5;
+          const h = 40 + rand() * 120;
+          ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+          ctx.lineWidth = 1 + rand() * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (rand() - 0.5) * 5, y + h);
+          ctx.stroke();
+        }
+      }, 3, 2, true);
+
+      // ---------------- Utility sprites ----------------
+      textures.contactShadow = createCanvasTex(128, (ctx, s) => {
+        const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        g.addColorStop(0, 'rgba(0,0,0,0.62)');
+        g.addColorStop(0.45, 'rgba(0,0,0,0.32)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+      }, 1, 1, true);
+
+      textures.glowSprite = createCanvasTex(128, (ctx, s) => {
+        const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.22, 'rgba(255,236,196,0.72)');
+        g.addColorStop(0.55, 'rgba(255,196,120,0.22)');
+        g.addColorStop(1, 'rgba(255,180,90,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+      }, 1, 1, true);
+
+      textures.foliageSilhouette = createCanvasTex(256, (ctx, s) => {
+        ctx.clearRect(0, 0, s, s);
+        const rand = mulberry32(181);
+        if (typeof ctx.filter === 'string') ctx.filter = 'blur(7px)';
+        for (let i = 0; i < 90; i++) {
+          const x = rand() * s;
+          const y = s * (0.25 + rand() * 0.8);
+          const h = 26 + rand() * 78;
+          const w = 7 + rand() * 16;
+          const grad = ctx.createLinearGradient(x, y - h, x, y + 10);
+          grad.addColorStop(0, 'rgba(16,38,28,0.85)');
+          grad.addColorStop(1, 'rgba(8,20,15,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(x, y, w, h, (rand() - 0.5) * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (typeof ctx.filter === 'string') ctx.filter = 'none';
+        const fade = ctx.createLinearGradient(0, 0, 0, s);
+        fade.addColorStop(0, 'rgba(0,0,0,1)');
+        fade.addColorStop(0.25, 'rgba(0,0,0,0)');
+        fade.addColorStop(1, 'rgba(0,0,0,1)');
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, s, s);
+        ctx.globalCompositeOperation = 'source-over';
+      }, 1, 1, true);
+
+      textures.backdropGradient = createCanvasTex(256, (ctx, s) => {
+        const g = ctx.createLinearGradient(0, s, 0, 0);
+        g.addColorStop(0, '#04100c');
+        g.addColorStop(0.34, '#0a1c16');
+        g.addColorStop(0.68, '#153029');
+        g.addColorStop(1, '#22423a');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, s, s);
+        const rand = mulberry32(193);
+        for (let i = 0; i < 2400; i++) {
+          const x = rand() * s, y = rand() * s;
+          ctx.fillStyle = `rgba(${140 + rand() * 60 | 0},${180 + rand() * 50 | 0},${150 + rand() * 40 | 0},${rand() * 0.05})`;
+          ctx.fillRect(x, y, 1.4, 1.4);
+        }
+      }, 1, 1, true);
+    }
+
+    // =========================================================================
+    // 3. THREE.JS RENDERER, SCENE, CAMERA & PROCEDURAL IBL ENVIRONMENT
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0c1e18');
+    scene.fog = new THREE.FogExp2('#132c24', 0.042);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.05, 65);
+    camera.position.copy(CAMERA_PRESETS.overview.pos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Procedural Studio/Tropical Conservatory IBL Environment via PMREMGenerator
+    function buildEnvironmentMap() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const skyGeo = new THREE.SphereGeometry(20, 24, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ color: '#36594e', side: THREE.BackSide });
+      envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // Bright zenith skylight & warm side bounce panels for realistic dew/glass speculars
+      const topPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 12),
+        new THREE.MeshBasicMaterial({ color: '#9cc0b2', side: THREE.DoubleSide })
+      );
+      topPanel.position.set(0, 11, 0);
+      topPanel.rotation.x = Math.PI / 2;
+      envScene.add(topPanel);
+
+      const sunPanel = new THREE.Mesh(
+        new THREE.CircleGeometry(3.2, 16),
+        new THREE.MeshBasicMaterial({ color: '#ffe6ae', side: THREE.DoubleSide })
+      );
+      sunPanel.position.set(8, 7, 5);
+      sunPanel.lookAt(0, 0, 0);
+      envScene.add(sunPanel);
+
+      const foliagePanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 24),
+        new THREE.MeshBasicMaterial({ color: '#1b3d24', side: THREE.DoubleSide })
+      );
+      foliagePanel.position.set(0, -8, 0);
+      foliagePanel.rotation.x = -Math.PI / 2;
+      envScene.add(foliagePanel);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      scene.environment = rt.texture;
+      skyGeo.dispose(); skyMat.dispose();
+      pmrem.dispose();
+    }
+
+    buildProceduralTextures();
+    buildEnvironmentMap();
+
+    // =========================================================================
+    // 3B. SELF-CONTAINED POST PIPELINE (BLOOM + GRADE + VIGNETTE + GRAIN)
+    // =========================================================================
+    const post = {
+      enabled: true,
+      quality: 'balanced',
+      sceneRT: null,
+      bloomA: null,
+      bloomB: null,
+      width: 1,
+      height: 1
+    };
+
+    const postVertexShader = [
+      'varying vec2 vUv;',
+      'void main(){',
+      '  vUv = uv;',
+      '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+      '}'
+    ].join('\n');
+
+    const postMaterials = {
+      bright: new THREE.ShaderMaterial({
+        uniforms: {
+          tDiffuse: { value: null },
+          uThreshold: { value: 0.78 }
+        },
+        vertexShader: postVertexShader,
+        fragmentShader: [
+          'uniform sampler2D tDiffuse;',
+          'uniform float uThreshold;',
+          'varying vec2 vUv;',
+          'void main(){',
+          '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+          '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+          '  float k = max(0.0, l - uThreshold) / max(l, 0.0001);',
+          '  gl_FragColor = vec4(c * k, 1.0);',
+          '}'
+        ].join('\n')
+      }),
+      blur: new THREE.ShaderMaterial({
+        uniforms: {
+          tDiffuse: { value: null },
+          uDir: { value: new THREE.Vector2(1, 0) }
+        },
+        vertexShader: postVertexShader,
+        fragmentShader: [
+          'uniform sampler2D tDiffuse;',
+          'uniform vec2 uDir;',
+          'varying vec2 vUv;',
+          'void main(){',
+          '  vec3 sum = vec3(0.0);',
+          '  float total = 0.0;',
+          '  for (int i = -4; i <= 4; i++) {',
+          '    float fi = float(i);',
+          '    float w = exp(-fi * fi / 8.0);',
+          '    sum += texture2D(tDiffuse, vUv + uDir * fi).rgb * w;',
+          '    total += w;',
+          '  }',
+          '  gl_FragColor = vec4(sum / total, 1.0);',
+          '}'
+        ].join('\n')
+      }),
+      composite: new THREE.ShaderMaterial({
+        uniforms: {
+          tDiffuse: { value: null },
+          tBloom: { value: null },
+          uBloom: { value: 0.42 },
+          uVignette: { value: 0.42 },
+          uGrain: { value: 0.022 },
+          uTime: { value: 0 },
+          uResolution: { value: new THREE.Vector2(1, 1) }
+        },
+        vertexShader: postVertexShader,
+        fragmentShader: [
+          'uniform sampler2D tDiffuse;',
+          'uniform sampler2D tBloom;',
+          'uniform float uBloom;',
+          'uniform float uVignette;',
+          'uniform float uGrain;',
+          'uniform float uTime;',
+          'uniform vec2 uResolution;',
+          'varying vec2 vUv;',
+          'float hashNoise(vec2 c){',
+          '  return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);',
+          '}',
+          'void main(){',
+          '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+          '  vec3 b = texture2D(tBloom, vUv).rgb;',
+          '  c += b * uBloom;',
+          '  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));',
+          '  c = mix(vec3(lum), c, 1.12);',
+          '  c = (c - 0.5) * 1.09 + 0.5;',
+          '  c = pow(max(c, 0.0), vec3(1.04, 1.0, 0.95));',
+          '  float d = distance(vUv, vec2(0.5));',
+          '  c *= 1.0 - uVignette * smoothstep(0.34, 0.95, d);',
+          '  c += (hashNoise(vUv * uResolution + uTime) - 0.5) * uGrain;',
+          '  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);',
+          '}'
+        ].join('\n')
+      })
+    };
+
+    const postQuadScene = new THREE.Scene();
+    const postQuadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterials.bright);
+    postQuad.frustumCulled = false;
+    postQuadScene.add(postQuad);
+
+    function makePostTarget(w, h) {
+      const rt = new THREE.WebGLRenderTarget(Math.max(2, Math.floor(w)), Math.max(2, Math.floor(h)), {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        depthBuffer: false,
+        stencilBuffer: false
+      });
+      rt.texture.generateMipmaps = false;
+      return rt;
+    }
+
+    function resizePostTargets() {
+      const size = new THREE.Vector2();
+      renderer.getDrawingBufferSize(size);
+      const w = Math.max(2, size.x);
+      const h = Math.max(2, size.y);
+      if (post.sceneRT && post.width === w && post.height === h) return;
+      post.width = w;
+      post.height = h;
+      if (post.sceneRT) { post.sceneRT.dispose(); post.bloomA.dispose(); post.bloomB.dispose(); }
+      post.sceneRT = makePostTarget(w, h);
+      post.sceneRT.depthBuffer = true;
+      const scale = post.quality === 'high' ? 0.25 : 0.2;
+      post.bloomA = makePostTarget(w * scale, h * scale);
+      post.bloomB = makePostTarget(w * scale, h * scale);
+      postMaterials.composite.uniforms.uResolution.value.set(w, h);
+    }
+
+    function setPostQuality(q) {
+      post.quality = q;
+      post.enabled = q !== 'eco';
+      postMaterials.composite.uniforms.uBloom.value = q === 'high' ? 0.56 : 0.42;
+      postMaterials.composite.uniforms.uGrain.value = q === 'eco' ? 0.0 : 0.022;
+      post.width = -1;
+      resizePostTargets();
+    }
+
+    function renderFrame(time) {
+      if (!post.enabled || !post.sceneRT) {
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      renderer.setRenderTarget(post.sceneRT);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      postQuad.material = postMaterials.bright;
+      postMaterials.bright.uniforms.tDiffuse.value = post.sceneRT.texture;
+      renderer.setRenderTarget(post.bloomA);
+      renderer.clear();
+      renderer.render(postQuadScene, postQuadCam);
+
+      postQuad.material = postMaterials.blur;
+      postMaterials.blur.uniforms.tDiffuse.value = post.bloomA.texture;
+      postMaterials.blur.uniforms.uDir.value.set(1 / post.bloomA.width, 0);
+      renderer.setRenderTarget(post.bloomB);
+      renderer.clear();
+      renderer.render(postQuadScene, postQuadCam);
+
+      postMaterials.blur.uniforms.tDiffuse.value = post.bloomB.texture;
+      postMaterials.blur.uniforms.uDir.value.set(0, 1 / post.bloomA.height);
+      renderer.setRenderTarget(post.bloomA);
+      renderer.clear();
+      renderer.render(postQuadScene, postQuadCam);
+
+      postQuad.material = postMaterials.composite;
+      postMaterials.composite.uniforms.tDiffuse.value = post.sceneRT.texture;
+      postMaterials.composite.uniforms.tBloom.value = post.bloomA.texture;
+      postMaterials.composite.uniforms.uTime.value = time;
+      renderer.setRenderTarget(null);
+      renderer.render(postQuadScene, postQuadCam);
+    }
+
+    // =========================================================================
+    // 4. CINEMATIC LIGHTING, BOUNCE FILL & SOFT VOLUMETRIC BEAMS
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight('#b6e3d0', '#16291c', 0.42);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff2d6', 2.35);
+    sunLight.position.set(6.5, 9.5, 4.5);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 28;
+    const d = 6.5;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.022;
+    sunLight.shadow.radius = 2.4;
+    scene.add(sunLight);
+
+    // Cool skylight spilling through the glass roof (opposite the sun)
+    const skyFill = new THREE.DirectionalLight('#a9dbff', 0.38);
+    skyFill.position.set(-5.8, 7.6, -3.4);
+    scene.add(skyFill);
+
+    // Green bounce from the foliage mass below
+    const bounceLight = new THREE.DirectionalLight('#78cf8c', 0.26);
+    bounceLight.position.set(-1.2, -3.6, 2.4);
+    scene.add(bounceLight);
+
+    // Warm frontal fill revealing the subject faces
+    const keyFill = new THREE.DirectionalLight('#ffe6c4', 0.30);
+    keyFill.position.set(2.6, 2.4, 6.4);
+    scene.add(keyFill);
+
+    const rimLight = new THREE.DirectionalLight('#7ce0c3', 0.8);
+    rimLight.position.set(-6, 4.5, -5.5);
+    scene.add(rimLight);
+
+    // Warm Greenhouse Night Lanterns (fixtures + spot + additive glow)
+    const nightLanterns = [];
+    function buildLantern(p) {
+      const grp = new THREE.Group();
+      grp.position.copy(p);
+
+      const copper = new THREE.MeshPhysicalMaterial({ color: '#b8743f', roughness: 0.28, metalness: 0.9, clearcoat: 0.35, clearcoatRoughness: 0.25, reflectivity: 0.9 });
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.1, 14), copper);
+      cap.position.y = 0.11;
+      cap.castShadow = true;
+      grp.add(cap);
+
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 14), copper);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.045;
+      grp.add(collar);
+
+      const shade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.115, 0.17, 16, 1, true),
+        new THREE.MeshPhysicalMaterial({
+          color: '#ffe3b4',
+          transparent: true,
+          opacity: 0.34,
+          roughness: 0.12,
+          metalness: 0.0,
+          side: THREE.DoubleSide,
+          emissive: '#ff9d3b',
+          emissiveIntensity: 0.25
+        })
+      );
+      shade.position.y = -0.04;
+      grp.add(shade);
+
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 12, 10),
+        new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ff9d3b', emissiveIntensity: 0.25, roughness: 0.25 })
+      );
+      bulb.position.y = -0.04;
+      grp.add(bulb);
+
+      const light = new THREE.SpotLight('#ffbe70', 0, 7.0, Math.PI * 0.4, 0.7, 1.35);
+      light.position.set(0, -0.06, 0);
+      const target = new THREE.Object3D();
+      target.position.set(0, -2.4, 0);
+      grp.add(target);
+      light.target = target;
+      grp.add(light);
+
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: textures.glowSprite,
+        color: '#ffbe70',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      glow.scale.set(1.0, 1.0, 1);
+      glow.position.y = -0.04;
+      grp.add(glow);
+
+      scene.add(grp);
+      nightLanterns.push({ light, bulb, glow, shade });
+    }
+
+    [
+      new THREE.Vector3(-2.6, 2.78, -1.2),
+      new THREE.Vector3(2.6, 2.78, -1.2),
+      new THREE.Vector3(0.0, 3.02, 1.5)
+    ].forEach(buildLantern);
+
+    // Soft volumetric sunbeams through the glass roof (crossed soft-edged quads)
+    const sunbeamUniforms = {
+      uColor: { value: new THREE.Color('#fff2c2') },
+      uOpacity: { value: 0.0 },
+      uTime: { value: 0 }
+    };
+    const sunbeamMat = new THREE.ShaderMaterial({
+      uniforms: sunbeamUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: [
+        'varying vec2 vUv;',
+        'void main(){',
+        '  vUv = uv;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor;',
+        'uniform float uOpacity;',
+        'uniform float uTime;',
+        'varying vec2 vUv;',
+        'void main(){',
+        '  float x = abs(vUv.x - 0.5) * 2.0;',
+        '  float y = vUv.y;',
+        '  float body = smoothstep(1.0, 0.08, x);',
+        '  float fade = smoothstep(0.0, 0.3, y) * smoothstep(1.0, 0.32, y);',
+        '  float flick = 0.86 + 0.14 * sin(uTime * 0.6 + y * 3.4);',
+        '  float a = body * fade * uOpacity * flick;',
+        '  gl_FragColor = vec4(uColor, a);',
+        '}'
+      ].join('\n')
+    });
+    const sunbeamGroup = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const w = 0.55 + i * 0.16;
+      for (let k = 0; k < 2; k++) {
+        const beam = new THREE.Mesh(new THREE.PlaneGeometry(w, 4.6), sunbeamMat);
+        beam.position.set(-1.5 + i * 1.35, 2.85, -1.1 + (i % 2) * 0.7);
+        beam.rotation.set(-0.16, k * Math.PI * 0.5, -0.33);
+        beam.renderOrder = 3;
+        sunbeamGroup.add(beam);
+      }
+    }
+    scene.add(sunbeamGroup);
+
+    // =========================================================================
+    // 5. CONSERVATORY ARCHITECTURE (GLASS, IRON ARCHES, FLOOR, BENCHES)
+    // =========================================================================
+    const glassMaterials = [];
+    const irrigationNozzles = [];
+    const substrateMaterials = [];
+
+    // Organic 3D noise used to sculpt moss cushions and stone
+    function hash3(x, y, z) {
+      const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+    function noise3(x, y, z) {
+      const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+      const xf = smoothCurve(x - xi), yf = smoothCurve(y - yi), zf = smoothCurve(z - zi);
+      const c = (dx, dy, dz) => hash3(xi + dx, yi + dy, zi + dz);
+      const x00 = c(0, 0, 0) + (c(1, 0, 0) - c(0, 0, 0)) * xf;
+      const x10 = c(0, 1, 0) + (c(1, 1, 0) - c(0, 1, 0)) * xf;
+      const x01 = c(0, 0, 1) + (c(1, 0, 1) - c(0, 0, 1)) * xf;
+      const x11 = c(0, 1, 1) + (c(1, 1, 1) - c(0, 1, 1)) * xf;
+      const y0 = x00 + (x10 - x00) * yf;
+      const y1 = x01 + (x11 - x01) * yf;
+      return y0 + (y1 - y0) * zf;
+    }
+    function fbm3(x, y, z, octaves) {
+      let amp = 1, norm = 0, f = 1, sum = 0;
+      for (let i = 0; i < octaves; i++) {
+        sum += noise3(x * f, y * f, z * f) * amp;
+        norm += amp;
+        amp *= 0.5;
+        f *= 2.03;
+      }
+      return sum / norm;
+    }
+
+    function buildAtmosphereDome() {
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+          uTop: { value: new THREE.Color('#3f6d64') },
+          uHorizon: { value: new THREE.Color('#8fc2a6') },
+          uBottom: { value: new THREE.Color('#0b1c16') }
+        },
+        vertexShader: [
+          'varying vec3 vPos;',
+          'void main(){',
+          '  vPos = position;',
+          '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uBottom;',
+          'varying vec3 vPos;',
+          'void main(){',
+          '  float h = normalize(vPos).y * 0.5 + 0.5;',
+          '  vec3 c = mix(uBottom, uHorizon, smoothstep(0.0, 0.48, h));',
+          '  c = mix(c, uTop, smoothstep(0.46, 1.0, h));',
+          '  gl_FragColor = vec4(c, 1.0);',
+          '}'
+        ].join('\n')
+      });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(26, 32, 20), mat);
+      dome.renderOrder = -1;
+      scene.add(dome);
+      return mat;
+    }
+
+    const atmosphereDomeMat = buildAtmosphereDome();
+
+    function buildGreenhouse() {
+      const gh = new THREE.Group();
+
+      // Stone Floor
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: textures.stoneColor,
+        normalMap: textures.stoneNormal,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: textures.stoneRough,
+        roughness: 0.94,
+        metalness: 0.02,
+        envMapIntensity: 0.45
+      });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      gh.add(floor);
+
+      // Sunken Moss Bed (sculpted, not a flat cylinder)
+      const bedMat = new THREE.MeshStandardMaterial({
+        map: textures.mossColor,
+        color: '#8b9b7e',
+        normalMap: textures.mossNormal,
+        normalScale: new THREE.Vector2(1.35, 1.35),
+        roughnessMap: textures.mossRough,
+        roughness: 0.95,
+        metalness: 0
+      });
+      const bedGeo = new THREE.CylinderGeometry(2.35, 2.55, 0.24, 40, 4);
+      {
+        const pos = bedGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const n = fbm3(x * 1.9 + 3.1, y * 2.4, z * 1.9, 3);
+          pos.setY(i, y + (n - 0.5) * 0.075);
+        }
+        bedGeo.computeVertexNormals();
+      }
+      const centerBed = new THREE.Mesh(bedGeo, bedMat);
+      centerBed.position.set(0, 0.11, -0.35);
+      centerBed.receiveShadow = true;
+      centerBed.castShadow = true;
+      gh.add(centerBed);
+
+      // Stone border ring (instanced with per-stone colour variation)
+      const borderMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        map: textures.stoneColor,
+        normalMap: textures.stoneNormal,
+        normalScale: new THREE.Vector2(0.9, 0.9),
+        roughnessMap: textures.stoneRough,
+        roughness: 0.86,
+        metalness: 0.03
+      });
+      const stoneGeo = new THREE.DodecahedronGeometry(0.2, 1);
+      const stoneCount = 30;
+      const stones = new THREE.InstancedMesh(stoneGeo, borderMat, stoneCount);
+      stones.castShadow = true;
+      stones.receiveShadow = true;
+      const dummyA = new THREE.Object3D();
+      const tint = new THREE.Color();
+      for (let i = 0; i < stoneCount; i++) {
+        const a = (i / stoneCount) * Math.PI * 2;
+        const jitter = (hash2(i, 3) - 0.5) * 0.09;
+        dummyA.position.set(Math.cos(a + jitter) * 2.46, 0.11 + hash2(i, 7) * 0.03, -0.35 + Math.sin(a + jitter) * 2.46);
+        dummyA.rotation.set(hash2(i, 11) * 3, hash2(i, 13) * 3, hash2(i, 17) * 3);
+        const sc = 0.82 + hash2(i, 19) * 0.5;
+        dummyA.scale.set(sc * 1.25, sc * 0.62, sc * 1.05);
+        dummyA.updateMatrix();
+        stones.setMatrixAt(i, dummyA.matrix);
+        const grey = 0.72 + hash2(i, 23) * 0.42;
+        tint.setRGB(grey * 0.94, grey, grey * 0.88);
+        if (hash2(i, 29) > 0.68) tint.lerp(new THREE.Color('#6f8a5a'), 0.45);
+        stones.setColorAt(i, tint);
+      }
+      stones.instanceMatrix.needsUpdate = true;
+      if (stones.instanceColor) stones.instanceColor.needsUpdate = true;
+      gh.add(stones);
+
+      // Wrought-Iron Conservatory Arches
+      const ironMat = new THREE.MeshStandardMaterial({
+        color: '#1d2f27',
+        roughness: 0.42,
+        metalness: 0.78,
+        envMapIntensity: 1.1
+      });
+
+      const archZPositions = [-4.2, -2.1, 0.0, 2.1, 4.2];
+      archZPositions.forEach((z) => {
+        const pts = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const ang = Math.PI * t;
+          const x = Math.cos(ang) * 4.6;
+          const y = Math.sin(ang) * 3.45 + 1.55;
+          pts.push(new THREE.Vector3(x, y, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const arch = new THREE.Mesh(new THREE.TubeGeometry(curve, 34, 0.058, 10, false), ironMat);
+        arch.castShadow = true;
+        gh.add(arch);
+
+        // Decorative scroll at the crown
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), ironMat);
+        finial.position.set(0, 5.06, z);
+        finial.castShadow = true;
+        gh.add(finial);
+
+        // Vertical wall columns
+        [-4.6, 4.6].forEach((x) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.65, 10), ironMat);
+          col.position.set(x, 0.82, z);
+          col.castShadow = true;
+          gh.add(col);
+
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 12), ironMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.set(x, 1.6, z);
+          gh.add(collar);
+        });
+      });
+
+      // Longitudinal Purlins (Roof Beams)
+      const beamAngles = [0.18, 0.36, 0.5, 0.64, 0.82];
+      beamAngles.forEach((t) => {
+        const ang = Math.PI * t;
+        const x = Math.cos(ang) * 4.6;
+        const y = Math.sin(ang) * 3.45 + 1.55;
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 8.6, 10), ironMat);
+        beam.rotation.x = Math.PI / 2;
+        beam.position.set(x, y, 0);
+        beam.castShadow = true;
+        gh.add(beam);
+      });
+
+      // Curved Translucent Condensation Glass Roof Canopy
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: '#8fbdb1',
+        map: textures.condensation,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.14,
+        metalness: 0.05,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        envMapIntensity: 0.55
+      });
+      glassMaterials.push(glassMat);
+
+      const canopyGeo = new THREE.CylinderGeometry(4.65, 4.65, 8.5, 28, 1, true, 0, Math.PI);
+      const canopy = new THREE.Mesh(canopyGeo, glassMat);
+      canopy.rotation.z = Math.PI / 2;
+      canopy.rotation.y = Math.PI / 2;
+      canopy.position.set(0, 1.55, 0);
+      canopy.renderOrder = 2;
+      gh.add(canopy);
+
+      // Back Conservatory Glass Wall + Low Stone Base
+      const lowWallMat = new THREE.MeshStandardMaterial({
+        color: '#3d4a42',
+        map: textures.stoneColor,
+        roughness: 0.9,
+        metalness: 0.02
+      });
+      const backBase = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.85, 0.25), lowWallMat);
+      backBase.position.set(0, 0.42, -4.25);
+      backBase.receiveShadow = true;
+      gh.add(backBase);
+
+      const backGlassMat = new THREE.MeshPhysicalMaterial({
+        color: '#8fb6aa',
+        transparent: true,
+        opacity: 0.09,
+        roughness: 0.16,
+        metalness: 0.03,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        envMapIntensity: 0.3
+      });
+      glassMaterials.push(backGlassMat);
+      const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.1), backGlassMat);
+      backGlass.position.set(0, 2.85, -4.2);
+      gh.add(backGlass);
+
+      // Back wall iron mullions so the glass reads as real structure
+      for (let i = -4; i <= 4; i++) {
+        const mull = new THREE.Mesh(new THREE.BoxGeometry(0.05, 4.2, 0.05), ironMat);
+        mull.position.set(i * 1.05, 2.9, -4.16);
+        mull.castShadow = true;
+        gh.add(mull);
+      }
+      [1.25, 2.65, 4.05].forEach((y) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.045, 0.045), ironMat);
+        rail.position.set(0, y, -4.16);
+        rail.castShadow = true;
+        gh.add(rail);
+      });
+
+      // Deep background: gradient canopy beyond the glass + soft silhouette layers
+      const backdrop = new THREE.Mesh(
+        new THREE.PlaneGeometry(26, 13),
+        new THREE.MeshBasicMaterial({ map: textures.backdropGradient, fog: false, depthWrite: false })
+      );
+      backdrop.position.set(0, 3.4, -9.4);
+      backdrop.renderOrder = -2;
+      gh.add(backdrop);
+
+      const silhouetteMat = new THREE.MeshBasicMaterial({
+        map: textures.foliageSilhouette,
+        color: '#2d5a48',
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false
+      });
+      [[0, 1.6, -7.6, 17, 6], [-6.6, 1.4, -4.2, 8, 5.4], [6.6, 1.4, -3.4, 8, 5.4]].forEach(([x, y, z, w, h]) => {
+        const sil = new THREE.Mesh(new THREE.PlaneGeometry(w, h), silhouetteMat);
+        sil.position.set(x, y, z);
+        sil.renderOrder = -1;
+        gh.add(sil);
+      });
+
+      // Overhead Copper Irrigation Rail & Nozzles
+      const copperMat = new THREE.MeshStandardMaterial({
+        color: '#c47b4a',
+        roughness: 0.3,
+        metalness: 0.85
+      });
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 6.8, 10), copperMat);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(0, 3.85, -0.1);
+      gh.add(rail);
+
+      [-2.1, -0.7, 0.7, 2.1].forEach((z) => {
+        const noz = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.11, 10), copperMat);
+        noz.position.set(0, 3.78, z);
+        noz.rotation.x = Math.PI;
+        gh.add(noz);
+        irrigationNozzles.push(new THREE.Vector3(0, 3.72, z));
+      });
+
+      // Right-Side Cedar Cultivation Bench
+      const woodMat = new THREE.MeshStandardMaterial({
+        map: textures.woodColor,
+        normalMap: textures.woodNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: textures.woodRough,
+        roughness: 0.78,
+        metalness: 0.03
+      });
+      const benchGroup = new THREE.Group();
+      benchGroup.position.set(1.72, 0, 0.35);
+      for (let i = 0; i < 6; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 2.4), woodMat);
+        slat.position.set(-0.45 + i * 0.18, 0.84, 0);
+        slat.castShadow = true;
+        slat.receiveShadow = true;
+        benchGroup.add(slat);
+      }
+      const benchRail = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.07, 0.08), woodMat);
+      benchRail.position.set(0, 0.74, 0);
+      benchGroup.add(benchRail);
+      [[-0.45, -1.05], [0.45, -1.05], [-0.45, 1.05], [0.45, 1.05]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.84, 0.07), woodMat);
+        leg.position.set(lx, 0.42, lz);
+        leg.castShadow = true;
+        benchGroup.add(leg);
+      });
+      gh.add(benchGroup);
+
+      // Left-Side Terracotta Pedestal / Natural Stump
+      const stump = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.48, 0.96, 20),
+        new THREE.MeshStandardMaterial({
+          map: textures.barkColor,
+          normalMap: textures.barkNormal,
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          roughnessMap: textures.barkRough,
+          roughness: 0.92,
+          metalness: 0.02
+        })
+      );
+      stump.position.set(-1.38, 0.48, 0.35);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      gh.add(stump);
+
+      // Leaf litter & pebbles scattered over the floor (instanced)
+      const litterMat = new THREE.MeshStandardMaterial({
+        map: textures.leafColor,
+        color: '#8a7442',
+        roughness: 0.92,
+        side: THREE.DoubleSide
+      });
+      const litterGeo = new THREE.PlaneGeometry(0.07, 0.045);
+      const litter = new THREE.InstancedMesh(litterGeo, litterMat, 80);
+      const pebbleMat = new THREE.MeshStandardMaterial({
+        color: '#8b8f84',
+        roughness: 0.88,
+        map: textures.stoneColor
+      });
+      const pebbleGeo = new THREE.IcosahedronGeometry(0.035, 0);
+      const pebbles = new THREE.InstancedMesh(pebbleGeo, pebbleMat, 150);
+      const dummyB = new THREE.Object3D();
+      const dummyC = new THREE.Object3D();
+      for (let i = 0; i < 80; i++) {
+        const ang = hash2(i, 41) * Math.PI * 2;
+        const rad = 2.7 + hash2(i, 43) * 3.6;
+        dummyB.position.set(Math.cos(ang) * rad, 0.012 + hash2(i, 47) * 0.01, Math.sin(ang) * rad * 0.9);
+        dummyB.rotation.set(-Math.PI / 2 + (hash2(i, 53) - 0.5) * 0.5, hash2(i, 59) * 3, hash2(i, 61) * 3);
+        const sc = 0.6 + hash2(i, 67) * 0.9;
+        dummyB.scale.set(sc, sc, sc);
+        dummyB.updateMatrix();
+        litter.setMatrixAt(i, dummyB.matrix);
+      }
+      for (let i = 0; i < 150; i++) {
+        const ang = hash2(i, 71) * Math.PI * 2;
+        const rad = 2.55 + hash2(i, 73) * 3.9;
+        dummyC.position.set(Math.cos(ang) * rad, 0.02, Math.sin(ang) * rad * 0.9);
+        dummyC.rotation.set(hash2(i, 79) * 3, hash2(i, 83) * 3, hash2(i, 89) * 3);
+        const sc = 0.55 + hash2(i, 97) * 1.1;
+        dummyC.scale.set(sc, sc * 0.6, sc);
+        dummyC.updateMatrix();
+        pebbles.setMatrixAt(i, dummyC.matrix);
+      }
+      litter.instanceMatrix.needsUpdate = true;
+      pebbles.instanceMatrix.needsUpdate = true;
+      litter.receiveShadow = true;
+      pebbles.castShadow = true;
+      pebbles.receiveShadow = true;
+      gh.add(litter);
+      gh.add(pebbles);
+
+      // Soft contact shadows grounding the heavy props
+      const contactMat = new THREE.MeshBasicMaterial({
+        map: textures.contactShadow,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        color: 0x000000
+      });
+      [[-1.38, 0.35, 1.5], [1.72, 0.35, 3.0], [0.0, -0.45, 4.4]].forEach(([x, z, s]) => {
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(s, s), contactMat);
+        decal.rotation.x = -Math.PI / 2;
+        decal.position.set(x, 0.015, z);
+        decal.renderOrder = 1;
+        gh.add(decal);
+      });
+
+      scene.add(gh);
+    }
+
+    // =========================================================================
+    // 6. NATURAL NURSE TRUNKS, MOSS CUSHIONS, BROMELIADS, FERNS & SUBSTRATES
+    // =========================================================================
+    const swayingFoliage = [];
+    const dewAnchorPoints = [];
+
+    function buildNaturalTrunksAndMoss() {
+      const barkMat = new THREE.MeshStandardMaterial({
+        map: textures.barkColor,
+        normalMap: textures.barkNormal,
+        normalScale: new THREE.Vector2(1.55, 1.55),
+        roughnessMap: textures.barkRough,
+        roughness: 0.9,
+        metalness: 0.02
+      });
+      const mossMat = new THREE.MeshStandardMaterial({
+        map: textures.mossColor,
+        color: '#93a385',
+        normalMap: textures.mossNormal,
+        normalScale: new THREE.Vector2(1.5, 1.5),
+        roughnessMap: textures.mossRough,
+        roughness: 0.96
+      });
+
+      // Central Ancient Gnarled Rainforest Trunk
+      const trunkCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.35, 0.0, -0.55),
+        new THREE.Vector3(-0.1, 0.85, -0.45),
+        new THREE.Vector3(0.22, 1.65, -0.32),
+        new THREE.Vector3(0.85, 2.05, -0.78),
+        new THREE.Vector3(1.45, 1.82, -1.15)
+      ]);
+      const mainTrunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 44, 0.24, 16, false), barkMat);
+      mainTrunk.castShadow = true;
+      mainTrunk.receiveShadow = true;
+      scene.add(mainTrunk);
+
+      // Secondary Forked Branch
+      const branchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.08, 1.28, -0.4),
+        new THREE.Vector3(-0.55, 1.68, -0.15),
+        new THREE.Vector3(-1.05, 1.92, -0.35)
+      ]);
+      const branch = new THREE.Mesh(new THREE.TubeGeometry(branchCurve, 24, 0.13, 12, false), barkMat);
+      branch.castShadow = true;
+      branch.receiveShadow = true;
+      scene.add(branch);
+
+      // Velvety Moss Cushions clinging to trunk & ground (sculpted)
+      const mossCoords = [
+        [0.05, 1.52, -0.25, 0.34],
+        [0.35, 1.78, -0.36, 0.28],
+        [-0.45, 1.64, -0.18, 0.25],
+        [1.15, 1.84, -0.96, 0.32],
+        [-0.85, 0.24, 0.15, 0.42],
+        [0.75, 0.22, 0.45, 0.38],
+        [-0.15, 0.26, -1.15, 0.46],
+        [0.95, 0.24, -0.85, 0.4]
+      ];
+      const cushionCenters = [];
+      mossCoords.forEach(([x, y, z, r]) => {
+        const geo = new THREE.SphereGeometry(r, 22, 16);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+          const n = fbm3(px * 7.5 + x * 3.0, py * 7.5 + y * 3.0, pz * 7.5 + z * 3.0, 4);
+          const disp = 1 + (n - 0.5) * 0.42;
+          pos.setXYZ(i, px * disp, py * disp, pz * disp);
+        }
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mossMat);
+        m.scale.set(1.25, 0.52, 1.15);
+        m.position.set(x, y, z);
+        m.receiveShadow = true;
+        m.castShadow = true;
+        scene.add(m);
+        cushionCenters.push({ pos: new THREE.Vector3(x, y, z), r: r, scale: new THREE.Vector3(1.25, 0.52, 1.15) });
+      });
+
+      // Instanced moss fuzz to break the plastic silhouette
+      const tuftGeo = new THREE.ConeGeometry(0.012, 0.05, 4);
+      tuftGeo.translate(0, 0.025, 0);
+      const tuftMat = new THREE.MeshStandardMaterial({ color: '#3f7533', roughness: 0.96 });
+      const tuftCount = 800;
+      const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCount);
+      const dummyT = new THREE.Object3D();
+      for (let i = 0; i < tuftCount; i++) {
+        const c = cushionCenters[i % cushionCenters.length];
+        const u = hash2(i, 101), v = hash2(i, 103), w = hash2(i, 107);
+        const theta = u * Math.PI * 2;
+        const phi = Math.acos(1 - v * 0.85);
+        const rr = c.r * (0.85 + w * 0.25);
+        const nx = Math.sin(phi) * Math.cos(theta);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(theta);
+        dummyT.position.set(
+          c.pos.x + nx * rr * c.scale.x,
+          c.pos.y + ny * rr * c.scale.y,
+          c.pos.z + nz * rr * c.scale.z
+        );
+        dummyT.rotation.set(hash2(i, 109) * 0.8, hash2(i, 113) * 6.28, hash2(i, 127) * 0.8);
+        const sc = 0.6 + hash2(i, 131) * 1.1;
+        dummyT.scale.set(sc, sc * (0.7 + hash2(i, 137) * 0.8), sc);
+        dummyT.updateMatrix();
+        tufts.setMatrixAt(i, dummyT.matrix);
+      }
+      tufts.instanceMatrix.needsUpdate = true;
+      tufts.castShadow = false;
+      tufts.receiveShadow = true;
+      scene.add(tufts);
+    }
+
+    // Natural Substrates (Pine bark chips, charcoal, sphagnum moss) inside pots
+    function createPotWithSubstrate(pos, radius, height, colorHex) {
+      const group = new THREE.Group();
+      group.position.copy(pos);
+
+      const potMat = new THREE.MeshStandardMaterial({
+        color: colorHex || '#b06a48',
+        map: colorHex === '#2d3a36' ? null : textures.terraColor,
+        normalMap: colorHex === '#2d3a36' ? null : textures.terraNormal,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: colorHex === '#2d3a36' ? null : textures.terraRough,
+        roughness: 0.8,
+        metalness: 0.03
+      });
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.74, height, 24), potMat);
+      pot.position.y = height * 0.5;
+      pot.castShadow = true;
+      pot.receiveShadow = true;
+      group.add(pot);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.022, 8, 28), potMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = height;
+      rim.castShadow = true;
+      group.add(rim);
+
+      const subMat = new THREE.MeshStandardMaterial({
+        color: '#3a2719',
+        roughness: 0.94
+      });
+      substrateMaterials.push(subMat);
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius * 0.86, 0.04, 18), subMat);
+      soil.position.y = height - 0.03;
+      group.add(soil);
+
+      const chipGeo = new THREE.DodecahedronGeometry(0.032, 0);
+      const chipMat = new THREE.MeshStandardMaterial({ color: '#54341f', roughness: 0.92, map: textures.barkColor });
+      const charMat = new THREE.MeshStandardMaterial({ color: '#1b1d1c', roughness: 0.85 });
+      const sphagMat = new THREE.MeshStandardMaterial({ color: '#7d8f4c', roughness: 0.96 });
+      substrateMaterials.push(chipMat);
+
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.random() * (radius * 0.78);
+        const mat = i % 5 === 0 ? charMat : (i % 4 === 0 ? sphagMat : chipMat);
+        const chip = new THREE.Mesh(chipGeo, mat);
+        chip.position.set(Math.cos(a) * d, height - 0.005 + Math.random() * 0.02, Math.sin(a) * d);
+        chip.scale.set(1.2 + Math.random() * 0.7, 0.45, 0.9 + Math.random() * 0.5);
+        chip.rotation.set(Math.random(), Math.random() * Math.PI, Math.random());
+        chip.castShadow = true;
+        group.add(chip);
+      }
+
+      instanceRepeats(group);
+      scene.add(group);
+      return group;
+    }
+
+    // Junta num InstancedMesh as malhas do grupo que repetem geometria e material
+    // (menos draw calls, mesmo visual). O grupo continua podendo balançar inteiro.
+    function instanceRepeats(root) {
+      root.updateMatrixWorld(true);
+      const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const buckets = new Map();
+      root.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || !o.visible) return;
+        const key = o.geometry.uuid + o.material.uuid;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(o);
+      });
+      buckets.forEach((list) => {
+        if (list.length < 2) return;
+        const inst = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length);
+        inst.castShadow = list[0].castShadow;
+        inst.receiveShadow = list[0].receiveShadow;
+        inst.frustumCulled = false; // no r128 o recorte ignora as instâncias
+        list.forEach((m, i) => {
+          inst.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+          m.parent.remove(m);
+        });
+        root.add(inst);
+      });
+    }
+
+    // Bromeliads (Rosettes with glossy arched leaves + crimson/amber central bract)
+    function createBromeliad(pos, scale, bractHex) {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      g.scale.setScalar(scale);
+
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        map: textures.leafColor,
+        normalMap: textures.leafNormal,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        roughnessMap: textures.leafRough,
+        roughness: 0.34,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.25,
+        side: THREE.DoubleSide
+      });
+      const bractMat = new THREE.MeshPhysicalMaterial({
+        color: bractHex || '#e04252',
+        roughness: 0.28,
+        clearcoat: 0.65,
+        side: THREE.DoubleSide
+      });
+
+      const leafGeo = new THREE.PlaneGeometry(0.11, 0.55, 2, 10);
+      const posAttr = leafGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const y = posAttr.getY(i) + 0.275;
+        const t = Math.max(0, Math.min(1, y / 0.55));
+        const arch = Math.sin(t * Math.PI * 0.78) * 0.16;
+        const taper = Math.sin(Math.pow(t, 0.7) * Math.PI);
+        posAttr.setX(i, posAttr.getX(i) * (0.35 + taper * 0.85));
+        posAttr.setY(i, y);
+        posAttr.setZ(i, arch - t * t * 0.24);
+      }
+      leafGeo.computeVertexNormals();
+
+      for (let ring = 0; ring < 2; ring++) {
+        const count = ring === 0 ? 12 : 8;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + ring * 0.35;
+          const m = new THREE.Mesh(leafGeo, ring === 1 ? bractMat : leafMat);
+          m.rotation.y = ang;
+          m.rotation.x = ring === 0 ? 0.65 : 0.32;
+          if (ring === 1) m.scale.set(0.72, 0.62, 0.72);
+          m.castShadow = true;
+          g.add(m);
+        }
+      }
+
+      const water = new THREE.Mesh(
+        new THREE.CircleGeometry(0.06, 14),
+        new THREE.MeshPhysicalMaterial({ color: '#78b8a8', roughness: 0.05, clearcoat: 1.0, transparent: true, opacity: 0.8 })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = 0.08;
+      g.add(water);
+
+      dewAnchorPoints.push(pos.clone().add(new THREE.Vector3(0.12 * scale, 0.18 * scale, 0.08 * scale)));
+      instanceRepeats(g);
+      scene.add(g);
+      swayingFoliage.push({ mesh: g, phase: Math.random() * 6.28, amp: 0.012 });
+    }
+
+    // Tropical Ferns (Samambaias) with arching fronds & pinnae leaflets
+    function createFern(pos, scale) {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      g.scale.setScalar(scale);
+
+      const frondMat = new THREE.MeshStandardMaterial({
+        map: textures.leafColor,
+        color: '#6f9f63',
+        roughness: 0.66,
+        side: THREE.DoubleSide
+      });
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#22491f', roughness: 0.7 });
+
+      const frondCount = 13;
+      const pinnaGeo = makePetalGeometry(0.085, 0.23, 0.014, 0.03);
+      for (let f = 0; f < frondCount; f++) {
+        const frondGroup = new THREE.Group();
+        const ang = (f / frondCount) * Math.PI * 2 + Math.random() * 0.3;
+        frondGroup.rotation.y = ang;
+        frondGroup.rotation.x = -0.3 + (f % 3) * 0.07;
+
+        const len = 0.75 + Math.random() * 0.38;
+        const pts = [];
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          pts.push(new THREE.Vector3(0, Math.sin(t * Math.PI * 0.65) * 0.45, t * len));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const rachis = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.008, 5, false), stemMat);
+        frondGroup.add(rachis);
+
+        for (let p = 1; p < 15; p++) {
+          const t = p / 15;
+          const pt = curve.getPoint(t);
+          const taper = Math.sin(t * Math.PI);
+          [-1, 1].forEach((side) => {
+            const holder = new THREE.Group();
+            holder.position.set(side * 0.045 * taper, pt.y, pt.z);
+            holder.rotation.set(-0.22, -side * (1.02 - taper * 0.22), 0);
+            const leaf = new THREE.Mesh(pinnaGeo, frondMat);
+            leaf.rotation.x = -Math.PI / 2;
+            leaf.scale.setScalar(0.55 + taper * 0.6);
+            leaf.castShadow = true;
+            holder.add(leaf);
+            frondGroup.add(holder);
+          });
+        }
+        g.add(frondGroup);
+      }
+
+      instanceRepeats(g);
+      scene.add(g);
+      swayingFoliage.push({ mesh: g, phase: Math.random() * 6.28, amp: 0.022 });
+    }
+
+    // Hanging vines cascading from the roof structure
+    function buildHangingVines() {
+      const vineMat = new THREE.MeshStandardMaterial({
+        map: textures.leafColor,
+        color: '#8fc47f',
+        roughness: 0.62,
+        side: THREE.DoubleSide
+      });
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#2c5526', roughness: 0.75 });
+      const leafGeo = new THREE.PlaneGeometry(0.115, 0.16);
+
+      const anchors = [
+        [-3.5, 3.55, -2.4], [-2.1, 4.15, 0.8], [2.9, 3.75, -1.6],
+        [3.6, 3.3, 1.4], [-4.0, 2.9, 1.9], [1.2, 4.2, -3.1]
+      ];
+      const vines = new THREE.Group();
+      scene.add(vines);
+      anchors.forEach((a, vi) => {
+        const [ax, ay, az] = a;
+        const pts = [];
+        const segs = 5;
+        for (let k = 0; k <= segs; k++) {
+          const t = k / segs;
+          pts.push(new THREE.Vector3(
+            ax + Math.sin(t * 3.1 + vi) * 0.16,
+            ay - t * (0.9 + hash2(vi, 5) * 1.1),
+            az + Math.cos(t * 2.4 + vi) * 0.14
+          ));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const vine = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.018, 6, false), stemMat);
+        vine.castShadow = true;
+        vines.add(vine);
+
+        const leaves = 26;
+        for (let i = 0; i < leaves; i++) {
+          const t = 0.12 + (i / leaves) * 0.86;
+          const p = curve.getPoint(t);
+          const lf = new THREE.Mesh(leafGeo, vineMat);
+          lf.position.copy(p);
+          lf.rotation.set((hash2(vi, i + 31) - 0.5) * 1.2, hash2(vi, i + 37) * 6.28, (hash2(vi, i + 41) - 0.5) * 1.6);
+          lf.scale.setScalar(0.75 + hash2(vi, i + 43) * 0.7);
+          lf.castShadow = true;
+          vines.add(lf);
+        }
+      });
+      instanceRepeats(vines);
+    }
+
+    // =========================================================================
+    // 7. DETAILED 3D ANATOMICAL ORCHID BUILDER (5 SPECIES + AERIAL ROOTS)
+    // =========================================================================
+    const orchidInteractables = []; // for raycasting
+    const animatedBlooms = [];      // for growth/bloom unfurling
+    const aerialRootMaterials = []; // velamen color shift on hydration
+
+    function makePetalGeometry(width, length, cupDepth, curlTip) {
+      const geo = new THREE.PlaneGeometry(width, length, 8, 12);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i) + length * 0.5; // base at 0, tip at length
+        const u = x / (width * 0.5);          // -1 to 1
+        const v = Math.max(0, Math.min(1, y / length)); // 0 to 1 (clamped against float drift)
+        // Organic teardrop / oval orchid contour
+        const silhouette = Math.sin(Math.pow(v, 0.68) * Math.PI);
+        const nx = x * (0.18 + silhouette * 0.92);
+        const cup = (1 - u * u) * Math.sin(v * Math.PI) * cupDepth;
+        const curl = Math.pow(v, 2.2) * curlTip;
+        pos.setXYZ(i, nx, y, cup - curl);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildAnatomicalFlower(speciesId, scale) {
+      const flower = new THREE.Group();
+      const s = scale || 1.0;
+
+      let petalTex = textures.petalPhal;
+      let petalNormal = textures.petalPhalNormal;
+      let petalRough = textures.petalPhalRough;
+      let petalGlow = '#ff9ad8';
+      let lipColor = '#e35aa8';
+      let throatColor = '#f5c242';
+      let sepalW = 0.075, sepalL = 0.145, petalW = 0.115, petalL = 0.14;
+      let isSlipper = false;
+      let isTrumpet = false;
+
+      if (speciesId === 'cattleya') {
+        petalTex = textures.petalCattleya;
+        petalNormal = textures.petalCattleyaNormal;
+        petalRough = textures.petalCattleyaRough;
+        petalGlow = '#ff8ae0';
+        lipColor = '#7d0e5e';
+        throatColor = '#ffd047';
+        sepalW = 0.068; sepalL = 0.185; petalW = 0.135; petalL = 0.19;
+        isTrumpet = true;
+      } else if (speciesId === 'paphiopedilum') {
+        petalTex = textures.petalPaphio;
+        petalNormal = textures.petalPaphioNormal;
+        petalRough = textures.petalPaphioRough;
+        petalGlow = '#ffd6e4';
+        lipColor = '#6e1937';
+        throatColor = '#9cb863';
+        sepalW = 0.135; sepalL = 0.175; petalW = 0.055; petalL = 0.185;
+        isSlipper = true;
+      } else if (speciesId === 'vanda') {
+        petalTex = textures.petalVanda;
+        petalNormal = textures.petalVandaNormal;
+        petalRough = textures.petalVandaRough;
+        petalGlow = '#8ea6ff';
+        lipColor = '#252d8c';
+        throatColor = '#8ea2ff';
+        sepalW = 0.095; sepalL = 0.135; petalW = 0.095; petalL = 0.13;
+      } else if (speciesId === 'oncidium') {
+        petalTex = textures.petalOncidium;
+        petalNormal = textures.petalOncidiumNormal;
+        petalRough = textures.petalOncidiumRough;
+        petalGlow = '#ffe08a';
+        lipColor = '#ffcb1f';
+        throatColor = '#7d2f0a';
+        sepalW = 0.036; sepalL = 0.078; petalW = 0.042; petalL = 0.076;
+      }
+
+      const petalMat = new THREE.MeshPhysicalMaterial({
+        map: petalTex,
+        normalMap: petalNormal,
+        normalScale: new THREE.Vector2(0.5, 0.5),
+        roughnessMap: petalRough,
+        roughness: 0.46,
+        metalness: 0.0,
+        clearcoat: 0.38,
+        clearcoatRoughness: 0.32,
+        emissive: new THREE.Color(petalGlow),
+        emissiveIntensity: 0.09,
+        side: THREE.DoubleSide
+      });
+
+      const lipMat = new THREE.MeshPhysicalMaterial({
+        color: lipColor,
+        roughness: isSlipper ? 0.18 : 0.36,
+        roughnessMap: petalRough,
+        metalness: 0.0,
+        clearcoat: isSlipper ? 0.85 : 0.3,
+        clearcoatRoughness: 0.2,
+        emissive: new THREE.Color(petalGlow),
+        emissiveIntensity: 0.07,
+        side: THREE.DoubleSide
+      });
+
+      const columnMat = new THREE.MeshStandardMaterial({
+        color: throatColor,
+        roughness: 0.24,
+        metalness: 0.05,
+        emissive: new THREE.Color(throatColor),
+        emissiveIntensity: 0.08
+      });
+
+      // Pedicel / Ovary behind the flower
+      const pedicel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.011, 0.075, 6),
+        new THREE.MeshStandardMaterial({ color: '#456e35', roughness: 0.6 })
+      );
+      pedicel.rotation.x = Math.PI / 2;
+      pedicel.position.z = -0.038;
+      flower.add(pedicel);
+
+      const petalsToUnfurl = [];
+
+      // 1. Dorsal Sepal (Top)
+      const dorsalGeo = makePetalGeometry(sepalW, sepalL, isSlipper ? 0.035 : 0.016, 0.018);
+      const dorsal = new THREE.Mesh(dorsalGeo, petalMat);
+      dorsal.position.set(0, 0.008, -0.006);
+      dorsal.userData.openRotX = isSlipper ? 0.18 : -0.08;
+      dorsal.userData.openRotZ = 0;
+      flower.add(dorsal);
+      petalsToUnfurl.push(dorsal);
+
+      // 2. Two Lateral Sepals (Lower Left & Right)
+      const latSepGeo = makePetalGeometry(sepalW * 0.88, sepalL * 0.94, 0.014, 0.015);
+      [-1, 1].forEach((side) => {
+        const sep = new THREE.Mesh(latSepGeo, petalMat);
+        sep.position.set(side * 0.008, -0.006, -0.01);
+        sep.rotation.z = side * (isSlipper ? -2.85 : -2.28);
+        sep.userData.openRotX = -0.1;
+        sep.userData.openRotZ = sep.rotation.z;
+        flower.add(sep);
+        petalsToUnfurl.push(sep);
+      });
+
+      // 3. Two Lateral Petals (Wings)
+      const latPetGeo = makePetalGeometry(petalW, petalL, 0.02, 0.012);
+      [-1, 1].forEach((side) => {
+        const pet = new THREE.Mesh(latPetGeo, petalMat);
+        pet.position.set(side * 0.01, 0.004, 0.004);
+        pet.rotation.z = side * (isSlipper ? -1.85 : -1.28);
+        pet.userData.openRotX = 0.06;
+        pet.userData.openRotZ = pet.rotation.z;
+        flower.add(pet);
+        petalsToUnfurl.push(pet);
+      });
+
+      // 4. Labellum (Species-accurate 3D lip)
+      const lipGroup = new THREE.Group();
+      if (isSlipper) {
+        // Sculpted 3D Venus Slipper Pouch
+        const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 14), lipMat);
+        pouch.scale.set(0.88, 1.48, 0.92);
+        pouch.position.set(0, -0.088, 0.052);
+        lipGroup.add(pouch);
+      } else if (isTrumpet) {
+        // Ruffled Cattleya Trumpet Labellum
+        const trumpet = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.018, 0.13, 14, 1, true), lipMat);
+        trumpet.rotation.x = Math.PI * 0.62;
+        trumpet.position.set(0, -0.048, 0.068);
+        lipGroup.add(trumpet);
+        const throat = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.08, 12), columnMat);
+        throat.rotation.x = -Math.PI * 0.38;
+        throat.position.set(0, -0.025, 0.036);
+        lipGroup.add(throat);
+      } else if (speciesId === 'oncidium') {
+        // Wide Dancing-Lady Skirt Lip
+        const skirtGeo = makePetalGeometry(0.095, 0.092, 0.015, -0.01);
+        const skirt = new THREE.Mesh(skirtGeo, lipMat);
+        skirt.rotation.z = Math.PI;
+        skirt.rotation.x = 0.25;
+        skirt.position.set(0, -0.01, 0.018);
+        lipGroup.add(skirt);
+      } else {
+        // Trilobed Phalaenopsis / Vanda Lip
+        const midLobe = new THREE.Mesh(makePetalGeometry(0.054, 0.082, 0.022, -0.012), lipMat);
+        midLobe.rotation.z = Math.PI;
+        midLobe.rotation.x = 0.36;
+        midLobe.position.set(0, -0.008, 0.022);
+        lipGroup.add(midLobe);
+      }
+      flower.add(lipGroup);
+
+      // 5. Central Column (Gynostemium) & Anther Cap
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.038, 10), columnMat);
+      col.rotation.x = Math.PI / 2.2;
+      col.position.set(0, 0.002, 0.024);
+      flower.add(col);
+
+      const anther = new THREE.Mesh(
+        new THREE.SphereGeometry(0.013, 10, 8),
+        new THREE.MeshStandardMaterial({ color: '#fff4c8', roughness: 0.25 })
+      );
+      anther.position.set(0, 0.005, 0.042);
+      flower.add(anther);
+
+      flower.scale.setScalar(s);
+      return { flower, petalsToUnfurl, lipGroup, baseScale: s };
+    }
+
+    // Aerial Roots with Velamen Hygroscopic Color Response
+    function addAerialRoots(parent, origin, count, lengthMin, lengthMax, spread) {
+      const rootMat = new THREE.MeshPhysicalMaterial({
+        color: '#798a78', // shifts toward lush jade green when hydrated
+        roughness: 0.62,
+        metalness: 0.0,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.45
+      });
+      aerialRootMaterials.push(rootMat);
+      const tipMat = new THREE.MeshStandardMaterial({ color: '#8ad448', roughness: 0.38 });
+
+      for (let i = 0; i < count; i++) {
+        const len = lengthMin + Math.random() * (lengthMax - lengthMin);
+        const a = Math.random() * Math.PI * 2;
+        const pts = [];
+        for (let k = 0; k <= 7; k++) {
+          const t = k / 7;
+          const swayX = Math.cos(a) * spread * t + Math.sin(t * 5 + i) * 0.04;
+          const swayZ = Math.sin(a) * spread * t + Math.cos(t * 4 + i) * 0.04;
+          pts.push(new THREE.Vector3(origin.x + swayX, origin.y - t * len, origin.z + swayZ));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const rMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.0075 + Math.random() * 0.004, 6, false), rootMat);
+        parent.add(rMesh);
+
+        // Fresh emerald growing root cap (coifa)
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0085, 0.028, 6), tipMat);
+        const endPt = pts[pts.length - 1];
+        tip.position.copy(endPt);
+        tip.rotation.x = Math.PI;
+        parent.add(tip);
+      }
+    }
+
+    // Build all 5 Orchid Installations
+    function buildAllOrchids() {
+      const greenLeafMat = new THREE.MeshPhysicalMaterial({
+        map: textures.leafColor,
+        color: '#8fd07a',
+        normalMap: textures.leafNormal,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: textures.leafRough,
+        roughness: 0.34,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.24,
+        emissive: new THREE.Color('#1d4a24'),
+        emissiveIntensity: 0.12,
+        side: THREE.DoubleSide
+      });
+      const mottledLeafMat = new THREE.MeshPhysicalMaterial({
+        map: textures.mottledLeaf,
+        normalMap: textures.mottledLeafNormal,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        roughnessMap: textures.mottledLeafRough,
+        roughness: 0.34,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.22,
+        side: THREE.DoubleSide
+      });
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#37662f', roughness: 0.62 });
+
+      // 1. Phalaenopsis amabilis (on left stump in terracotta pot)
+      createPotWithSubstrate(new THREE.Vector3(-1.38, 0.96, 0.35), 0.25, 0.26, '#a3563b');
+      {
+        const sp = SPECIES_DATA[0];
+        const grp = new THREE.Group();
+        grp.position.set(-1.38, 1.22, 0.35);
+
+        // Broad leathery rosette leaves
+        const lGeo = makePetalGeometry(0.16, 0.36, 0.025, 0.05);
+        for (let i = 0; i < 5; i++) {
+          const lf = new THREE.Mesh(lGeo, greenLeafMat);
+          lf.rotation.y = (i / 5) * Math.PI * 2 + 0.3;
+          lf.rotation.x = 1.08 + (i % 2) * 0.12;
+          lf.castShadow = true;
+          grp.add(lf);
+        }
+
+        // Arched Flower Spike
+        const spikeCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.02, 0),
+          new THREE.Vector3(0.06, 0.38, 0.04),
+          new THREE.Vector3(0.18, 0.62, 0.14),
+          new THREE.Vector3(0.32, 0.56, 0.22)
+        ]);
+        const spike = new THREE.Mesh(new THREE.TubeGeometry(spikeCurve, 20, 0.009, 6, false), stemMat);
+        grp.add(spike);
+
+        for (let b = 0; b < 6; b++) {
+          const t = 0.42 + b * 0.11;
+          const pt = spikeCurve.getPoint(Math.min(t, 0.98));
+          const fl = buildAnatomicalFlower('phalaenopsis', 1.12 - b * 0.07);
+          fl.flower.position.copy(pt);
+          fl.flower.lookAt(pt.clone().add(new THREE.Vector3(0.4, 0.05, 0.85)));
+          grp.add(fl.flower);
+          animatedBlooms.push({ ...fl, threshold: 0.18 + b * 0.1, speciesId: sp.id });
+          dewAnchorPoints.push(grp.position.clone().add(pt));
+        }
+
+        addAerialRoots(grp, new THREE.Vector3(0, 0.02, 0), 8, 0.25, 0.55, 0.22);
+        registerInteractiveOrchid(grp, sp);
+        scene.add(grp);
+      }
+
+      // 2. Cattleya labiata (Mounted directly on central mossy trunk)
+      {
+        const sp = SPECIES_DATA[1];
+        const grp = new THREE.Group();
+        grp.position.set(0.18, 1.72, -0.25);
+
+        // Pseudobulbs + Upright Leathery Leaves
+        for (let i = 0; i < 4; i++) {
+          const pb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), greenLeafMat);
+          pb.scale.set(0.75, 2.3, 0.65);
+          pb.position.set(-0.1 + i * 0.07, 0.08, (i % 2) * 0.05);
+          grp.add(pb);
+
+          const lf = new THREE.Mesh(makePetalGeometry(0.11, 0.34, 0.015, 0.04), greenLeafMat);
+          lf.position.set(-0.1 + i * 0.07, 0.16, (i % 2) * 0.05);
+          lf.rotation.x = 0.45 + (i % 2) * 0.25;
+          lf.rotation.y = (i - 1.5) * 0.55;
+          grp.add(lf);
+        }
+
+        // Two lush Cattleya stems with 4 regal blossoms
+        const bloomCoords = [
+          new THREE.Vector3(-0.08, 0.38, 0.14),
+          new THREE.Vector3(0.08, 0.44, 0.16),
+          new THREE.Vector3(0.19, 0.32, 0.1),
+          new THREE.Vector3(-0.18, 0.28, 0.09)
+        ];
+        bloomCoords.forEach((pt, idx) => {
+          const stCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.12, 0), pt]);
+          grp.add(new THREE.Mesh(new THREE.TubeGeometry(stCurve, 8, 0.008, 6, false), stemMat));
+          const fl = buildAnatomicalFlower('cattleya', 1.18 - idx * 0.05);
+          fl.flower.position.copy(pt);
+          fl.flower.lookAt(pt.clone().add(new THREE.Vector3(0.0, 0.12, 1.0)));
+          grp.add(fl.flower);
+          animatedBlooms.push({ ...fl, threshold: 0.2 + idx * 0.12, speciesId: sp.id });
+          dewAnchorPoints.push(grp.position.clone().add(pt));
+        });
+
+        addAerialRoots(grp, new THREE.Vector3(0, 0.0, 0), 10, 0.35, 0.72, 0.26);
+        registerInteractiveOrchid(grp, sp);
+        scene.add(grp);
+      }
+
+      // 3. Paphiopedilum callosum (On wooden bench in dark ceramic pot)
+      createPotWithSubstrate(new THREE.Vector3(1.55, 0.86, 0.55), 0.22, 0.23, '#2d3a36');
+      {
+        const sp = SPECIES_DATA[2];
+        const grp = new THREE.Group();
+        grp.position.set(1.55, 1.09, 0.55);
+
+        const lGeo = makePetalGeometry(0.11, 0.32, 0.015, 0.04);
+        for (let i = 0; i < 6; i++) {
+          const lf = new THREE.Mesh(lGeo, mottledLeafMat);
+          lf.rotation.y = (i / 6) * Math.PI * 2;
+          lf.rotation.x = 0.96;
+          grp.add(lf);
+        }
+
+        // Two tall velvety flower stalks with Venus Slipper blooms
+        [[-0.06, 0.38, 0.04], [0.09, 0.33, -0.03]].forEach(([x, y, z], idx) => {
+          const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x * 0.3, 0, z * 0.3), new THREE.Vector3(x, y, z)]);
+          grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.007, 6, false), stemMat));
+          const fl = buildAnatomicalFlower('paphiopedilum', 1.15 - idx * 0.08);
+          fl.flower.position.set(x, y, z);
+          fl.flower.lookAt(new THREE.Vector3(x - 0.6, y, z + 0.8));
+          grp.add(fl.flower);
+          animatedBlooms.push({ ...fl, threshold: 0.22 + idx * 0.16, speciesId: sp.id });
+          dewAnchorPoints.push(grp.position.clone().add(new THREE.Vector3(x, y, z)));
+        });
+
+        registerInteractiveOrchid(grp, sp);
+        scene.add(grp);
+      }
+
+      // 4. Vanda coerulea (Hanging Wooden Slatted Basket with Cascading Aerial Roots)
+      {
+        const sp = SPECIES_DATA[3];
+        const grp = new THREE.Group();
+        grp.position.set(-0.35, 2.52, 0.85);
+
+        // Hanging Chain / Wire to Roof
+        const wireMat = new THREE.MeshStandardMaterial({ color: '#3b4a42', metalness: 0.8, roughness: 0.35 });
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.75, 6), wireMat);
+        wire.position.y = 0.92;
+        grp.add(wire);
+
+        // Wooden Slatted Basket
+        const woodMat = new THREE.MeshStandardMaterial({
+          map: textures.woodColor,
+          normalMap: textures.woodNormal,
+          normalScale: new THREE.Vector2(0.8, 0.8),
+          roughnessMap: textures.woodRough,
+          roughness: 0.8,
+          metalness: 0.02
+        });
+        for (let r = 0; r < 3; r++) {
+          const y = -0.08 + r * 0.065;
+          const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.025), woodMat);
+          const b2 = b1.clone();
+          b1.position.set(0, y, 0.12); b2.position.set(0, y, -0.12);
+          const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.28), woodMat);
+          const b4 = b3.clone();
+          b3.position.set(0.12, y, 0); b4.position.set(-0.12, y, 0);
+          grp.add(b1, b2, b3, b4);
+        }
+
+        // Strap-like Vanda Leaves stacked symmetrically
+        const strapGeo = makePetalGeometry(0.055, 0.34, 0.01, 0.06);
+        for (let i = 0; i < 8; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const lf = new THREE.Mesh(strapGeo, greenLeafMat);
+          lf.position.set(0, 0.04 + Math.floor(i / 2) * 0.045, 0);
+          lf.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+          lf.rotation.x = 0.82;
+          grp.add(lf);
+        }
+
+        // Sapphire-Blue Vanda Inflorescence
+        const spikeCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.12, 0.02),
+          new THREE.Vector3(0.12, 0.28, 0.14),
+          new THREE.Vector3(0.22, 0.18, 0.26)
+        ]);
+        grp.add(new THREE.Mesh(new THREE.TubeGeometry(spikeCurve, 14, 0.008, 6, false), stemMat));
+
+        for (let b = 0; b < 5; b++) {
+          const pt = spikeCurve.getPoint(0.38 + b * 0.14);
+          const fl = buildAnatomicalFlower('vanda', 1.08);
+          fl.flower.position.copy(pt);
+          fl.flower.lookAt(pt.clone().add(new THREE.Vector3(0.25, -0.05, 0.9)));
+          grp.add(fl.flower);
+          animatedBlooms.push({ ...fl, threshold: 0.16 + b * 0.12, speciesId: sp.id });
+          dewAnchorPoints.push(grp.position.clone().add(pt));
+        }
+
+        // Signature Long Cascading Aerial Roots
+        addAerialRoots(grp, new THREE.Vector3(0, -0.1, 0), 22, 0.65, 1.38, 0.24);
+        registerInteractiveOrchid(grp, sp);
+        scene.add(grp);
+        swayingFoliage.push({ mesh: grp, phase: 1.2, amp: 0.009 });
+      }
+
+      // 5. Oncidium sphacelatum (Chuva-de-Ouro on upper right trunk)
+      {
+        const sp = SPECIES_DATA[4];
+        const grp = new THREE.Group();
+        grp.position.set(1.25, 1.72, -1.05);
+
+        const lGeo = makePetalGeometry(0.06, 0.42, 0.01, 0.07);
+        for (let i = 0; i < 6; i++) {
+          const lf = new THREE.Mesh(lGeo, greenLeafMat);
+          lf.rotation.y = (i / 6) * Math.PI * 2;
+          lf.rotation.x = 0.72;
+          grp.add(lf);
+        }
+
+        // Cascading Golden Spray Panicle
+        const sprayCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.05, 0),
+          new THREE.Vector3(-0.18, 0.48, 0.15),
+          new THREE.Vector3(-0.42, 0.52, 0.36),
+          new THREE.Vector3(-0.56, 0.26, 0.52)
+        ]);
+        grp.add(new THREE.Mesh(new THREE.TubeGeometry(sprayCurve, 20, 0.007, 6, false), stemMat));
+
+        for (let b = 0; b < 11; b++) {
+          const pt = sprayCurve.getPoint(0.28 + (b / 11) * 0.7);
+          const offset = new THREE.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.1);
+          const fl = buildAnatomicalFlower('oncidium', 1.12);
+          fl.flower.position.copy(pt).add(offset);
+          fl.flower.lookAt(fl.flower.position.clone().add(new THREE.Vector3(-0.4, 0.05, 0.85)));
+          grp.add(fl.flower);
+          animatedBlooms.push({ ...fl, threshold: 0.15 + b * 0.06, speciesId: sp.id });
+          if (b % 2 === 0) dewAnchorPoints.push(grp.position.clone().add(fl.flower.position));
+        }
+
+        addAerialRoots(grp, new THREE.Vector3(0, 0, 0), 8, 0.28, 0.58, 0.2);
+        registerInteractiveOrchid(grp, sp);
+        scene.add(grp);
+      }
+    }
+
+    function registerInteractiveOrchid(group, sp) {
+      // Invisible bounding proxy sphere for effortless click/tap raycasting
+      const hitSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.48, 10, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitSphere.position.set(0, 0.28, 0.08);
+      hitSphere.userData.speciesId = sp.id;
+      group.add(hitSphere);
+      orchidInteractables.push(hitSphere);
+    }
+
+    // =========================================================================
+    // 8. INSTANCED 3D DEW DROPS, IRRIGATION MIST & ANIMATED INSECTS
+    // =========================================================================
+    let dewInstanced = null;
+    const dewBasePositions = [];
+
+    function buildDewDrops() {
+      // Add extra dew positions across moss, petals, and glass edges
+      for (let i = 0; i < 65; i++) {
+        const anchor = dewAnchorPoints[i % dewAnchorPoints.length];
+        if (!anchor) continue;
+        dewBasePositions.push(
+          anchor.clone().add(new THREE.Vector3(
+            (Math.random() - 0.5) * 0.28,
+            (Math.random() - 0.5) * 0.18,
+            (Math.random() - 0.5) * 0.28
+          ))
+        );
+      }
+      const dropGeo = new THREE.SphereGeometry(0.011, 10, 8);
+      dropGeo.scale(1.0, 0.78, 1.0);
+      const dropMat = new THREE.MeshPhysicalMaterial({
+        color: '#e8fbff',
+        roughness: 0.02,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        transparent: true,
+        opacity: 0.86
+      });
+      dewInstanced = new THREE.InstancedMesh(dropGeo, dropMat, dewBasePositions.length);
+      scene.add(dewInstanced);
+    }
+
+    // Irrigation Mist & Ambient Floating Spores / Fireflies
+    const mistCount = 460;
+    const mistPositions = new Float32Array(mistCount * 3);
+    const mistVel = new Float32Array(mistCount * 3);
+    let mistPoints = null;
+
+    function buildIrrigationMist() {
+      const geo = new THREE.BufferGeometry();
+      for (let i = 0; i < mistCount; i++) {
+        resetMistParticle(i, true);
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(mistPositions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: '#d4f6ff',
+        size: 0.055,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      mistPoints = new THREE.Points(geo, mat);
+      scene.add(mistPoints);
+    }
+
+    function resetMistParticle(i, randomY) {
+      const noz = irrigationNozzles[i % irrigationNozzles.length] || new THREE.Vector3(0, 3.7, 0);
+      const spread = randomY ? Math.random() * 2.2 : 0.06;
+      mistPositions[i * 3] = noz.x + (Math.random() - 0.5) * spread * 2.2;
+      mistPositions[i * 3 + 1] = randomY ? (0.3 + Math.random() * 3.4) : noz.y;
+      mistPositions[i * 3 + 2] = noz.z + (Math.random() - 0.5) * spread * 2.2;
+      mistVel[i * 3] = (Math.random() - 0.5) * 0.65;
+      mistVel[i * 3 + 1] = -(0.55 + Math.random() * 0.85);
+      mistVel[i * 3 + 2] = (Math.random() - 0.5) * 0.65;
+    }
+
+    // Floating Golden Pollen / Fireflies
+    const moteCount = 95;
+    const motePos = new Float32Array(moteCount * 3);
+    let motePoints = null;
+    function buildAmbientMotes() {
+      const geo = new THREE.BufferGeometry();
+      for (let i = 0; i < moteCount; i++) {
+        motePos[i * 3] = (Math.random() - 0.5) * 6.5;
+        motePos[i * 3 + 1] = 0.4 + Math.random() * 3.2;
+        motePos[i * 3 + 2] = (Math.random() - 0.5) * 5.8;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      const mat = new THREE.PointsMaterial({
+        color: '#ffe696',
+        size: 0.045,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      motePoints = new THREE.Points(geo, mat);
+      scene.add(motePoints);
+    }
+
+    // Animated Tropical Butterflies (Morpho Blue & Heliconius Gold) + Orchid Bees
+    const butterflies = [];
+    const orchidBees = [];
+
+    function buildButterfliesAndInsects() {
+      const wingConfigs = [
+        { color: '#2ea8ff', emissive: '#0c3f8a', center: new THREE.Vector3(-0.3, 2.05, 0.35), rx: 1.4, rz: 1.1, speed: 0.48 },
+        { color: '#ffae3d', emissive: '#6e3208', center: new THREE.Vector3(0.65, 1.85, -0.35), rx: 1.2, rz: 0.95, speed: 0.56 },
+        { color: '#eb75e1', emissive: '#661a5e', center: new THREE.Vector3(-0.85, 1.75, 0.45), rx: 0.95, rz: 1.15, speed: 0.42 }
+      ];
+
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.bezierCurveTo(0.04, 0.06, 0.11, 0.05, 0.09, -0.01);
+      wingShape.bezierCurveTo(0.08, -0.06, 0.03, -0.07, 0, -0.02);
+      const wingGeo = new THREE.ShapeGeometry(wingShape, 10);
+
+      wingConfigs.forEach((cfg, idx) => {
+        const bGroup = new THREE.Group();
+        const wMat = new THREE.MeshPhysicalMaterial({
+          color: cfg.color,
+          emissive: cfg.emissive,
+          emissiveIntensity: 0.35,
+          roughness: 0.25,
+          metalness: 0.42,
+          clearcoat: 0.6,
+          side: THREE.DoubleSide
+        });
+
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.005, 0.004, 0.07, 6),
+          new THREE.MeshStandardMaterial({ color: '#1a1816', roughness: 0.8 })
+        );
+        body.rotation.x = Math.PI / 2;
+        bGroup.add(body);
+
+        const leftWing = new THREE.Mesh(wingGeo, wMat);
+        leftWing.rotation.x = Math.PI / 2;
+        leftWing.scale.x = -1;
+        const rightWing = new THREE.Mesh(wingGeo, wMat);
+        rightWing.rotation.x = Math.PI / 2;
+        bGroup.add(leftWing, rightWing);
+
+        scene.add(bGroup);
+        butterflies.push({
+          group: bGroup,
+          leftWing,
+          rightWing,
+          ...cfg,
+          phase: idx * 2.1
+        });
+      });
+
+      // Iridescent Emerald Orchid Bees (Euglossa)
+      const beeMat = new THREE.MeshPhysicalMaterial({
+        color: '#2be08c',
+        metalness: 0.85,
+        roughness: 0.18,
+        clearcoat: 1.0
+      });
+      const beeWingMat = new THREE.MeshBasicMaterial({ color: '#eefcff', transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+      [SPECIES_DATA[1].position, SPECIES_DATA[4].position].forEach((anchor, idx) => {
+        const bee = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), beeMat);
+        torso.scale.set(0.85, 0.85, 1.45);
+        bee.add(torso);
+        const wL = new THREE.Mesh(new THREE.PlaneGeometry(0.028, 0.012), beeWingMat);
+        wL.position.set(-0.018, 0.01, 0);
+        const wR = wL.clone();
+        wR.position.x = 0.018;
+        bee.add(wL, wR);
+        scene.add(bee);
+        orchidBees.push({ group: bee, wL, wR, anchor: anchor.clone().add(new THREE.Vector3(0, 0.25, 0.18)), phase: idx * 3.14 });
+      });
+    }
+
+    // Build Entire Scene
+    buildGreenhouse();
+    buildNaturalTrunksAndMoss();
+    buildHangingVines();
+    createBromeliad(new THREE.Vector3(-0.75, 0.24, 0.65), 1.05, '#e84355');
+    createBromeliad(new THREE.Vector3(0.68, 0.24, 0.62), 0.92, '#f5842c');
+    createBromeliad(new THREE.Vector3(-0.88, 1.72, -0.22), 0.72, '#d93870');
+    createBromeliad(new THREE.Vector3(1.02, 1.58, -1.02), 0.66, '#e88a2c');
+    createBromeliad(new THREE.Vector3(-1.72, 0.2, 1.15), 0.78, '#d94f6a');
+    createFern(new THREE.Vector3(-2.05, 0.34, -1.35), 1.5);
+    createFern(new THREE.Vector3(1.85, 0.34, -1.85), 1.6);
+    createFern(new THREE.Vector3(-0.35, 0.36, -1.95), 1.25);
+    createFern(new THREE.Vector3(2.55, 0.3, 0.95), 1.2);
+    createFern(new THREE.Vector3(-2.65, 0.3, -0.25), 1.35);
+    buildAllOrchids();
+    buildDewDrops();
+    buildIrrigationMist();
+    buildAmbientMotes();
+    buildButterfliesAndInsects();
+
+    // =========================================================================
+    // 9. SMOOTH ORBIT, TOUCH PINCH-ZOOM & MACRO CAMERA CONTROLLER
+    // =========================================================================
+    const camRig = {
+      target: CAMERA_PRESETS.overview.target.clone(),
+      goalTarget: CAMERA_PRESETS.overview.target.clone(),
+      spherical: new THREE.Spherical().setFromVector3(
+        CAMERA_PRESETS.overview.pos.clone().sub(CAMERA_PRESETS.overview.target)
+      ),
+      goalSpherical: new THREE.Spherical().setFromVector3(
+        CAMERA_PRESETS.overview.pos.clone().sub(CAMERA_PRESETS.overview.target)
+      ),
+      goalFov: 46,
+      dragging: false,
+      pointerDownPos: { x: 0, y: 0 },
+      lastPointer: { x: 0, y: 0 },
+      pinchDist: 0,
+      movedDistance: 0
+    };
+
+    function moveCameraTo(pos, target, fov) {
+      camRig.goalTarget.copy(target);
+      const offset = pos.clone().sub(target);
+      camRig.goalSpherical.setFromVector3(offset);
+      camRig.goalFov = fov || 46;
+    }
+
+    const domEl = renderer.domElement;
+    const activePointers = new Map();
+
+    domEl.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        camRig.dragging = true;
+        camRig.movedDistance = 0;
+        camRig.pointerDownPos = { x: e.clientX, y: e.clientY };
+        camRig.lastPointer = { x: e.clientX, y: e.clientY };
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        camRig.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+      initAudioOnGesture();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const delta = (camRig.pinchDist - dist) * 0.01;
+        camRig.goalSpherical.radius = THREE.MathUtils.clamp(camRig.goalSpherical.radius + delta, 0.55, 8.2);
+        camRig.pinchDist = dist;
+        return;
+      }
+
+      if (!camRig.dragging) return;
+      const dx = e.clientX - camRig.lastPointer.x;
+      const dy = e.clientY - camRig.lastPointer.y;
+      camRig.movedDistance += Math.hypot(dx, dy);
+      camRig.lastPointer = { x: e.clientX, y: e.clientY };
+
+      camRig.goalSpherical.theta -= dx * 0.0065;
+      camRig.goalSpherical.phi = THREE.MathUtils.clamp(camRig.goalSpherical.phi - dy * 0.0055, 0.35, Math.PI * 0.49);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      const wasTap = camRig.dragging && camRig.movedDistance < 7 && activePointers.size === 1;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) camRig.dragging = false;
+      if (wasTap) handleCanvasTap(e.clientX, e.clientY);
+    });
+
+    domEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camRig.goalSpherical.radius = THREE.MathUtils.clamp(
+        camRig.goalSpherical.radius + e.deltaY * 0.0028,
+        0.52,
+        8.2
+      );
+    }, { passive: false });
+
+    // Raycast Tap to Focus on an Orchid in Macro Camera
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function handleCanvasTap(clientX, clientY) {
+      if (state.mode === 'contemplation') return;
+      const rect = domEl.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(orchidInteractables, false);
+      if (hits.length > 0) {
+        const spId = hits[0].object.userData.speciesId;
+        focusSpeciesMacro(spId);
+      }
+    }
+
+    // =========================================================================
+    // 10. PROCEDURAL TROPICAL AMBIENT AUDIO (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let mistGain = null;
+    let ambTimer = null;
+
+    function initAudioOnGesture() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended' && state.audioEnabled) audioCtx.resume();
+        return;
+      }
+      if (!state.audioEnabled) return;
+      setupWebAudio();
+    }
+
+    function setupWebAudio() {
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      audioCtx = new AudioContextCls();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = state.audioEnabled ? 0.35 : 0.0;
+      masterGain.connect(audioCtx.destination);
+
+      // Soft Tropical Breeze / Rain Bed (Filtered Pink Noise)
+      const bufSize = audioCtx.sampleRate * 3;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.02) * 0.45;
+      }
+
+      const windSrc = audioCtx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+      const windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = 'lowpass';
+      windFilter.frequency.value = 520;
+      const windGain = audioCtx.createGain();
+      windGain.gain.value = 0.22;
+      windSrc.connect(windFilter).connect(windGain).connect(masterGain);
+      windSrc.start();
+
+      // Dedicated Irrigation Mist Spray Layer
+      const mistSrc = audioCtx.createBufferSource();
+      mistSrc.buffer = noiseBuf;
+      mistSrc.loop = true;
+      const mistFilter = audioCtx.createBiquadFilter();
+      mistFilter.type = 'bandpass';
+      mistFilter.frequency.value = 2400;
+      mistFilter.Q.value = 0.7;
+      mistGain = audioCtx.createGain();
+      mistGain.gain.value = 0.0;
+      mistSrc.connect(mistFilter).connect(mistGain).connect(masterGain);
+      mistSrc.start();
+
+      // Periodic Dew Drops & Tropical Bird/Cricket Notes
+      ambTimer = window.setInterval(() => {
+        if (!audioCtx || !state.audioEnabled || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        // Water droplet plink
+        if (Math.random() < 0.55) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          const baseF = 780 + Math.random() * 680;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseF, now);
+          osc.frequency.exponentialRampToValueAtTime(baseF * 1.48, now + 0.09);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.08, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+          osc.connect(g).connect(masterGain);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+        // Daytime bird chirp or Nighttime cricket trill
+        const isNight = state.hour < 5.5 || state.hour > 19.2;
+        if (Math.random() < 0.32) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          if (isNight) {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(3600 + Math.random() * 400, now);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(0.025, now + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.35);
+            osc.connect(g).connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.38);
+          } else {
+            osc.type = 'sine';
+            const f = 1850 + Math.random() * 900;
+            osc.frequency.setValueAtTime(f, now);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.28, now + 0.12);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.26);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(0.045, now + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+            osc.connect(g).connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          }
+        }
+      }, 1700);
+    }
+
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      if (state.audioEnabled) {
+        if (!audioCtx) setupWebAudio();
+        else if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(0.36, audioCtx.currentTime, 0.25);
+        showToast('Sons tropicais ativados');
+      } else {
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.2);
+        showToast('Áudio silenciado');
+      }
+      const btn = document.getElementById('btn-audio');
+      btn.classList.toggle('active', state.audioEnabled);
+      btn.innerHTML = (state.audioEnabled ? '🔊' : '🔇') + ' <span class="btn-lbl">Som</span>';
+    }
+
+    // =========================================================================
+    // 11. DYNAMIC LIGHTING, CLIMATE & GROWTH SIMULATION
+    // =========================================================================
+    function formatHour(h) {
+      const wrapped = ((h % 24) + 24) % 24;
+      const hh = Math.floor(wrapped);
+      const mm = Math.floor((wrapped - hh) * 60);
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function updateLightingAndClimate() {
+      const h = state.hour;
+      const lightFactor = state.luminosity / 100;
+      const humFactor = state.humidity / 100;
+
+      // Solar elevation & azimuth across 24h cycle
+      const sunAngle = ((h - 6) / 12) * Math.PI; // 0 at 06:00, PI/2 at 12:00, PI at 18:00
+      const sunElev = Math.sin(sunAngle);
+      const isDay = sunElev > -0.08;
+      const dayBlend = THREE.MathUtils.clamp((sunElev + 0.12) / 0.35, 0, 1);
+
+      sunLight.position.set(
+        Math.cos(sunAngle) * 8.5,
+        Math.max(1.2, sunElev * 10.5),
+        4.2 - Math.abs(sunElev) * 1.5
+      );
+
+      // Sky & Fog colors across Dawn / Noon / Golden Hour / Night
+      const nightBg = new THREE.Color('#061114');
+      const dawnBg = new THREE.Color('#2c2530');
+      const dayBg = new THREE.Color('#143127');
+      const goldenBg = new THREE.Color('#30251c');
+
+      const skyCol = new THREE.Color();
+      if (h < 5.2 || h > 19.8) {
+        skyCol.copy(nightBg);
+      } else if (h < 8.0) {
+        skyCol.lerpColors(dawnBg, dayBg, (h - 5.2) / 2.8);
+      } else if (h < 16.0) {
+        skyCol.copy(dayBg);
+      } else if (h < 18.6) {
+        skyCol.lerpColors(dayBg, goldenBg, (h - 16.0) / 2.6);
+      } else {
+        skyCol.lerpColors(goldenBg, nightBg, (h - 18.6) / 1.2);
+      }
+
+      // Warm temperature tint
+      if (state.temperature > 29) {
+        skyCol.lerp(new THREE.Color('#332619'), (state.temperature - 29) * 0.03);
+      }
+
+      scene.background.copy(skyCol);
+      scene.fog.color.copy(skyCol).lerp(new THREE.Color('#2f5a4e'), humFactor * 0.3 * dayBlend);
+      scene.fog.density = 0.013 + humFactor * 0.02 + (state.irrigating ? 0.01 : 0);
+
+      // Atmosphere dome follows the time of day
+      atmosphereDomeMat.uniforms.uTop.value.copy(skyCol).multiplyScalar(0.85);
+      atmosphereDomeMat.uniforms.uHorizon.value.copy(skyCol).lerp(new THREE.Color('#9fd6bb'), 0.35 * dayBlend + 0.08);
+      atmosphereDomeMat.uniforms.uBottom.value.copy(skyCol).multiplyScalar(0.32);
+
+      // Sun Color & Intensity
+      const warmSun = new THREE.Color('#ffaa60');
+      const noonSun = new THREE.Color('#fff5df');
+      const moonSun = new THREE.Color('#6e9bff');
+      const goldenFactor = Math.max(0, 1 - Math.abs(sunElev) * 2.2);
+      if (isDay) {
+        sunLight.color.lerpColors(noonSun, warmSun, goldenFactor * 0.85);
+        sunLight.intensity = (0.35 + dayBlend * 2.15) * (0.35 + lightFactor * 0.85);
+      } else {
+        sunLight.color.copy(moonSun);
+        sunLight.intensity = 0.42;
+      }
+
+      hemiLight.intensity = 0.14 + dayBlend * 0.26 * (0.4 + lightFactor * 0.6);
+      rimLight.intensity = 0.4 + (1 - dayBlend) * 0.45;
+      skyFill.intensity = (0.05 + dayBlend * 0.2) * (0.4 + lightFactor * 0.6);
+      keyFill.intensity = 0.09 + dayBlend * 0.15;
+      bounceLight.intensity = 0.07 + dayBlend * 0.13;
+
+      // Volumetric sunbeams respond to daylight, luminosity & humidity
+      sunbeamUniforms.uOpacity.value = dayBlend * lightFactor * (0.05 + humFactor * 0.06);
+      sunbeamUniforms.uColor.value.copy(sunLight.color);
+
+      // Night greenhouse lanterns glow warmly after sunset
+      const nightGlow = 1 - dayBlend;
+      nightLanterns.forEach((l) => {
+        l.light.intensity = nightGlow * 3.2;
+        l.bulb.material.emissiveIntensity = 0.2 + nightGlow * 2.6;
+        l.shade.material.emissiveIntensity = 0.2 + nightGlow * 1.6;
+        l.shade.material.opacity = 0.3 + nightGlow * 0.3;
+        l.glow.material.opacity = nightGlow * 0.85;
+        l.glow.scale.setScalar(0.85 + nightGlow * 0.65);
+      });
+
+      // Glass condensation opacity linked to humidity
+      glassMaterials.forEach((gm) => {
+        gm.opacity = 0.055 + humFactor * 0.1;
+        gm.roughness = 0.08 + humFactor * 0.2;
+      });
+
+      // Velamen Aerial Roots shift from dry silvery-gray to hydrated lush jade-green
+      const dryVelamen = new THREE.Color('#a4b0a5');
+      const wetVelamen = new THREE.Color('#398f46');
+      const wetBlend = THREE.MathUtils.clamp(state.hydration * 0.75 + humFactor * 0.25, 0, 1);
+      aerialRootMaterials.forEach((m) => {
+        m.color.lerpColors(dryVelamen, wetVelamen, wetBlend);
+        m.roughness = 0.82 - wetBlend * 0.44;
+      });
+
+      // Substrate darkens slightly when wet
+      substrateMaterials.forEach((m) => {
+        m.roughness = 0.94 - wetBlend * 0.42;
+      });
+
+      // Compute Botanical Vitality Score (Ideal: 20-28°C, 65-88% Hum, 55-85% Light)
+      const tScore = 1 - Math.min(1, Math.abs(state.temperature - 24.5) / 14);
+      const hScore = 1 - Math.min(1, Math.abs(state.humidity - 78) / 45);
+      const lScore = 1 - Math.min(1, Math.abs(state.luminosity - 72) / 55);
+      const vitality = Math.round(THREE.MathUtils.clamp((tScore * 0.34 + hScore * 0.38 + lScore * 0.28) * 100, 32, 100));
+
+      document.getElementById('tele-temp').textContent = `${Math.round(state.temperature)}°C`;
+      document.getElementById('tele-hum').textContent = `${Math.round(state.humidity)}%`;
+      document.getElementById('tele-light').textContent = `${Math.round(state.luminosity)}%`;
+      document.getElementById('tele-time').textContent = formatHour(state.hour);
+      document.getElementById('tele-vit').textContent = `${vitality}%`;
+      const vDot = document.getElementById('tele-vit-dot');
+      vDot.style.background = vitality >= 80 ? '#52d69b' : (vitality >= 60 ? '#f2b866' : '#f06a6a');
+    }
+
+    function updateBloomGrowth() {
+      const g = state.growth; // 0 to 1
+      animatedBlooms.forEach((b) => {
+        const local = THREE.MathUtils.clamp((g - b.threshold) / 0.42, 0, 1);
+        const eased = 1 - Math.pow(1 - local, 3);
+        const sc = b.baseScale * (0.14 + eased * 0.86);
+        b.flower.scale.setScalar(sc);
+
+        // Unfurl petals from closed bud inward to full blossom
+        b.petalsToUnfurl.forEach((pet) => {
+          const closedX = 1.12;
+          pet.rotation.x = THREE.MathUtils.lerp(closedX, pet.userData.openRotX, eased);
+        });
+        b.lipGroup.scale.setScalar(0.2 + eased * 0.8);
+      });
+
+      const stageLbl = document.getElementById('bloom-stage-label');
+      if (g < 0.28) stageLbl.textContent = 'Brotação & Botões';
+      else if (g < 0.72) stageLbl.textContent = 'Abertura Floral';
+      else stageLbl.textContent = 'Floração Plena';
+    }
+
+    // =========================================================================
+    // 12. UI BINDINGS, MODES, MACRO CAMERA & PRESETS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    // Populate Species List
+    const speciesListEl = document.getElementById('species-list');
+    SPECIES_DATA.forEach((sp) => {
+      const btn = document.createElement('button');
+      btn.className = 'species-item';
+      btn.dataset.species = sp.id;
+      btn.innerHTML = `
+        <span class="species-swatch" style="background: linear-gradient(135deg, ${sp.color}, ${sp.accent})"></span>
+        <span class="species-meta">
+          <strong>${sp.name}</strong>
+          <span>${sp.scientific}</span>
+        </span>
+        <span style="font-size:0.72rem;color:#9eb9ac;">🔬</span>
+      `;
+      btn.addEventListener('click', () => focusSpeciesMacro(sp.id));
+      speciesListEl.appendChild(btn);
+    });
+
+    function focusSpeciesMacro(speciesId) {
+      const sp = SPECIES_DATA.find((s) => s.id === speciesId);
+      if (!sp) return;
+      state.macroActive = true;
+      state.selectedSpeciesId = sp.id;
+      state.autoOrbit = false;
+      document.getElementById('btn-auto-orbit').classList.remove('active');
+
+      const camPos = sp.position.clone().add(sp.macroOffset);
+      const lookPos = sp.position.clone().add(sp.macroLookOffset);
+      moveCameraTo(camPos, lookPos, 32);
+
+      document.getElementById('macro-vignette').classList.add('active');
+      document.getElementById('btn-macro-cycle').classList.add('macro-active');
+      document.querySelectorAll('.dock-btn[data-cam]').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.species-item').forEach((b) => {
+        b.classList.toggle('active', b.dataset.species === sp.id);
+      });
+
+      // Populate Botanical Inspector Card
+      document.getElementById('insp-name').textContent = sp.name;
+      document.getElementById('insp-sci').textContent = sp.scientific;
+      document.getElementById('insp-desc').textContent = sp.desc;
+      document.getElementById('insp-tags').innerHTML = sp.anatomy
+        .map((t) => `<span class="anatomy-tag">${t}</span>`)
+        .join('');
+      document.getElementById('inspector-card').classList.remove('hidden');
+
+      if (window.innerWidth <= 820) setPanelOpen(false);
+    }
+
+    function exitMacro(presetKey) {
+      state.macroActive = false;
+      state.selectedSpeciesId = null;
+      document.getElementById('macro-vignette').classList.remove('active');
+      document.getElementById('btn-macro-cycle').classList.remove('macro-active');
+      document.getElementById('inspector-card').classList.add('hidden');
+      document.querySelectorAll('.species-item').forEach((b) => b.classList.remove('active'));
+
+      const key = presetKey || 'overview';
+      const p = CAMERA_PRESETS[key] || CAMERA_PRESETS.overview;
+      moveCameraTo(p.pos, p.target, p.fov);
+      document.querySelectorAll('.dock-btn[data-cam]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === key);
+      });
+    }
+
+    function setPanelOpen(open) {
+      state.panelOpen = open;
+      document.getElementById('side-panel').classList.toggle('collapsed', !open);
+      document.getElementById('btn-toggle-panel').classList.toggle('active', open);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.body.classList.toggle('mode-contemplation', mode === 'contemplation');
+      document.getElementById('contemplate-pill').classList.toggle('visible', mode === 'contemplation');
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+
+      const titleEl = document.getElementById('panel-title');
+      if (mode === 'explore') {
+        titleEl.textContent = 'Exploração & Espécies';
+        state.autoOrbit = false;
+        document.getElementById('btn-auto-orbit').classList.remove('active');
+        if (window.innerWidth > 820) setPanelOpen(true);
+      } else if (mode === 'cultivate') {
+        titleEl.textContent = 'Cultivo & Microclima';
+        setPanelOpen(true);
+        document.getElementById('sec-cultivation').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (mode === 'contemplation') {
+        state.autoOrbit = true;
+        exitMacro('overview');
+        if (!state.audioEnabled) showToast('Ative o som para imersão completa');
+      }
+    }
+
+    function toggleIrrigation() {
+      state.irrigating = !state.irrigating;
+      document.getElementById('btn-irrigate-top').classList.toggle('water-active', state.irrigating);
+      document.getElementById('btn-mist-toggle').classList.toggle('active', state.irrigating);
+      document.getElementById('btn-mist-toggle').textContent = state.irrigating ? '⏹ Parar Nebulização' : '💦 Nebulizar';
+      if (mistGain && audioCtx) {
+        mistGain.gain.setTargetAtTime(state.irrigating ? 0.22 : 0.0, audioCtx.currentTime, 0.35);
+      }
+      showToast(state.irrigating ? 'Nebulização ativada — hidratando velame e folhas' : 'Nebulização encerrada');
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.mode-btn').forEach((b) => {
+      b.addEventListener('click', () => setMode(b.dataset.mode));
+    });
+    document.getElementById('btn-exit-contemplate').addEventListener('click', () => setMode('explore'));
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+    document.getElementById('btn-irrigate-top').addEventListener('click', toggleIrrigation);
+    document.getElementById('btn-mist-toggle').addEventListener('click', toggleIrrigation);
+    document.getElementById('btn-toggle-panel').addEventListener('click', () => setPanelOpen(!state.panelOpen));
+    document.getElementById('btn-close-panel').addEventListener('click', () => setPanelOpen(false));
+    document.getElementById('btn-close-inspector').addEventListener('click', () => exitMacro('overview'));
+    document.getElementById('btn-insp-overview').addEventListener('click', () => exitMacro('overview'));
+    document.getElementById('btn-insp-water').addEventListener('click', () => {
+      if (!state.irrigating) toggleIrrigation();
+      state.hydration = Math.min(1, state.hydration + 0.18);
+      state.humidity = Math.min(98, state.humidity + 6);
+      syncSlidersFromState();
+      updateLightingAndClimate();
+      showToast('Orvalho renovado nas pétalas');
+    });
+
+    document.getElementById('btn-fertilize').addEventListener('click', () => {
+      state.growth = Math.min(1, state.growth + 0.15);
+      state.hydration = Math.min(1, state.hydration + 0.1);
+      syncSlidersFromState();
+      updateBloomGrowth();
+      showToast('Substrato nutrido — vigor floral ampliado');
+    });
+
+    document.getElementById('btn-timelapse').addEventListener('click', (e) => {
+      state.timelapse = !state.timelapse;
+      if (state.timelapse && state.growth > 0.94) state.growth = 0.08;
+      e.currentTarget.classList.toggle('active', state.timelapse);
+      e.currentTarget.textContent = state.timelapse ? '⏸ Pausar Time-Lapse' : '⏩ Florescimento Acelerado';
+      showToast(state.timelapse ? 'Crescimento e floração acelerados' : 'Time-lapse pausado');
+    });
+
+    document.getElementById('btn-cycle-toggle').addEventListener('click', (e) => {
+      state.autoCycle = !state.autoCycle;
+      e.currentTarget.classList.toggle('active', state.autoCycle);
+      e.currentTarget.textContent = state.autoCycle ? '⏸ Pausar Ciclo' : '▶ Auto-Ciclo';
+    });
+
+    // Camera Dock Buttons
+    document.querySelectorAll('.dock-btn[data-cam]').forEach((b) => {
+      b.addEventListener('click', () => exitMacro(b.dataset.cam));
+    });
+    let macroIdx = 0;
+    document.getElementById('btn-macro-cycle').addEventListener('click', () => {
+      const sp = SPECIES_DATA[macroIdx % SPECIES_DATA.length];
+      macroIdx++;
+      focusSpeciesMacro(sp.id);
+    });
+    document.getElementById('btn-auto-orbit').addEventListener('click', (e) => {
+      state.autoOrbit = !state.autoOrbit;
+      e.currentTarget.classList.toggle('active', state.autoOrbit);
+    });
+
+    // Sliders
+    const slTemp = document.getElementById('slider-temp');
+    const slHum = document.getElementById('slider-hum');
+    const slLight = document.getElementById('slider-light');
+    const slHour = document.getElementById('slider-hour');
+    const slGrowth = document.getElementById('slider-growth');
+
+    function syncSlidersFromState() {
+      slTemp.value = Math.round(state.temperature);
+      slHum.value = Math.round(state.humidity);
+      slLight.value = Math.round(state.luminosity);
+      slHour.value = state.hour.toFixed(1);
+      slGrowth.value = Math.round(state.growth * 100);
+      document.getElementById('val-temp').textContent = `${Math.round(state.temperature)}°C`;
+      document.getElementById('val-hum').textContent = `${Math.round(state.humidity)}%`;
+      document.getElementById('val-light').textContent = `${Math.round(state.luminosity)}%`;
+      document.getElementById('val-hour').textContent = formatHour(state.hour);
+      document.getElementById('val-growth').textContent = `${Math.round(state.growth * 100)}%`;
+    }
+
+    slTemp.addEventListener('input', () => {
+      state.temperature = parseFloat(slTemp.value);
+      syncSlidersFromState();
+      updateLightingAndClimate();
+    });
+    slHum.addEventListener('input', () => {
+      state.humidity = parseFloat(slHum.value);
+      syncSlidersFromState();
+      updateLightingAndClimate();
+    });
+    slLight.addEventListener('input', () => {
+      state.luminosity = parseFloat(slLight.value);
+      syncSlidersFromState();
+      updateLightingAndClimate();
+    });
+    slHour.addEventListener('input', () => {
+      state.hour = parseFloat(slHour.value);
+      syncSlidersFromState();
+      updateLightingAndClimate();
+    });
+    slGrowth.addEventListener('input', () => {
+      state.growth = parseFloat(slGrowth.value) / 100;
+      syncSlidersFromState();
+      updateBloomGrowth();
+    });
+
+    // Climate Presets
+    const CLIMATE_PRESETS = {
+      amazon: { temp: 26, hum: 82, light: 76, hour: 9.5, label: 'Manhã Amazônica' },
+      mist: { temp: 19, hum: 94, light: 54, hour: 7.2, label: 'Neblina Serrana' },
+      golden: { temp: 27, hum: 70, light: 84, hour: 17.3, label: 'Hora Dourada' },
+      night: { temp: 20, hum: 88, light: 45, hour: 21.5, label: 'Noite Úmida' }
+    };
+    document.querySelectorAll('.preset-pill[data-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const p = CLIMATE_PRESETS[b.dataset.preset];
+        if (!p) return;
+        state.temperature = p.temp;
+        state.humidity = p.hum;
+        state.luminosity = p.light;
+        state.hour = p.hour;
+        document.querySelectorAll('.preset-pill[data-preset]').forEach((x) => x.classList.toggle('active', x === b));
+        syncSlidersFromState();
+        updateLightingAndClimate();
+        showToast(`Clima ajustado: ${p.label}`);
+      });
+    });
+
+    // Quality Profiles
+    document.querySelectorAll('.preset-pill[data-quality]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = b.dataset.quality;
+        state.quality = q;
+        document.querySelectorAll('.preset-pill[data-quality]').forEach((x) => x.classList.toggle('active', x === b));
+        if (q === 'high') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.shadowMap.enabled = true;
+        } else if (q === 'balanced') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          renderer.shadowMap.enabled = true;
+        } else {
+          renderer.setPixelRatio(1);
+          renderer.shadowMap.enabled = false;
+        }
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        scene.traverse((obj) => {
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => { m.needsUpdate = true; });
+          }
+        });
+        setPostQuality(q);
+        showToast(`Qualidade: ${b.textContent}`);
+      });
+    });
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'i' || e.key === 'I') toggleIrrigation();
+      else if (e.key === 'm' || e.key === 'M') document.getElementById('btn-macro-cycle').click();
+      else if (e.key === 'Escape') {
+        if (state.mode === 'contemplation') setMode('explore');
+        else if (state.macroActive) exitMacro('overview');
+      }
+    });
+
+    // Initial State Sync
+    resizePostTargets();
+    setPanelOpen(state.panelOpen);
+    syncSlidersFromState();
+    updateLightingAndClimate();
+    updateBloomGrowth();
+
+    // =========================================================================
+    // 13. MAIN ANIMATION LOOP & GPU CLEANUP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const dummy = new THREE.Object3D();
+    let frameCount = 0;
+    let fpsAccum = 0;
+    let rafId = null;
+
+    function animate() {
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // FPS Readout
+      frameCount++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.7) {
+        const fps = Math.round(frameCount / fpsAccum);
+        document.getElementById('fps-readout').textContent = `${fps} FPS`;
+        frameCount = 0;
+        fpsAccum = 0;
+      }
+
+      // Dynamic Lighting Auto-Cycle
+      if (state.autoCycle) {
+        state.hour = (state.hour + dt * 0.45) % 24;
+        slHour.value = state.hour.toFixed(1);
+        document.getElementById('val-hour').textContent = formatHour(state.hour);
+        updateLightingAndClimate();
+      }
+
+      // Accelerated Growth Time-Lapse
+      if (state.timelapse) {
+        state.growth += dt * 0.14;
+        if (state.growth >= 1) {
+          state.growth = 1;
+          state.timelapse = false;
+          const btn = document.getElementById('btn-timelapse');
+          btn.classList.remove('active');
+          btn.textContent = '⏩ Florescimento Acelerado';
+          showToast('Floração plena alcançada!');
+        }
+        slGrowth.value = Math.round(state.growth * 100);
+        document.getElementById('val-growth').textContent = `${Math.round(state.growth * 100)}%`;
+        updateBloomGrowth();
+      }
+
+      // Irrigation Hydration & Evaporation Physics
+      if (state.irrigating) {
+        state.humidity = Math.min(98, state.humidity + dt * 2.4);
+        state.hydration = Math.min(1, state.hydration + dt * 0.16);
+        slHum.value = Math.round(state.humidity);
+        document.getElementById('val-hum').textContent = `${Math.round(state.humidity)}%`;
+        updateLightingAndClimate();
+      } else {
+        const evapRate = Math.max(0.002, (state.temperature - 16) * 0.00055);
+        state.hydration = Math.max(0.25, state.hydration - dt * evapRate);
+      }
+
+      // Smooth Camera Damping & Auto-Orbit
+      if (state.autoOrbit && !camRig.dragging) {
+        camRig.goalSpherical.theta += dt * (state.mode === 'contemplation' ? 0.14 : 0.22);
+      }
+      camRig.target.lerp(camRig.goalTarget, 1 - Math.exp(-5.2 * dt));
+      camRig.spherical.radius = THREE.MathUtils.lerp(camRig.spherical.radius, camRig.goalSpherical.radius, 1 - Math.exp(-6 * dt));
+      camRig.spherical.phi = THREE.MathUtils.lerp(camRig.spherical.phi, camRig.goalSpherical.phi, 1 - Math.exp(-6 * dt));
+      camRig.spherical.theta = THREE.MathUtils.lerp(camRig.spherical.theta, camRig.goalSpherical.theta, 1 - Math.exp(-6 * dt));
+      camera.position.copy(camRig.target).add(new THREE.Vector3().setFromSpherical(camRig.spherical));
+      camera.lookAt(camRig.target);
+
+      if (Math.abs(camera.fov - camRig.goalFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, camRig.goalFov, 1 - Math.exp(-5 * dt));
+        camera.updateProjectionMatrix();
+      }
+
+      // Gentle Tropical Breeze on Ferns, Bromeliads & Hanging Vanda
+      swayingFoliage.forEach((f) => {
+        f.mesh.rotation.z = Math.sin(t * 1.15 + f.phase) * f.amp;
+        f.mesh.rotation.x = Math.cos(t * 0.85 + f.phase) * (f.amp * 0.65);
+      });
+
+      // Dew Drops Scale & Glisten (responds to humidity & irrigation)
+      if (dewInstanced) {
+        const dewScale = THREE.MathUtils.clamp((state.humidity - 28) / 62, 0.2, 1.35) * (state.irrigating ? 1.18 : 1.0);
+        for (let i = 0; i < dewBasePositions.length; i++) {
+          const p = dewBasePositions[i];
+          const pulse = 0.92 + Math.sin(t * 2.0 + i) * 0.08;
+          dummy.position.copy(p);
+          dummy.scale.setScalar(dewScale * pulse);
+          dummy.updateMatrix();
+          dewInstanced.setMatrixAt(i, dummy.matrix);
+        }
+        dewInstanced.instanceMatrix.needsUpdate = true;
+      }
+
+      // Irrigation Mist Particles
+      if (mistPoints) {
+        const targetOp = state.irrigating ? 0.62 : Math.max(0, (state.humidity - 85) * 0.012);
+        mistPoints.material.opacity = THREE.MathUtils.lerp(mistPoints.material.opacity, targetOp, 1 - Math.exp(-4 * dt));
+        if (mistPoints.material.opacity > 0.01) {
+          const posArr = mistPoints.geometry.attributes.position.array;
+          for (let i = 0; i < mistCount; i++) {
+            posArr[i * 3] += mistVel[i * 3] * dt + Math.sin(t * 2 + i) * 0.002;
+            posArr[i * 3 + 1] += mistVel[i * 3 + 1] * dt;
+            posArr[i * 3 + 2] += mistVel[i * 3 + 2] * dt;
+            if (posArr[i * 3 + 1] < 0.15) resetMistParticle(i, false);
+          }
+          mistPoints.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+
+      // Ambient Pollen / Night Fireflies
+      if (motePoints) {
+        const isNight = state.hour < 5.5 || state.hour > 19.0;
+        motePoints.material.color.set(isNight ? '#b5ff6b' : '#ffeaa0');
+        motePoints.material.opacity = isNight ? (0.45 + Math.sin(t * 2.6) * 0.28) : 0.32;
+        const posArr = motePoints.geometry.attributes.position.array;
+        for (let i = 0; i < moteCount; i++) {
+          posArr[i * 3] += Math.sin(t * 0.6 + i * 1.7) * 0.0025;
+          posArr[i * 3 + 1] += Math.cos(t * 0.8 + i * 1.3) * 0.0018;
+          posArr[i * 3 + 2] += Math.cos(t * 0.5 + i * 2.1) * 0.0025;
+        }
+        motePoints.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // Animated Butterflies (Flapping + 3D Lissajous Flight)
+      butterflies.forEach((b) => {
+        const a = t * b.speed + b.phase;
+        const nx = b.center.x + Math.sin(a) * b.rx;
+        const ny = b.center.y + Math.sin(a * 2.3) * 0.28;
+        const nz = b.center.z + Math.cos(a * 1.3) * b.rz;
+        const prev = b.group.position.clone();
+        b.group.position.set(nx, ny, nz);
+        b.group.lookAt(nx + (nx - prev.x) * 10, ny + (ny - prev.y) * 5, nz + (nz - prev.z) * 10);
+        const flap = Math.sin(t * 15 + b.phase) * 0.88;
+        b.leftWing.rotation.y = flap;
+        b.rightWing.rotation.y = -flap;
+      });
+
+      // Iridescent Orchid Bees
+      orchidBees.forEach((bee) => {
+        const a = t * 2.4 + bee.phase;
+        bee.group.position.set(
+          bee.anchor.x + Math.cos(a) * 0.26,
+          bee.anchor.y + Math.sin(a * 1.9) * 0.09,
+          bee.anchor.z + Math.sin(a) * 0.22
+        );
+        bee.group.rotation.y = -a;
+        const wf = Math.sin(t * 48) * 0.65;
+        bee.wL.rotation.z = wf;
+        bee.wR.rotation.z = -wf;
+      });
+
+      sunbeamUniforms.uTime.value = t;
+      renderFrame(t);
+    }
+
+    // Resize Handling
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizePostTargets();
+    });
+
+    // GPU Resource Disposal on Unload
+    window.addEventListener('beforeunload', () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (ambTimer) clearInterval(ambTimer);
+      if (audioCtx) audioCtx.close();
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      renderer.dispose();
+    });
+
+    window.__garden = { scene, camera, renderer, THREE, state };
+
+    // Start Loop & Reveal Scene Smoothly
+    animate();
+    window.setTimeout(() => {
+      document.getElementById('loader').classList.add('hidden');
+    }, 350);
+  })();
+  </script>
+</body>
+</html>

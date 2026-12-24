@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { CABIN, GREENHOUSE, greenhouseGap, POOL } from "@/lib/environment/landmarks";
+import { branchDistance, buildingGap, CABIN, GREENHOUSE, greenhouseGap, padGap, PADS, POOL, STREAM, streamDistance } from "@/lib/environment/landmarks";
 import { fbm2, ridged2, smoothstep } from "@/lib/environment/random";
 
 /**
@@ -26,6 +26,15 @@ export function lakeDistance(x: number, z: number) {
   const wobble =
     1 + Math.sin(angle * 2 + 0.6) * 0.13 + Math.sin(angle * 3 - 1.1) * 0.09 + Math.sin(angle * 5 + 2.4) * 0.045;
   return Math.hypot(dx, dz) / (LAKE_RADIUS * wobble);
+}
+
+/** nivel da agua do riacho: desce devagar ate a cota do lago */
+export function streamLevel(x: number, z: number) {
+  const [first, last] = [STREAM[0], STREAM[STREAM.length - 1]];
+  const dx = last[0] - first[0];
+  const dz = last[1] - first[1];
+  const t = ((x - first[0]) * dx + (z - first[1]) * dz) / (dx * dx + dz * dz);
+  return WATER_LEVEL + 0.34 * (1 - smoothstep(0, 1, t));
 }
 
 export function terrainHeight(x: number, z: number) {
@@ -66,6 +75,20 @@ export function terrainHeight(x: number, z: number) {
   if (pool < POOL.radius + 1.2)
     height = Math.min(height, height + (WATER_LEVEL - 1 - height) * smoothstep(POOL.radius + 1.2, POOL.radius - 1, pool));
 
+  if (r < 62) {
+    for (const pad of PADS) {
+      const edge = padGap(pad, x, z);
+      if (edge < 4) height += (pad.floor - 0.12 - height) * smoothstep(4, 0.3, edge);
+    }
+    // leito do riacho: fundo de seixos e barrancos baixos
+    const bank = streamDistance(x, z);
+    if (bank < 4.2) {
+      const level = streamLevel(x, z);
+      height += (Math.min(height, level + 0.3) - height) * smoothstep(4.2, 2.2, bank);
+      height = Math.min(height, height + (level - 0.42 - height) * smoothstep(2.1, 0.5, bank));
+    }
+  }
+
   return height;
 }
 
@@ -87,6 +110,8 @@ export function forestDensity(x: number, z: number) {
   if (r < 27) return 0;
   // clareira da cabana, com a vista aberta para o lago
   if (Math.hypot(x - CABIN.x, (z - CABIN.z) * 0.8) < 9.5) return 0;
+  // arvores planas so longe de quem anda: perto da trilha entram as de verdade
+  if (r < 70 && (branchDistance(x, z) < 8 || buildingGap(x, z) < 7 || streamDistance(x, z) < 4)) return 0;
   const lake = lakeDistance(x, z);
   if (lake < 1.28) return 0;
   const patches = smoothstep(0.4, 0.62, fbm2(x * 0.021 + 3.1, z * 0.021 - 7.7, 4, 71));
@@ -101,9 +126,19 @@ export type TerrainOptions = {
 };
 
 /** grade polar com aneis exponenciais: detalhe perto, economia longe */
+const FINE_STEP = 0.55;
+
 export function buildTerrainGeometry({ segments, growth }: TerrainOptions) {
   const start = 2;
-  const rings = Math.ceil(Math.log(TERRAIN_RADIUS / start + 1) / growth);
+  // aneis exponenciais; onde se caminha o passo nao passa de meio metro, senao o
+  // leito do riacho cai entre dois aneis
+  const radii: number[] = [];
+  for (let radius = 0; radius < TERRAIN_RADIUS; ) {
+    const step = (radius + start) * (Math.exp(growth) - 1);
+    radius += radius < 50 ? Math.min(step, FINE_STEP) : Math.min(step, FINE_STEP + (radius - 50) * 0.12);
+    radii.push(radius);
+  }
+  const rings = radii.length;
   const count = 1 + rings * segments;
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
@@ -116,7 +151,7 @@ export function buildTerrainGeometry({ segments, growth }: TerrainOptions) {
 
   let cursor = 1;
   for (let ring = 1; ring <= rings; ring += 1) {
-    const radius = start * (Math.exp(growth * ring) - 1);
+    const radius = radii[ring - 1];
     const eps = Math.max(EPS, radius * growth * 0.5);
     for (let j = 0; j < segments; j += 1) {
       const angle = (j / segments) * Math.PI * 2;

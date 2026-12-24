@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { expect, test } from "vitest";
 
 import { trailDistance } from "@/lib/environment/landmarks";
@@ -80,8 +82,8 @@ test("flor de canteiro tem versao leve", () => {
 test("cada lupa pode ser alcancada a pe", () => {
   for (const specimen of SPECIMENS) {
     let reached = false;
-    for (let x = -34; x <= 34 && !reached; x += 0.5)
-      for (let z = -34; z <= 34 && !reached; z += 0.5)
+    for (let x = -48; x <= 48 && !reached; x += 0.5)
+      for (let z = -48; z <= 48 && !reached; z += 0.5)
         reached = canStand(x, z) && nearestSpecimen(x, z)?.id === specimen.id;
     expect(reached, specimen.id).toBe(true);
   }
@@ -123,4 +125,20 @@ test("florescer comeca em botao e termina inteiro", () => {
   expect(growth(0)).toBeCloseTo(0.25);
   expect(growth(2)).toBeGreaterThan(growth(1));
   expect(growth(9)).toBe(1);
+});
+
+test("a casa abre a cena de meditacao, e voltar mantem a lupa", () => {
+  const house = specimenById("casa")!;
+  expect(house.scenes?.[0][0]).toBe("04-santuario-zen");
+  const { open, enter, leave } = useFocus.getState();
+  open("casa");
+  enter(house.scenes![0][0]);
+  expect(useFocus.getState().portal).toBe("04-santuario-zen");
+  leave();
+  expect(useFocus.getState()).toMatchObject({ portal: null, focus: "casa" });
+});
+
+test("toda cena que uma lupa abre esta no pacote", () => {
+  for (const { id, scenes } of SPECIMENS)
+    for (const [scene] of scenes ?? []) expect(existsSync(`public/cenas/7/${scene}/index.html`), `${id}: ${scene}`).toBe(true);
 });

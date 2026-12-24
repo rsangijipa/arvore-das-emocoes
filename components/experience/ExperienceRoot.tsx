@@ -13,6 +13,7 @@ import { BottomActionBar } from "@/components/ui/BottomActionBar";
 import { FrameCounter } from "@/components/ui/FrameCounter";
 import { GraphicsPanel } from "@/components/ui/GraphicsPanel";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { ScenePortal } from "@/components/ui/ScenePortal";
 import { SpecimenPanel } from "@/components/ui/SpecimenPanel";
 import { useFocus } from "@/lib/garden/focus";
 import { themeLabel } from "@/data/labels";
@@ -682,6 +683,7 @@ export function ExperienceRoot() {
       ) : null}
 
       <FrameCounter />
+      <ScenePortal />
       {walking && canWalk && !panelOpen ? <SpecimenPanel /> : null}
 
       {barVisible && !graphicsOpen && canWalk ? (

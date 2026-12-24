@@ -1,0 +1,2724 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Deserto que Floresce | Ecossistema 3D</title>
+  <meta name="description" content="Deserto que Floresce — experiência interativa 3D da coleção Cenas 3D no Sangi3D.">
+  <script src="/Sistema/shared/vendor/tailwind-3.4.17/tailwind.js"></script>
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <style>
+    @import url('/Sistema/shared/vendor/fonts/823ce7ca3c9a.css');
+
+    :root {
+      --bg-glass: rgba(24, 17, 13, 0.72);
+      --bg-glass-strong: rgba(22, 15, 11, 0.86);
+      --border-glass: rgba(245, 198, 138, 0.22);
+      --accent: #f59e0b;
+      --accent-soft: #fbbf24;
+      --bloom: #f472b6;
+      --sage: #34d399;
+      --text-main: #fdf6ec;
+      --text-muted: #d6c3ae;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #1b120c;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #webgl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle heat shimmer overlay synced with temperature */
+    #heat-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      background:
+        radial-gradient(ellipse at 50% 62%, rgba(255, 190, 95, 0.09) 0%, rgba(255, 140, 50, 0.03) 45%, transparent 72%);
+      mix-blend-mode: screen;
+    }
+
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+
+    .glass-pill {
+      background: rgba(26, 18, 13, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(245, 198, 138, 0.24);
+    }
+
+    .btn-touch {
+      min-height: 40px;
+      min-width: 40px;
+      transition: all 0.18s ease;
+    }
+
+    .btn-touch:active {
+      transform: scale(0.96);
+    }
+
+    .climate-btn.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(217, 119, 6, 0.22));
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fff7e6;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.24);
+    }
+
+    .tab-btn.active {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .species-card.active {
+      background: rgba(52, 211, 153, 0.18);
+      border-color: rgba(52, 211, 153, 0.75);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.2);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 232, 204, 0.18);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 2px solid #231710;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 2px solid #231710;
+      cursor: pointer;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 198, 138, 0.28);
+      border-radius: 999px;
+    }
+
+    .hud-hidden .hud-element {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    .hud-element {
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .pulse-soft {
+      animation: pulseSoft 2.4s ease-in-out infinite;
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="canvas-container">
+    <canvas id="webgl-canvas"></canvas>
+  </div>
+  <div id="heat-overlay"></div>
+
+  <!-- WebGL Fallback -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-stone-950 p-6 text-center">
+    <div class="max-w-md rounded-2xl border border-amber-500/30 bg-stone-900 p-6">
+      <h2 class="text-xl font-bold text-amber-300">WebGL indisponível</h2>
+      <p class="mt-2 text-sm text-stone-300">
+        Seu navegador não conseguiu inicializar o contexto 3D WebGL para exibir o Deserto que Floresce.
+        Tente habilitar a aceleração de hardware ou atualizar o navegador.
+      </p>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header class="hud-element fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto flex items-center gap-3 rounded-2xl px-3.5 py-2">
+      <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/30 to-pink-500/25 border border-amber-300/30 text-lg">
+        🌵
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-amber-50">Deserto que Floresce</h1>
+          <span class="hidden sm:inline-block rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200 border border-amber-400/30">32 · 3D</span>
+        </div>
+        <div class="mt-0.5 flex items-center gap-2 text-[11px] text-amber-100/75">
+          <span id="hud-phase-label" class="font-medium text-emerald-300">Dormência Árida</span>
+          <span>•</span>
+          <span id="hud-temp-label">41°C</span>
+          <span>•</span>
+          <span id="hud-moisture-label">Umidade 10%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5">
+      <button id="btn-audio" type="button" title="Ativar/Desativar áudio ambiental" class="glass-pill btn-touch flex items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-amber-100 hover:bg-amber-500/20">
+        <span id="audio-icon">🔇</span>
+        <span class="hidden sm:inline">Som</span>
+      </button>
+      <button id="btn-panel-toggle" type="button" title="Abrir/Fechar painel de controle" class="glass-pill btn-touch flex items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-amber-100 hover:bg-amber-500/20">
+        <span>⚙️</span>
+        <span class="hidden sm:inline">Painel</span>
+      </button>
+      <button id="btn-immersive" type="button" title="Modo imersivo (H)" class="glass-pill btn-touch flex items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-amber-100 hover:bg-amber-500/20">
+        <span>👁️</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Exit Immersive Button -->
+  <button id="btn-exit-immersive" type="button" class="hidden fixed top-3 right-3 z-30 glass-pill btn-touch rounded-xl px-3.5 text-xs font-medium text-amber-100 hover:bg-amber-500/25">
+    Mostrar controles (H)
+  </button>
+
+  <!-- Right Collapsible Control Panel -->
+  <aside id="control-panel" class="hud-element fixed top-16 right-3 bottom-24 z-20 w-[300px] sm:w-[325px] max-w-[calc(100vw-24px)] glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+    <!-- Tabs -->
+    <div class="grid grid-cols-3 gap-1.5 p-2.5 border-b border-amber-200/15">
+      <button type="button" data-tab="clima" class="tab-btn active btn-touch rounded-xl border border-transparent text-xs font-semibold text-amber-100/80 hover:bg-amber-500/10">
+        ☀️ Clima
+      </button>
+      <button type="button" data-tab="ciclo" class="tab-btn btn-touch rounded-xl border border-transparent text-xs font-semibold text-amber-100/80 hover:bg-amber-500/10">
+        🌸 Ciclo
+      </button>
+      <button type="button" data-tab="jardim" class="tab-btn btn-touch rounded-xl border border-transparent text-xs font-semibold text-amber-100/80 hover:bg-amber-500/10">
+        🪴 Jardim
+      </button>
+    </div>
+
+    <!-- Tab Contents -->
+    <div class="custom-scroll flex-1 overflow-y-auto p-3.5 space-y-4">
+      <!-- TAB: CLIMA -->
+      <section id="tab-clima" class="space-y-3.5">
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-100/85 font-medium">Hora do Dia (Sombras)</span>
+            <span id="val-time" class="font-mono text-amber-300">14:30</span>
+          </div>
+          <input id="slider-time" type="range" min="5" max="21" step="0.05" value="14.5" />
+          <label class="mt-1.5 flex items-center gap-2 text-[11px] text-amber-100/75 cursor-pointer">
+            <input id="check-sun-cycle" type="checkbox" class="rounded accent-amber-500" />
+            <span>Ciclo solar automático</span>
+          </label>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-100/85 font-medium">Temperatura / Calor</span>
+            <span id="val-temp" class="font-mono text-amber-300">41°C</span>
+          </div>
+          <input id="slider-temp" type="range" min="12" max="50" step="1" value="41" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-100/85 font-medium">Vento &amp; Areia Superficial</span>
+            <span id="val-wind" class="font-mono text-amber-300">28%</span>
+          </div>
+          <input id="slider-wind" type="range" min="0" max="100" step="1" value="28" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-100/85 font-medium">Umidade do Solo</span>
+            <span id="val-moisture" class="font-mono text-emerald-300">10%</span>
+          </div>
+          <input id="slider-moisture" type="range" min="0" max="100" step="1" value="10" />
+        </div>
+
+        <div class="rounded-xl bg-black/25 border border-amber-200/15 p-3 space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-200/80">Qualidade &amp; Sensorial</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-quality="leve" class="quality-btn rounded-lg border border-amber-200/20 py-1.5 text-[11px] font-medium text-amber-100/80 hover:bg-amber-500/15">Leve</button>
+            <button type="button" data-quality="equilibrada" class="quality-btn rounded-lg border border-amber-400/60 bg-amber-500/25 py-1.5 text-[11px] font-semibold text-amber-50">Média</button>
+            <button type="button" data-quality="alta" class="quality-btn rounded-lg border border-amber-200/20 py-1.5 text-[11px] font-medium text-amber-100/80 hover:bg-amber-500/15">Alta</button>
+          </div>
+          <label class="flex items-center justify-between text-xs text-amber-100/85 cursor-pointer pt-1">
+            <span>Distorção atmosférica (calor)</span>
+            <input id="check-heat-haze" type="checkbox" checked class="accent-amber-500" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-amber-100/85 cursor-pointer">
+            <span>Movimento reduzido</span>
+            <input id="check-reduced-motion" type="checkbox" class="accent-amber-500" />
+          </label>
+        </div>
+      </section>
+
+      <!-- TAB: CICLO DAS PLANTAS -->
+      <section id="tab-ciclo" class="hidden space-y-3.5">
+        <div class="rounded-xl bg-black/25 border border-amber-200/15 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-amber-100">Estágio Fenológico</span>
+            <span id="cycle-badge" class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200 border border-amber-400/30">Dormência</span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+            <div id="bloom-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-emerald-400 to-pink-400 transition-all duration-300" style="width: 4%"></div>
+          </div>
+          <div class="grid grid-cols-5 text-[9px] text-amber-100/60 pt-0.5 text-center">
+            <span>Dormência</span>
+            <span>Hidratação</span>
+            <span>Broto</span>
+            <span>Folha</span>
+            <span>Flor</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl bg-black/25 border border-amber-200/15 p-2.5">
+            <div class="text-[10px] text-amber-100/65">Flores Abertas</div>
+            <div id="stat-flowers" class="mt-0.5 text-lg font-bold text-pink-300">0</div>
+          </div>
+          <div class="rounded-xl bg-black/25 border border-amber-200/15 p-2.5">
+            <div class="text-[10px] text-amber-100/65">Jardim Pessoal</div>
+            <div id="stat-garden-count" class="mt-0.5 text-lg font-bold text-emerald-300">0</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-100/85 font-medium">Velocidade do Ciclo</span>
+            <span id="val-speed" class="font-mono text-amber-300">1.0x</span>
+          </div>
+          <input id="slider-speed" type="range" min="0" max="4" step="0.25" value="1" />
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btn-trigger-rain" type="button" class="btn-touch flex-1 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-xs font-semibold text-sky-100 px-3">
+            🌧️ Provocar Chuva
+          </button>
+          <button id="btn-fast-bloom" type="button" class="btn-touch flex-1 rounded-xl bg-pink-500/25 hover:bg-pink-500/35 border border-pink-400/45 text-xs font-semibold text-pink-100 px-3">
+            🌸 Florescer
+          </button>
+        </div>
+
+        <!-- Plant Inspector Card -->
+        <div id="plant-inspector" class="rounded-xl bg-gradient-to-br from-emerald-950/50 to-stone-900/70 border border-emerald-400/25 p-3 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div id="insp-name" class="text-xs font-bold text-emerald-200">Clique em uma planta no 3D</div>
+              <div id="insp-sci" class="text-[10px] italic text-amber-100/65">Inspeção botânica em tempo real</div>
+            </div>
+            <span id="insp-icon" class="text-lg">🔍</span>
+          </div>
+          <p id="insp-desc" class="text-[11px] leading-relaxed text-amber-100/80">
+            Toque em cactos, agaves, suculentas ou flores para acompanhar sua reserva hídrica, fase de floração e adaptação à seca.
+          </p>
+          <div id="insp-metrics" class="hidden grid-cols-2 gap-2 pt-1 text-[11px]">
+            <div class="rounded-lg bg-black/30 px-2 py-1.5">
+              <span class="text-amber-100/60 block text-[9px]">Reserva Hídrica</span>
+              <span id="insp-water" class="font-semibold text-sky-300">--%</span>
+            </div>
+            <div class="rounded-lg bg-black/30 px-2 py-1.5">
+              <span class="text-amber-100/60 block text-[9px]">Floração</span>
+              <span id="insp-bloom" class="font-semibold text-pink-300">--%</span>
+            </div>
+          </div>
+          <button id="btn-water-selected" type="button" class="hidden w-full btn-touch rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-semibold text-sky-100">
+            💧 Regar esta planta
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: JARDIM DE SUCULENTAS -->
+      <section id="tab-jardim" class="hidden space-y-3">
+        <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/35 p-2.5 text-[11px] text-emerald-100 leading-relaxed">
+          Ative o modo de plantio e clique ou toque nas dunas para compor seu pequeno jardim de suculentas e pedras.
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-mode-plant" class="btn-touch rounded-xl bg-emerald-500/25 border border-emerald-400/60 text-xs font-semibold text-emerald-50">
+            🌱 Plantar
+          </button>
+          <button type="button" id="btn-mode-water" class="btn-touch rounded-xl bg-white/5 border border-amber-200/20 text-xs font-semibold text-amber-100/85 hover:bg-sky-500/20">
+            💧 Regar Área
+          </button>
+        </div>
+
+        <div id="species-grid" class="grid grid-cols-2 gap-2">
+          <button type="button" data-species="echeveria" class="species-card active rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🪷</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Echeveria</div>
+            <div class="text-[10px] text-amber-100/65">Roseta cerosa</div>
+          </button>
+          <button type="button" data-species="agave" class="species-card rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🌿</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Agave Azul</div>
+            <div class="text-[10px] text-amber-100/65">Folhas escultóricas</div>
+          </button>
+          <button type="button" data-species="barrel" class="species-card rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🌵</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Cacto Barril</div>
+            <div class="text-[10px] text-amber-100/65">Coroa floral</div>
+          </button>
+          <button type="button" data-species="aloe" class="species-card rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🪴</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Aloe Vera</div>
+            <div class="text-[10px] text-amber-100/65">Suculenta medicinal</div>
+          </button>
+          <button type="button" data-species="opuntia" class="species-card rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🏵️</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Palma Opuntia</div>
+            <div class="text-[10px] text-amber-100/65">Cladódios floridos</div>
+          </button>
+          <button type="button" data-species="stones" class="species-card rounded-xl border border-amber-200/20 bg-black/25 p-2.5 text-left hover:bg-white/10">
+            <div class="text-base">🪨</div>
+            <div class="mt-1 text-xs font-semibold text-amber-50">Seixos Arenito</div>
+            <div class="text-[10px] text-amber-100/65">Borda de jardim</div>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-undo-garden" type="button" class="btn-touch rounded-xl border border-amber-200/20 bg-black/30 text-xs font-medium text-amber-100 hover:bg-amber-500/15">
+            ↩️ Desfazer
+          </button>
+          <button id="btn-clear-garden" type="button" class="btn-touch rounded-xl border border-rose-400/30 bg-rose-500/10 text-xs font-medium text-rose-200 hover:bg-rose-500/20">
+            🗑️ Limpar
+          </button>
+        </div>
+
+        <button id="btn-export-json" type="button" class="w-full btn-touch rounded-xl border border-amber-300/30 bg-amber-500/15 text-xs font-medium text-amber-100 hover:bg-amber-500/25">
+          💾 Exportar Jardim (JSON)
+        </button>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Bottom Climate & Action Dock -->
+  <nav class="hud-element fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel pointer-events-auto flex items-center gap-1.5 rounded-2xl p-1.5 max-w-full overflow-x-auto">
+      <button type="button" data-weather="dry" class="climate-btn active btn-touch flex items-center gap-1.5 rounded-xl border border-transparent px-3 text-xs font-semibold text-amber-100 whitespace-nowrap hover:bg-amber-500/15">
+        <span>☀️</span><span>Seca</span>
+      </button>
+      <button type="button" data-weather="dust" class="climate-btn btn-touch flex items-center gap-1.5 rounded-xl border border-transparent px-3 text-xs font-semibold text-amber-100 whitespace-nowrap hover:bg-amber-500/15">
+        <span>🌪️</span><span>Tempestade</span>
+      </button>
+      <button type="button" data-weather="rain" class="climate-btn btn-touch flex items-center gap-1.5 rounded-xl border border-transparent px-3 text-xs font-semibold text-amber-100 whitespace-nowrap hover:bg-amber-500/15">
+        <span>🌧️</span><span>Chuva</span>
+      </button>
+      <button type="button" data-weather="bloom" class="climate-btn btn-touch flex items-center gap-1.5 rounded-xl border border-transparent px-3 text-xs font-semibold text-amber-100 whitespace-nowrap hover:bg-amber-500/15">
+        <span>🌸</span><span>Superbloom</span>
+      </button>
+      <div class="h-6 w-px bg-amber-200/20 mx-0.5 shrink-0"></div>
+      <button type="button" id="btn-quick-garden" class="btn-touch flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-200 whitespace-nowrap hover:bg-emerald-500/25">
+        <span>🪴</span><span id="quick-garden-label">Jardim</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mode Banner (appears when planting or watering) -->
+  <div id="mode-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-20 glass-pill rounded-full px-4 py-1.5 text-xs font-medium text-emerald-200 border-emerald-400/40 pointer-events-none">
+    Modo Plantio ativo — clique no terreno para posicionar
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-all duration-300 translate-y-2 glass-pill rounded-full px-4 py-2 text-xs font-medium text-amber-50 shadow-lg">
+    Pronto
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. STATE & CONSTANTS
+    // =========================================================================
+    const STORAGE_KEY = 'sangi3d_deserto_floresce_v1';
+
+    const SPECIES_INFO = {
+      saguaro: {
+        name: 'Cacto Saguaro',
+        sci: 'Carnegiea gigantea',
+        icon: '🌵',
+        desc: 'Cacto colunar com costelas sanfonadas que expandem para armazenar centenas de litros de água após chuvas raras.'
+      },
+      barrel: {
+        name: 'Cacto Barril Dourado',
+        sci: 'Ferocactus cylindraceus',
+        icon: '🌵',
+        desc: 'Forma globosa compacta que reduz perda hídrica e abre uma coroa de flores vibrantes no ápice após a chuva.'
+      },
+      opuntia: {
+        name: 'Palma do Deserto',
+        sci: 'Opuntia engelmannii',
+        icon: '🏵️',
+        desc: 'Cladódios achatados fotossintéticos que armazenam água e produzem flores alaranjadas no período úmido.'
+      },
+      agave: {
+        name: 'Agave Azul',
+        sci: 'Agave americana',
+        icon: '🌿',
+        desc: 'Roseta escultórica com cutícula cerosa que canaliza gotas de orvalho e chuva diretamente para as raízes.'
+      },
+      echeveria: {
+        name: 'Echeveria Roseta',
+        sci: 'Echeveria elegans',
+        icon: '🪷',
+        desc: 'Suculenta de folhas carnudas em espiral áurea, ideal para pequenos jardins áridos com floração delicada.'
+      },
+      aloe: {
+        name: 'Aloe Vera',
+        sci: 'Aloe barbadensis',
+        icon: '🪴',
+        desc: 'Folhas ricas em gel mucilaginoso que retêm umidade durante longos períodos de seca extrema.'
+      },
+      shrub: {
+        name: 'Arbusto Creosoto',
+        sci: 'Larrea tridentata',
+        icon: '🌾',
+        desc: 'Arbusto xerófito resiliente que entra em dormência na seca e reverdece rapidamente após qualquer precipitação.'
+      },
+      stones: {
+        name: 'Seixos de Arenito',
+        sci: 'Formação sedimentar',
+        icon: '🪨',
+        desc: 'Pedras ornamentais que criam micro-sombras, reduzem a evaporação do solo e protegem as raízes das suculentas.'
+      }
+    };
+
+    const state = {
+      weather: 'dry', // dry | dust | rain | bloom
+      timeOfDay: 14.5,
+      autoSunCycle: false,
+      temperature: 41,
+      wind: 28,
+      soilMoisture: 10,
+      bloomProgress: 4, // 0..100
+      cycleSpeed: 1.0,
+      heatHazeEnabled: true,
+      reducedMotion: false,
+      quality: 'equilibrada', // leve | equilibrada | alta
+      interactionMode: 'inspect', // inspect | plant | water
+      selectedSpecies: 'echeveria',
+      selectedPlant: null,
+      audioEnabled: false,
+      panelOpen: window.innerWidth >= 768,
+      immersive: false,
+      waterLevel: -1.4,
+      dustDensity: 0.08,
+      rainIntensity: 0
+    };
+
+    // =========================================================================
+    // 2. PROCEDURAL NOISE & TERRAIN HEIGHT
+    // =========================================================================
+    function hash2(x, z) {
+      const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    }
+
+    function valueNoise(x, z) {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uz = fz * fz * (3 - 2 * fz);
+      const a = hash2(ix, iz);
+      const b = hash2(ix + 1, iz);
+      const c = hash2(ix, iz + 1);
+      const d = hash2(ix + 1, iz + 1);
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    }
+
+    function fbm(x, z, octaves) {
+      let val = 0;
+      let amp = 0.5;
+      let freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        val += amp * valueNoise(x * freq, z * freq);
+        freq *= 2.03;
+        amp *= 0.5;
+      }
+      return val;
+    }
+
+    function getTerrainHeight(x, z) {
+      // Wind-sculpted asymmetric dunes
+      const warp = fbm(x * 0.018 + 3.1, z * 0.018 - 1.7, 3) * 14;
+      const dunePhase = (x * 0.055 + z * 0.032) + warp * 0.14;
+      const duneWave = Math.sin(dunePhase) + 0.35 * Math.sin(dunePhase * 2.0 + 0.6);
+      const ridge = Math.pow(Math.abs(Math.sin(dunePhase * 0.5 + 0.4)), 1.35) * 4.8;
+
+      const macro = fbm(x * 0.012, z * 0.012, 3) * 5.5;
+      const micro = Math.sin(x * 0.45 + z * 0.15) * 0.06;
+
+      // Central wadi basin (dry riverbed / ephemeral oasis depression)
+      const wadiDist = Math.hypot((x + 6) * 0.72, (z + 4) * 1.15);
+      const wadiDip = Math.exp(-(wadiDist * wadiDist) / 360) * 4.4;
+
+      // Gentle succulent garden terrace near (6, 9)
+      const gardenDist = Math.hypot(x - 7, z - 9);
+      const gardenFlat = Math.exp(-(gardenDist * gardenDist) / 110);
+
+      // Outer rim rises smoothly into distant dunes
+      const radial = Math.hypot(x, z);
+      const rim = Math.max(0, (radial - 42) * 0.16);
+
+      let h = duneWave * 2.1 + ridge * 0.55 + macro - 3.0 - wadiDip + rim + micro;
+      h = h * (1 - gardenFlat * 0.58) + 0.75 * gardenFlat;
+      return h;
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL PBR TEXTURES (CANVAS)
+    // =========================================================================
+    function createSandTextures() {
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      diffCanvas.width = diffCanvas.height = size;
+      const dCtx = diffCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      const dImg = dCtx.createImageData(size, size);
+      const bImg = bCtx.createImageData(size, size);
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          const v = y / size;
+          // Seamless wind ripples
+          const ripple = Math.sin((u * 18 + Math.sin(v * Math.PI * 4) * 0.32) * Math.PI * 2);
+          const sharpRipple = Math.pow((ripple + 1) * 0.5, 1.5);
+          const grain = (hash2(x * 0.7, y * 0.7) - 0.5) * 26;
+          const macro = (Math.sin(u * Math.PI * 2) * Math.cos(v * Math.PI * 2)) * 8;
+
+          const idx = (y * size + x) * 4;
+          const r = Math.min(255, Math.max(0, 214 + sharpRipple * 22 + grain + macro));
+          const g = Math.min(255, Math.max(0, 166 + sharpRipple * 18 + grain * 0.8 + macro));
+          const b = Math.min(255, Math.max(0, 112 + sharpRipple * 12 + grain * 0.6));
+
+          dImg.data[idx] = r;
+          dImg.data[idx + 1] = g;
+          dImg.data[idx + 2] = b;
+          dImg.data[idx + 3] = 255;
+
+          const bVal = Math.min(255, Math.max(0, 95 + sharpRipple * 135 + grain * 0.9));
+          bImg.data[idx] = bVal;
+          bImg.data[idx + 1] = bVal;
+          bImg.data[idx + 2] = bVal;
+          bImg.data[idx + 3] = 255;
+        }
+      }
+      dCtx.putImageData(dImg, 0, 0);
+      bCtx.putImageData(bImg, 0, 0);
+
+      const map = new THREE.CanvasTexture(diffCanvas);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(22, 22);
+      map.encoding = THREE.sRGBEncoding;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(22, 22);
+
+      return { map, bumpMap };
+    }
+
+    function createSandstoneTextures() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      const bc = document.createElement('canvas');
+      bc.width = bc.height = size;
+      const bctx = bc.getContext('2d');
+
+      for (let y = 0; y < size; y++) {
+        const strata = Math.sin(y * 0.14) * 18 + Math.sin(y * 0.43) * 10 + Math.cos(y * 0.06) * 20;
+        const r = Math.min(255, Math.max(85, 168 + strata));
+        const g = Math.min(255, Math.max(55, 102 + strata * 0.7));
+        const b = Math.min(255, Math.max(40, 68 + strata * 0.45));
+        ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+        ctx.fillRect(0, y, size, 1);
+
+        const bv = Math.min(255, Math.max(40, 128 + strata * 2.2));
+        bctx.fillStyle = `rgb(${bv | 0},${bv | 0},${bv | 0})`;
+        bctx.fillRect(0, y, size, 1);
+      }
+
+      // Add mineral speckle
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const dark = Math.random() > 0.5;
+        ctx.fillStyle = dark ? 'rgba(40,20,12,0.18)' : 'rgba(255,220,180,0.14)';
+        ctx.fillRect(x, y, 2, 1.5);
+      }
+
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.encoding = THREE.sRGBEncoding;
+
+      const bumpMap = new THREE.CanvasTexture(bc);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return { map, bumpMap };
+    }
+
+    function createCactusTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+
+      for (let x = 0; x < size; x++) {
+        const rib = Math.sin((x / size) * Math.PI * 2 * 12);
+        const g = Math.min(255, Math.max(55, 118 + rib * 24));
+        const r = Math.min(255, Math.max(35, 62 + rib * 12));
+        const b = Math.min(255, Math.max(30, 56 + rib * 10));
+        ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+        ctx.fillRect(x, 0, 1, size);
+      }
+
+      // Spine areoles along rib crests
+      ctx.fillStyle = 'rgba(245, 232, 196, 0.72)';
+      for (let ribIdx = 0; ribIdx < 12; ribIdx++) {
+        const x = ((ribIdx + 0.25) / 12) * size;
+        for (let y = 8; y < size; y += 18) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.encoding = THREE.sRGBEncoding;
+      return map;
+    }
+
+    function createSoftParticleTexture() {
+      const size = 64;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.45, 'rgba(255,244,225,0.65)');
+      grad.addColorStop(1, 'rgba(255,240,215,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO PROCEDURAL SOUND ENGINE
+    // =========================================================================
+    const soundEngine = {
+      ctx: null,
+      windGain: null,
+      windFilter: null,
+      rainGain: null,
+      masterGain: null,
+      initialized: false,
+
+      init() {
+        if (this.initialized) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        try {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.0;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Noise buffer (2 seconds)
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.04 * white) / 1.04;
+            lastOut = data[i];
+            data[i] *= 2.8;
+          }
+
+          // Wind layer
+          const windSrc = this.ctx.createBufferSource();
+          windSrc.buffer = noiseBuffer;
+          windSrc.loop = true;
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'bandpass';
+          this.windFilter.frequency.value = 340;
+          this.windFilter.Q.value = 1.8;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.08;
+          windSrc.connect(this.windFilter);
+          this.windFilter.connect(this.windGain);
+          this.windGain.connect(this.masterGain);
+          windSrc.start();
+
+          // Rain layer
+          const rainBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const rData = rainBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            rData[i] = (Math.random() * 2 - 1) * 0.4;
+          }
+          const rainSrc = this.ctx.createBufferSource();
+          rainSrc.buffer = rainBuffer;
+          rainSrc.loop = true;
+          const rainFilter = this.ctx.createBiquadFilter();
+          rainFilter.type = 'highpass';
+          rainFilter.frequency.value = 1400;
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0.0;
+          rainSrc.connect(rainFilter);
+          rainFilter.connect(this.rainGain);
+          this.rainGain.connect(this.masterGain);
+          rainSrc.start();
+
+          this.initialized = true;
+        } catch (e) {
+          this.initialized = false;
+        }
+      },
+
+      setEnabled(on) {
+        if (on && !this.initialized) this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(on ? 0.55 : 0.0, now, 0.25);
+      },
+
+      update(windNorm, rainNorm) {
+        if (!this.initialized || !state.audioEnabled) return;
+        const now = this.ctx.currentTime;
+        this.windFilter.frequency.setTargetAtTime(220 + windNorm * 680, now, 0.2);
+        this.windGain.gain.setTargetAtTime(0.04 + windNorm * 0.34, now, 0.2);
+        this.rainGain.gain.setTargetAtTime(rainNorm * 0.28, now, 0.25);
+      },
+
+      playChime(freq, duration = 0.45, type = 'sine', vol = 0.12) {
+        if (!this.initialized || !state.audioEnabled) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, now + duration);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+      },
+
+      playPlantSound() {
+        this.playChime(240, 0.18, 'triangle', 0.14);
+        setTimeout(() => this.playChime(360, 0.24, 'sine', 0.1), 65);
+      },
+
+      playWaterSound() {
+        this.playChime(520, 0.22, 'sine', 0.08);
+        setTimeout(() => this.playChime(660, 0.26, 'sine', 0.07), 80);
+      },
+
+      playBloomChord() {
+        [329.63, 440, 554.37, 659.25].forEach((f, i) => {
+          setTimeout(() => this.playChime(f, 0.9, 'sine', 0.07), i * 110);
+        });
+      }
+    };
+
+    // =========================================================================
+    // 5. THREE.JS SCENE SETUP
+    // =========================================================================
+    const canvas = document.getElementById('webgl-canvas');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      document.getElementById('webgl-fallback').classList.remove('hidden');
+      return;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      showToast('Contexto gráfico pausado — recuperando...');
+    });
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xe6be8a, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 420);
+
+    // Custom smooth Orbit Camera (mouse + touch + pinch)
+    const camState = {
+      target: new THREE.Vector3(2, 0.6, 2),
+      desiredTarget: new THREE.Vector3(2, 0.6, 2),
+      yaw: 0.62,
+      pitch: 0.34,
+      distance: 34,
+      desiredYaw: 0.62,
+      desiredPitch: 0.34,
+      desiredDistance: 34,
+      isDragging: false,
+      dragMoved: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0
+    };
+
+    function updateCamera(dt) {
+      const smooth = Math.min(1, dt * 7.5);
+      camState.yaw += (camState.desiredYaw - camState.yaw) * smooth;
+      camState.pitch += (camState.desiredPitch - camState.pitch) * smooth;
+      camState.distance += (camState.desiredDistance - camState.distance) * smooth;
+      camState.target.lerp(camState.desiredTarget, smooth);
+
+      const cx = camState.target.x + camState.distance * Math.cos(camState.pitch) * Math.sin(camState.yaw);
+      const cy = camState.target.y + camState.distance * Math.sin(camState.pitch);
+      const cz = camState.target.z + camState.distance * Math.cos(camState.pitch) * Math.cos(camState.yaw);
+
+      const minGround = getTerrainHeight(cx, cz) + 1.4;
+      camera.position.set(cx, Math.max(cy, minGround), cz);
+      camera.lookAt(camState.target);
+    }
+
+    // =========================================================================
+    // 6. SKY DOME, SUN, STARS & DYNAMIC LIGHTING
+    // =========================================================================
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color(0x2a69b0) },
+      uHorizonColor: { value: new THREE.Color(0xf2c58c) },
+      uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff1c9) },
+      uDust: { value: 0.08 }
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uDust;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.55));
+          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunAmt, 14.0) * 0.35 * (1.0 - uDust * 0.6);
+          col += uSunColor * smoothstep(0.9965, 0.9992, sunAmt) * 1.4 * (1.0 - uDust * 0.85);
+          col = mix(col, vec3(0.76, 0.56, 0.35), uDust * 0.55);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(260, 28, 20), skyMat);
+    scene.add(skyMesh);
+
+    // Night stars
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(450 * 3);
+    for (let i = 0; i < 450; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.15 + Math.random() * 0.85);
+      const r = 230;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xfff4dd, size: 1.5, transparent: true, opacity: 0, depthWrite: false });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    const hemiLight = new THREE.HemisphereLight(0xffe7c2, 0x7c4e2a, 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.1);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 170;
+    const sc = 56;
+    sunLight.shadow.camera.left = -sc;
+    sunLight.shadow.camera.right = sc;
+    sunLight.shadow.camera.top = sc;
+    sunLight.shadow.camera.bottom = -sc;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // =========================================================================
+    // 7. PROCEDURAL TERRAIN, SAND DRIFT VEIL & EPHEMERAL WADI POOL
+    // =========================================================================
+    const sandTex = createSandTextures();
+    const sandstoneTex = createSandstoneTextures();
+    const cactusMap = createCactusTexture();
+    const particleTex = createSoftParticleTexture();
+
+    const terrainGeo = new THREE.PlaneGeometry(180, 180, 136, 136);
+    terrainGeo.rotateX(-Math.PI / 2);
+
+    const posAttr = terrainGeo.attributes.position;
+    const colors = new Float32Array(posAttr.count * 3);
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getTerrainHeight(x, z);
+      posAttr.setY(i, y);
+
+      // Subtle geological color variation: lighter golden crests, warmer ochre valleys, clay wadi bed
+      const wadiFactor = Math.exp(-((x + 6) * (x + 6) * 0.52 + (z + 4) * (z + 4) * 1.32) / 340);
+      const crestFactor = THREE.MathUtils.clamp((y + 1.5) / 8.0, 0, 1);
+      tmpCol.setRGB(
+        0.92 + crestFactor * 0.12 - wadiFactor * 0.14,
+        0.84 + crestFactor * 0.10 - wadiFactor * 0.12,
+        0.74 + crestFactor * 0.08 - wadiFactor * 0.10
+      );
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      map: sandTex.map,
+      bumpMap: sandTex.bumpMap,
+      bumpScale: 0.34,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.03
+    });
+
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    terrainMesh.name = 'desert_terrain';
+    scene.add(terrainMesh);
+
+    // Surface Sand Creep Veil (animated wind-driven sand sheets skimming across dunes)
+    const creepGeo = terrainGeo.clone();
+    const creepPos = creepGeo.attributes.position;
+    for (let i = 0; i < creepPos.count; i++) {
+      creepPos.setY(i, creepPos.getY(i) + 0.07);
+    }
+    const sandCreepUniforms = {
+      uTime: { value: 0 },
+      uWind: { value: 0.28 },
+      uColor: { value: new THREE.Color(0xf0c98e) }
+    };
+    const sandCreepMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: sandCreepUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uWind;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main() {
+          vec2 p = vWorldPos.xz * vec2(0.14, 0.42);
+          p.x -= uTime * (1.2 + uWind * 6.5);
+          p.y -= uTime * (0.35 + uWind * 1.4);
+          float streak = noise(p) * noise(p * 2.1 + vec2(4.2, 1.7));
+          float alpha = smoothstep(0.28, 0.72, streak) * clamp(uWind * 0.48, 0.0, 0.42);
+          float distFade = 1.0 - smoothstep(25.0, 75.0, length(vWorldPos.xz));
+          gl_FragColor = vec4(uColor, alpha * distFade);
+        }
+      `
+    });
+    const sandCreepMesh = new THREE.Mesh(creepGeo, sandCreepMat);
+    scene.add(sandCreepMesh);
+
+    // Ephemeral Wadi Water Pool (appears during & after rain)
+    const waterGeo = new THREE.CircleGeometry(14, 40);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b7a8c,
+      roughness: 0.1,
+      metalness: 0.1,
+      ior: 1.333,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.9,
+      transparent: true,
+      opacity: 0.0
+    });
+    const wadiWater = new THREE.Mesh(waterGeo, waterMat);
+    wadiWater.position.set(-6, -1.4, -4);
+    wadiWater.receiveShadow = true;
+    scene.add(wadiWater);
+
+    // =========================================================================
+    // 8. HEAT HAZE ATMOSPHERIC DISTORTION SHADER PLANES
+    // =========================================================================
+    const heatUniforms = {
+      uTime: { value: 0 },
+      uStrength: { value: 0.5 }
+    };
+    const heatMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: heatUniforms,
+      vertexShader: `
+        uniform float uTime;
+        uniform float uStrength;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          p.x += sin(p.y * 1.8 + uTime * 4.5 + p.x * 0.3) * 0.22 * uStrength;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uStrength;
+        varying vec2 vUv;
+        void main() {
+          float wave = sin(vUv.y * 26.0 - uTime * 7.5 + sin(vUv.x * 12.0 + uTime * 2.0) * 1.5);
+          float shimmer = smoothstep(0.15, 0.95, wave * 0.5 + 0.5);
+          float edgeY = sin(vUv.y * 3.14159);
+          float edgeX = sin(vUv.x * 3.14159);
+          float alpha = shimmer * edgeY * edgeX * 0.075 * uStrength;
+          gl_FragColor = vec4(1.0, 0.86, 0.62, alpha);
+        }
+      `
+    });
+
+    const heatGroup = new THREE.Group();
+    const heatConfigs = [
+      { x: -16, z: -26, rotY: 0.25, w: 38, h: 7 },
+      { x: 22, z: -24, rotY: -0.35, w: 36, h: 6.5 },
+      { x: 0, z: -38, rotY: 0.0, w: 54, h: 8 }
+    ];
+    heatConfigs.forEach((cfg) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w, cfg.h, 16, 8), heatMat);
+      m.position.set(cfg.x, getTerrainHeight(cfg.x, cfg.z) + cfg.h * 0.42, cfg.z);
+      m.rotation.y = cfg.rotY;
+      heatGroup.add(m);
+    });
+    scene.add(heatGroup);
+
+    // =========================================================================
+    // 9. ROCK FORMATIONS (STRATIFIED SANDSTONE BUTTES, ARCH & BOULDERS)
+    // =========================================================================
+    const rockMat = new THREE.MeshStandardMaterial({
+      map: sandstoneTex.map,
+      bumpMap: sandstoneTex.bumpMap,
+      bumpScale: 0.45,
+      roughness: 0.9,
+      metalness: 0.04
+    });
+
+    function createMesa(x, z, radius, height, layers) {
+      const group = new THREE.Group();
+      const baseY = getTerrainHeight(x, z) - 0.8;
+      for (let i = 0; i < layers; i++) {
+        const t = i / layers;
+        const rTop = radius * (1 - t * 0.46) * (0.9 + hash2(x + i, z) * 0.2);
+        const rBot = radius * (1 - t * 0.36) * (0.95 + hash2(x, z + i) * 0.18);
+        const h = (height / layers) * (1.05 + (i === 0 ? 0.3 : 0));
+        const geo = new THREE.CylinderGeometry(rTop, rBot, h, 9, 1);
+        const p = geo.attributes.position;
+        for (let k = 0; k < p.count; k++) {
+          const vx = p.getX(k);
+          const vz = p.getZ(k);
+          const ang = Math.atan2(vz, vx);
+          const jitter = 0.82 + 0.32 * Math.sin(ang * 3 + i * 1.4 + x) + 0.14 * Math.cos(ang * 5 - z);
+          p.setX(k, vx * jitter);
+          p.setZ(k, vz * jitter);
+        }
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, rockMat);
+        mesh.position.y = i * (height / layers) * 0.86 + h * 0.4;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      group.position.set(x, baseY, z);
+      scene.add(group);
+    }
+
+    function createBoulder(x, z, scale) {
+      const geo = new THREE.DodecahedronGeometry(scale, 1);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const vx = p.getX(i);
+        const vy = p.getY(i);
+        const vz = p.getZ(i);
+        const n = 0.78 + 0.4 * hash2(vx * 3 + x, vz * 3 + z);
+        p.setXYZ(i, vx * n * 1.15, vy * n * 0.72, vz * n);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, rockMat);
+      mesh.position.set(x, getTerrainHeight(x, z) + scale * 0.25, z);
+      mesh.rotation.set(hash2(x, z) * 0.5, hash2(z, x) * Math.PI * 2, 0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // Scenic desert mesas & boulders
+    createMesa(-32, -26, 9.5, 13, 4);
+    createMesa(30, -32, 11.5, 16, 5);
+    createMesa(-40, 14, 7.5, 9.5, 3);
+    createMesa(38, 12, 8.2, 10.5, 4);
+    createMesa(4, -44, 14, 18, 5);
+
+    // Natural sandstone arch
+    const archGroup = new THREE.Group();
+    const archGeo = new THREE.TorusGeometry(6.2, 1.55, 8, 18, Math.PI);
+    const ap = archGeo.attributes.position;
+    for (let i = 0; i < ap.count; i++) {
+      const n = 0.84 + 0.3 * Math.sin(ap.getX(i) * 0.7 + ap.getY(i) * 1.1);
+      ap.setXYZ(i, ap.getX(i), ap.getY(i) * 1.15, ap.getZ(i) * n);
+    }
+    archGeo.computeVertexNormals();
+    const archMesh = new THREE.Mesh(archGeo, rockMat);
+    archMesh.castShadow = true;
+    archMesh.receiveShadow = true;
+    archGroup.add(archMesh);
+    archGroup.position.set(-18, getTerrainHeight(-18, -14) - 0.6, -14);
+    archGroup.rotation.y = 0.48;
+    scene.add(archGroup);
+
+    const boulderCoords = [
+      [-12, -2, 1.4], [-13.8, -0.5, 0.85], [-10.5, -3.4, 0.7],
+      [14, -7, 1.6], [16, -5.5, 0.95], [12.5, -8.5, 0.65],
+      [2, 15, 1.2], [3.6, 15.8, 0.7], [-5, 11, 0.9],
+      [-21, 7, 1.5], [22, 5, 1.3], [9, -18, 1.8]
+    ];
+    boulderCoords.forEach(([x, z, s]) => createBoulder(x, z, s));
+
+    // =========================================================================
+    // 10. PROCEDURAL DESERT FLORA BUILDERS & INTERACTIVE REGISTRY
+    // =========================================================================
+    const clickablePlants = [];
+    const ecosystemPlants = []; // { mesh, species, water, bloomOffset, flowerMeshes, leafMat, isGarden, baseScale }
+    const gardenItems = []; // User-placed succulent garden items
+
+    const flowerPalette = [0xff7b29, 0xf43f8e, 0xfacc15, 0xa855f7, 0xfb7185, 0xffb703];
+
+    function makeCactusMaterial(hueShift = 0) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: cactusMap,
+        color: new THREE.Color().setHSL(0.30 + hueShift, 0.38, 0.42),
+        roughness: 0.62,
+        metalness: 0.04
+      });
+      return mat;
+    }
+
+    function createBloomCrown(radius, count, colorHex) {
+      const crown = new THREE.Group();
+      const petalMat = new THREE.MeshPhysicalMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.14,
+        roughness: 0.45,
+        sheen: new THREE.Color(colorHex)
+      });
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2;
+        const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.36, 0), petalMat);
+        flower.position.set(Math.cos(ang) * radius * 0.55, 0.06, Math.sin(ang) * radius * 0.55);
+        flower.scale.set(1, 0.65, 1);
+        crown.add(flower);
+      }
+      crown.scale.setScalar(0.001);
+      return crown;
+    }
+
+    function buildSaguaro(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = makeCactusMaterial((Math.random() - 0.5) * 0.04);
+      const h = (3.4 + Math.random() * 1.8) * scale;
+      const r = 0.34 * scale;
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, h, 12), mat);
+      trunk.position.y = h * 0.5;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      group.add(trunk);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.88, 12, 8), mat);
+      cap.position.y = h;
+      group.add(cap);
+
+      const flowers = [];
+      const topCrown = createBloomCrown(r * 0.9, 5, 0xfff3b0);
+      topCrown.position.y = h + r * 0.75;
+      group.add(topCrown);
+      flowers.push(topCrown);
+
+      // 1 to 2 curved arms
+      const armCount = scale > 0.75 ? (Math.random() > 0.35 ? 2 : 1) : 1;
+      for (let i = 0; i < armCount; i++) {
+        const armGroup = new THREE.Group();
+        const armY = h * (0.42 + i * 0.16);
+        const dir = i === 0 ? 1 : -1;
+        const armLen = h * (0.32 + Math.random() * 0.14);
+        const armR = r * 0.7;
+
+        const horiz = new THREE.Mesh(new THREE.CylinderGeometry(armR, armR * 0.9, r * 2.1, 10), mat);
+        horiz.rotation.z = Math.PI / 2;
+        horiz.position.set(dir * r * 1.15, armY, 0);
+        horiz.castShadow = true;
+        armGroup.add(horiz);
+
+        const elbow = new THREE.Mesh(new THREE.SphereGeometry(armR, 10, 8), mat);
+        elbow.position.set(dir * r * 2.15, armY, 0);
+        armGroup.add(elbow);
+
+        const vert = new THREE.Mesh(new THREE.CylinderGeometry(armR * 0.85, armR, armLen, 10), mat);
+        vert.position.set(dir * r * 2.15, armY + armLen * 0.5, 0);
+        vert.castShadow = true;
+        armGroup.add(vert);
+
+        const armCap = new THREE.Mesh(new THREE.SphereGeometry(armR * 0.85, 10, 8), mat);
+        armCap.position.set(dir * r * 2.15, armY + armLen, 0);
+        armGroup.add(armCap);
+
+        const armCrown = createBloomCrown(armR * 0.85, 4, 0xfff3b0);
+        armCrown.position.set(dir * r * 2.15, armY + armLen + armR * 0.7, 0);
+        armGroup.add(armCrown);
+        flowers.push(armCrown);
+
+        armGroup.rotation.y = i * 2.2 + Math.random() * 0.8;
+        group.add(armGroup);
+      }
+
+      return registerPlant(group, 'saguaro', x, z, mat, flowers, isGarden);
+    }
+
+    function buildBarrelCactus(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = makeCactusMaterial(0.03);
+      const r = 0.52 * scale;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat);
+      body.scale.set(1, 0.88, 1);
+      body.position.y = r * 0.72;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const crown = createBloomCrown(r * 0.65, 6, 0xfacc15);
+      crown.position.y = r * 1.42;
+      group.add(crown);
+
+      return registerPlant(group, 'barrel', x, z, mat, [crown], isGarden);
+    }
+
+    function buildOpuntia(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = makeCactusMaterial(-0.02);
+      const flowers = [];
+
+      function addPad(px, py, pz, rx, ry, rz, s) {
+        const pad = new THREE.Mesh(new THREE.SphereGeometry(0.45 * s, 10, 8), mat);
+        pad.scale.set(0.85, 1.25, 0.28);
+        pad.position.set(px, py, pz);
+        pad.rotation.set(rx, ry, rz);
+        pad.castShadow = true;
+        pad.receiveShadow = true;
+        group.add(pad);
+        return pad;
+      }
+
+      addPad(0, 0.45 * scale, 0, 0, 0, 0, scale);
+      addPad(-0.34 * scale, 1.05 * scale, 0.08 * scale, 0.1, 0.3, 0.35, scale * 0.85);
+      addPad(0.36 * scale, 1.0 * scale, -0.06 * scale, -0.08, -0.25, -0.32, scale * 0.8);
+      addPad(0.05 * scale, 1.55 * scale, 0.1 * scale, 0.12, 0.5, -0.1, scale * 0.7);
+
+      const c1 = createBloomCrown(0.24 * scale, 4, 0xff7b29);
+      c1.position.set(-0.48 * scale, 1.55 * scale, 0.1 * scale);
+      group.add(c1);
+      flowers.push(c1);
+
+      const c2 = createBloomCrown(0.22 * scale, 4, 0xf43f8e);
+      c2.position.set(0.05 * scale, 2.02 * scale, 0.1 * scale);
+      group.add(c2);
+      flowers.push(c2);
+
+      return registerPlant(group, 'opuntia', x, z, mat, flowers, isGarden);
+    }
+
+    function buildAgave(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x4d8b7b,
+        roughness: 0.48,
+        metalness: 0.06
+      });
+      const leafCount = 18;
+      const goldenAngle = 2.3999632;
+      for (let i = 0; i < leafCount; i++) {
+        const t = i / leafCount;
+        const ang = i * goldenAngle;
+        const len = (0.55 + t * 0.9) * scale;
+        const leafGeo = new THREE.ConeGeometry(0.16 * scale * (0.7 + t * 0.4), len, 5);
+        leafGeo.scale(1, 1, 0.32);
+        const leaf = new THREE.Mesh(leafGeo, mat);
+        const tilt = 0.25 + t * 0.95;
+        leaf.position.set(Math.cos(ang) * len * 0.36 * Math.sin(tilt), len * 0.42 * Math.cos(tilt) + 0.08, Math.sin(ang) * len * 0.36 * Math.sin(tilt));
+        leaf.rotation.order = 'YXZ';
+        leaf.rotation.y = -ang + Math.PI / 2;
+        leaf.rotation.x = tilt;
+        leaf.castShadow = true;
+        leaf.receiveShadow = true;
+        group.add(leaf);
+      }
+
+      const stalk = createBloomCrown(0.28 * scale, 5, 0xfde047);
+      stalk.position.y = 0.85 * scale;
+      group.add(stalk);
+
+      return registerPlant(group, 'agave', x, z, mat, [stalk], isGarden);
+    }
+
+    function buildEcheveria(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x62a896,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const goldenAngle = 2.3999632;
+      for (let i = 0; i < 20; i++) {
+        const t = i / 20;
+        const ang = i * goldenAngle;
+        const r = (0.08 + t * 0.38) * scale;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.16 * scale * (0.55 + t * 0.65), 8, 6), mat);
+        petal.scale.set(0.85, 0.32, 1.35);
+        petal.position.set(Math.cos(ang) * r, (0.22 - t * 0.12) * scale, Math.sin(ang) * r);
+        petal.rotation.order = 'YXZ';
+        petal.rotation.y = -ang + Math.PI / 2;
+        petal.rotation.x = 0.25 + t * 0.72;
+        petal.castShadow = true;
+        petal.receiveShadow = true;
+        group.add(petal);
+      }
+      const flower = createBloomCrown(0.18 * scale, 4, 0xf472b6);
+      flower.position.y = 0.32 * scale;
+      group.add(flower);
+
+      return registerPlant(group, 'echeveria', x, z, mat, [flower], isGarden);
+    }
+
+    function buildAloe(x, z, scale = 1, isGarden = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x4f9a69,
+        roughness: 0.38,
+        metalness: 0.05
+      });
+      const goldenAngle = 2.3999632;
+      for (let i = 0; i < 14; i++) {
+        const t = i / 14;
+        const ang = i * goldenAngle;
+        const len = (0.45 + t * 0.65) * scale;
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.11 * scale, len, 5), mat);
+        blade.scale.set(1, 1, 0.45);
+        const tilt = 0.2 + t * 0.72;
+        blade.position.set(Math.cos(ang) * len * 0.28 * Math.sin(tilt), len * 0.46 * Math.cos(tilt), Math.sin(ang) * len * 0.28 * Math.sin(tilt));
+        blade.rotation.order = 'YXZ';
+        blade.rotation.y = -ang + Math.PI / 2;
+        blade.rotation.x = tilt;
+        blade.castShadow = true;
+        group.add(blade);
+      }
+      const flower = createBloomCrown(0.2 * scale, 5, 0xff9f1c);
+      flower.position.y = 0.75 * scale;
+      group.add(flower);
+      return registerPlant(group, 'aloe', x, z, mat, [flower], isGarden);
+    }
+
+    function buildDryShrub(x, z, scale = 1) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x7c7450,
+        roughness: 0.88
+      });
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2 + Math.random() * 0.4;
+        const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 * scale, 0), mat);
+        tuft.position.set(Math.cos(ang) * 0.34 * scale, (0.24 + Math.random() * 0.25) * scale, Math.sin(ang) * 0.34 * scale);
+        tuft.scale.set(1.1, 0.85, 1.1);
+        tuft.castShadow = true;
+        group.add(tuft);
+      }
+      const flowers = createBloomCrown(0.42 * scale, 5, 0xfde047);
+      flowers.position.y = 0.56 * scale;
+      group.add(flowers);
+      return registerPlant(group, 'shrub', x, z, mat, [flowers], false);
+    }
+
+    function buildGardenStones(x, z, scale = 1, isGarden = true) {
+      const group = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + 0.3;
+        const dist = i === 0 ? 0 : 0.35 * scale;
+        const r = (i === 0 ? 0.28 : 0.18 + Math.random() * 0.08) * scale;
+        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), rockMat);
+        stone.scale.set(1.2, 0.58, 1.0);
+        stone.position.set(Math.cos(ang) * dist, r * 0.4, Math.sin(ang) * dist);
+        stone.rotation.y = Math.random() * Math.PI;
+        stone.castShadow = true;
+        stone.receiveShadow = true;
+        group.add(stone);
+      }
+      return registerPlant(group, 'stones', x, z, rockMat, [], isGarden);
+    }
+
+    function registerPlant(group, species, x, z, leafMat, flowerMeshes, isGarden) {
+      const y = getTerrainHeight(x, z);
+      group.position.set(x, y - 0.04, z);
+      group.rotation.y = Math.random() * Math.PI * 2;
+      scene.add(group);
+
+      const record = {
+        id: 'p_' + Math.random().toString(36).slice(2, 9),
+        mesh: group,
+        species,
+        x,
+        z,
+        leafMat,
+        baseColor: leafMat.color ? leafMat.color.clone() : new THREE.Color(0x558855),
+        flowerMeshes,
+        water: state.soilMoisture + (isGarden ? 18 : 0),
+        bloomOffset: Math.random() * 0.25,
+        isGarden,
+        spawnAnim: isGarden ? 0.01 : 1.0
+      };
+
+      group.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.userData.plantRecord = record;
+          clickablePlants.push(obj);
+        }
+      });
+
+      ecosystemPlants.push(record);
+      if (isGarden) gardenItems.push(record);
+      return record;
+    }
+
+    // Populate natural desert ecosystem
+    const nativeLayout = [
+      ['saguaro', -11, 5, 1.15], ['saguaro', 15, 2, 1.25], ['saguaro', -16, -6, 1.05],
+      ['saguaro', 19, -12, 1.1], ['saguaro', -4, -18, 1.2], ['saguaro', 24, 14, 0.95],
+      ['saguaro', -26, 10, 1.1], ['saguaro', 4, -22, 1.0],
+      ['barrel', -7, 4, 1.05], ['barrel', 11, -3, 0.9], ['barrel', -2, 13, 0.95],
+      ['barrel', 17, 9, 1.1], ['barrel', -15, 12, 0.85],
+      ['opuntia', -9, -7, 1.05], ['opuntia', 12, 6, 0.95], ['opuntia', -19, 1, 1.1],
+      ['opuntia', 5, -12, 0.9],
+      ['agave', -4, 7, 1.1], ['agave', 9, -4, 1.0], ['agave', -13, -10, 1.15],
+      ['agave', 15, 13, 0.95], ['agave', 0, -9, 0.9],
+      ['echeveria', 6.2, 8.4, 1.1], ['aloe', 8.1, 8.9, 1.05],
+      ['shrub', -8, 1, 1.1], ['shrub', -2, -5, 1.0], ['shrub', 7, -1, 1.2],
+      ['shrub', 13, -11, 1.0], ['shrub', -14, 8, 1.15], ['shrub', 2, 11, 1.0],
+      ['shrub', -10, -14, 1.25], ['shrub', 18, 3, 1.0], ['shrub', -22, -4, 1.15]
+    ];
+
+    nativeLayout.forEach(([sp, x, z, s]) => {
+      if (sp === 'saguaro') buildSaguaro(x, z, s, false);
+      else if (sp === 'barrel') buildBarrelCactus(x, z, s, false);
+      else if (sp === 'opuntia') buildOpuntia(x, z, s, false);
+      else if (sp === 'agave') buildAgave(x, z, s, false);
+      else if (sp === 'echeveria') buildEcheveria(x, z, s, false);
+      else if (sp === 'aloe') buildAloe(x, z, s, false);
+      else if (sp === 'shrub') buildDryShrub(x, z, s);
+    });
+
+    // =========================================================================
+    // 11. INSTANCED SUPERBLOOM WILDFLOWERS & SPROUTS
+    // =========================================================================
+    const MAX_FLOWERS = 520;
+    const stemGeo = new THREE.CylinderGeometry(0.02, 0.028, 0.42, 5);
+    stemGeo.translate(0, 0.21, 0);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x3fa35b, roughness: 0.72 });
+    const stemInst = new THREE.InstancedMesh(stemGeo, stemMat, MAX_FLOWERS);
+    stemInst.castShadow = false;
+    stemInst.receiveShadow = true;
+    scene.add(stemInst);
+
+    const petalGeo = new THREE.DodecahedronGeometry(0.14, 0);
+    petalGeo.scale(1.15, 0.55, 1.15);
+    petalGeo.translate(0, 0.44, 0);
+    const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.04 });
+    const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, MAX_FLOWERS);
+    scene.add(petalInst);
+
+    const flowerSeeds = [];
+    const dummy = new THREE.Object3D();
+    const colorTmp = new THREE.Color();
+
+    for (let i = 0; i < MAX_FLOWERS; i++) {
+      // Cluster more heavily around the wadi & mid-dunes
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 3.5 + Math.pow(Math.random(), 0.72) * 34;
+      const x = Math.cos(ang) * rad - 2.5;
+      const z = Math.sin(ang) * rad - 1.5;
+      const y = getTerrainHeight(x, z);
+      const wadiNear = Math.exp(-Math.hypot(x + 6, z + 4) / 14);
+      const threshold = THREE.MathUtils.clamp(0.12 + (1 - wadiNear) * 0.48 + Math.random() * 0.22, 0.08, 0.88);
+      flowerSeeds.push({
+        x, y, z,
+        rotY: Math.random() * Math.PI * 2,
+        scale: 0.65 + Math.random() * 0.85,
+        threshold,
+        swayPhase: Math.random() * Math.PI * 2
+      });
+      colorTmp.setHex(flowerPalette[i % flowerPalette.length]);
+      petalInst.setColorAt(i, colorTmp);
+
+      dummy.position.set(x, y - 0.1, z);
+      dummy.scale.setScalar(0.0001);
+      dummy.updateMatrix();
+      stemInst.setMatrixAt(i, dummy.matrix);
+      petalInst.setMatrixAt(i, dummy.matrix);
+    }
+    if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
+
+    // =========================================================================
+    // 12. PARTICLE SYSTEMS (SAND DRIFT, DUST STORM, RAIN, POLLEN, WATERING)
+    // =========================================================================
+    // A) Surface sand & dust storm particles
+    const DUST_COUNT = 900;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPositions = new Float32Array(DUST_COUNT * 3);
+    const dustSpeeds = new Float32Array(DUST_COUNT);
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const x = (Math.random() - 0.5) * 95;
+      const z = (Math.random() - 0.5) * 95;
+      dustPositions[i * 3] = x;
+      dustPositions[i * 3 + 1] = getTerrainHeight(x, z) + 0.25 + Math.random() * 14;
+      dustPositions[i * 3 + 2] = z;
+      dustSpeeds[i] = 0.6 + Math.random() * 1.4;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: particleTex,
+      color: 0xe6b67c,
+      size: 1.15,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    // B) Rain streaks
+    const RAIN_COUNT = 1100;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPositions = new Float32Array(RAIN_COUNT * 3);
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      rainPositions[i * 3] = (Math.random() - 0.5) * 85;
+      rainPositions[i * 3 + 1] = Math.random() * 34;
+      rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 85;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.PointsMaterial({
+      color: 0xcbe8ff,
+      size: 0.28,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const rainPoints = new THREE.Points(rainGeo, rainMat);
+    scene.add(rainPoints);
+
+    // C) Golden superbloom pollen / floating petals
+    const POLLEN_COUNT = 220;
+    const pollenGeo = new THREE.BufferGeometry();
+    const pollenPositions = new Float32Array(POLLEN_COUNT * 3);
+    for (let i = 0; i < POLLEN_COUNT; i++) {
+      pollenPositions[i * 3] = (Math.random() - 0.5) * 58;
+      pollenPositions[i * 3 + 1] = 0.5 + Math.random() * 8;
+      pollenPositions[i * 3 + 2] = (Math.random() - 0.5) * 58;
+    }
+    pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPositions, 3));
+    const pollenMat = new THREE.PointsMaterial({
+      map: particleTex,
+      color: 0xffe484,
+      size: 0.34,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const pollenPoints = new THREE.Points(pollenGeo, pollenMat);
+    scene.add(pollenPoints);
+
+    // D) Local burst particles (for planting & watering)
+    const activeBursts = [];
+    function spawnBurst(x, y, z, colorHex, count = 18) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      const vel = [];
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = x + (Math.random() - 0.5) * 0.4;
+        pos[i * 3 + 1] = y + 0.15;
+        pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4;
+        vel.push(new THREE.Vector3(
+          (Math.random() - 0.5) * 2.4,
+          1.4 + Math.random() * 2.2,
+          (Math.random() - 0.5) * 2.4
+        ));
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        map: particleTex,
+        color: colorHex,
+        size: 0.35,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+      });
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts);
+      activeBursts.push({ pts, vel, life: 0.9 });
+    }
+
+    // =========================================================================
+    // 13. GARDEN PLACEMENT RETICLE & SELECTION RING
+    // =========================================================================
+    const reticleGeo = new THREE.RingGeometry(0.42, 0.58, 28);
+    reticleGeo.rotateX(-Math.PI / 2);
+    const reticleMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide
+    });
+    const reticleMesh = new THREE.Mesh(reticleGeo, reticleMat);
+    reticleMesh.visible = false;
+    scene.add(reticleMesh);
+
+    const selectRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    const selectRing = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.76, 32).rotateX(-Math.PI / 2), selectRingMat);
+    selectRing.visible = false;
+    scene.add(selectRing);
+
+    // =========================================================================
+    // 14. GARDEN PLACEMENT, PERSISTENCE & EXPORT
+    // =========================================================================
+    function placeGardenSpecies(species, x, z, save = true) {
+      let rec = null;
+      const s = 0.9 + Math.random() * 0.25;
+      if (species === 'echeveria') rec = buildEcheveria(x, z, s, true);
+      else if (species === 'agave') rec = buildAgave(x, z, s * 0.85, true);
+      else if (species === 'barrel') rec = buildBarrelCactus(x, z, s * 0.85, true);
+      else if (species === 'aloe') rec = buildAloe(x, z, s, true);
+      else if (species === 'opuntia') rec = buildOpuntia(x, z, s * 0.75, true);
+      else if (species === 'stones') rec = buildGardenStones(x, z, s, true);
+
+      if (rec) {
+        spawnBurst(x, getTerrainHeight(x, z) + 0.1, z, 0xe8c48a, 14);
+        soundEngine.playPlantSound();
+        updateStatsUI();
+        if (save) saveGardenToStorage();
+      }
+      return rec;
+    }
+
+    function waterArea(x, z) {
+      const y = getTerrainHeight(x, z);
+      spawnBurst(x, y + 0.3, z, 0x7dd3fc, 26);
+      soundEngine.playWaterSound();
+      let hydrated = 0;
+      ecosystemPlants.forEach((p) => {
+        if (Math.hypot(p.x - x, p.z - z) < 5.5) {
+          p.water = Math.min(100, p.water + 38);
+          hydrated++;
+        }
+      });
+      state.soilMoisture = Math.min(100, state.soilMoisture + 5);
+      syncSliders();
+      showToast(hydrated > 0 ? `💧 ${hydrated} planta(s) hidratada(s) no local` : '💧 Solo umedecido');
+    }
+
+    function removeGardenItem(rec) {
+      scene.remove(rec.mesh);
+      const idx = ecosystemPlants.indexOf(rec);
+      if (idx >= 0) ecosystemPlants.splice(idx, 1);
+      const gIdx = gardenItems.indexOf(rec);
+      if (gIdx >= 0) gardenItems.splice(gIdx, 1);
+      for (let i = clickablePlants.length - 1; i >= 0; i--) {
+        if (clickablePlants[i].userData.plantRecord === rec) {
+          clickablePlants.splice(i, 1);
+        }
+      }
+      if (state.selectedPlant === rec) {
+        state.selectedPlant = null;
+        selectRing.visible = false;
+      }
+    }
+
+    function saveGardenToStorage() {
+      try {
+        const data = gardenItems.map((g) => ({
+          species: g.species,
+          x: Number(g.x.toFixed(2)),
+          z: Number(g.z.toFixed(2))
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, garden: data }));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function loadGardenFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.garden)) {
+          parsed.garden.forEach((item) => {
+            if (SPECIES_INFO[item.species] && typeof item.x === 'number' && typeof item.z === 'number') {
+              placeGardenSpecies(item.species, item.x, item.z, false);
+            }
+          });
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // =========================================================================
+    // 15. WEATHER, LIGHTING & BIOLOGICAL CYCLE SIMULATION
+    // =========================================================================
+    let bloomChordPlayed = false;
+
+    function applyWeatherPreset(mode) {
+      state.weather = mode;
+      document.querySelectorAll('.climate-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.weather === mode);
+      });
+
+      if (mode === 'dry') {
+        state.temperature = 42;
+        state.wind = 26;
+        showToast('☀️ Sol abrasador — ar seco e miragem térmica');
+      } else if (mode === 'dust') {
+        state.temperature = 38;
+        state.wind = 92;
+        showToast('🌪️ Tempestade de poeira — ventos intensos sobre as dunas');
+      } else if (mode === 'rain') {
+        state.temperature = 21;
+        state.wind = 48;
+        showToast('🌧️ Chuva no deserto — solo absorvendo água e ativando sementes');
+      } else if (mode === 'bloom') {
+        state.temperature = 27;
+        state.wind = 18;
+        state.soilMoisture = Math.max(state.soilMoisture, 78);
+        state.bloomProgress = Math.max(state.bloomProgress, 35);
+        showToast('🌸 Pós-chuva — florescimento acelerado do deserto!');
+      }
+      syncSliders();
+    }
+
+    function getPhaseInfo(moisture, bloom) {
+      if (state.weather === 'rain' && bloom < 30) return { label: 'Hidratação do Solo', badge: 'Hidratação' };
+      if (bloom >= 72) return { label: 'Superflorescimento', badge: 'Floração' };
+      if (bloom >= 42) return { label: 'Crescimento Vegetativo', badge: 'Folha' };
+      if (bloom >= 16) return { label: 'Germinação de Sementes', badge: 'Broto' };
+      if (moisture >= 35) return { label: 'Sementes Ativadas', badge: 'Hidratação' };
+      return { label: 'Dormência Árida', badge: 'Dormência' };
+    }
+
+    function updateLightingAndAtmosphere(dt, elapsed) {
+      if (state.autoSunCycle) {
+        state.timeOfDay += dt * 0.35;
+        if (state.timeOfDay > 21) state.timeOfDay = 5;
+        document.getElementById('slider-time').value = state.timeOfDay.toFixed(2);
+        document.getElementById('val-time').textContent = formatTime(state.timeOfDay);
+      }
+
+      // Sun arc from 5h (dawn) to 21h (night)
+      const dayT = (state.timeOfDay - 6) / 12; // 0 at 6h, 0.5 at 12h, 1 at 18h
+      const elev = Math.sin(THREE.MathUtils.clamp(dayT, -0.15, 1.15) * Math.PI);
+      const azim = (dayT - 0.5) * Math.PI * 0.92;
+
+      const sunDir = new THREE.Vector3(
+        Math.sin(azim) * Math.cos(Math.max(0.05, elev * 1.2)),
+        Math.max(-0.15, elev * 0.95),
+        Math.cos(azim) * 0.65
+      ).normalize();
+
+      sunLight.position.copy(sunDir).multiplyScalar(68);
+      skyUniforms.uSunDir.value.copy(sunDir);
+
+      const isRain = state.weather === 'rain';
+      const isDust = state.weather === 'dust';
+      const targetRain = isRain ? 1.0 : 0.0;
+      const targetDust = isDust ? 0.92 : (state.wind / 100) * 0.32;
+
+      state.rainIntensity += (targetRain - state.rainIntensity) * Math.min(1, dt * 2.2);
+      state.dustDensity += (targetDust - state.dustDensity) * Math.min(1, dt * 2.0);
+      skyUniforms.uDust.value = state.dustDensity;
+
+      const daylight = THREE.MathUtils.clamp((elev + 0.12) / 0.85, 0, 1);
+      const golden = Math.exp(-Math.pow((elev - 0.14) * 4.5, 2));
+
+      // Sky colors
+      const topNight = new THREE.Color(0x0b1024);
+      const topDay = new THREE.Color(0x2867ad);
+      const topRain = new THREE.Color(0x3a4859);
+      const horNight = new THREE.Color(0x1b1e38);
+      const horDay = new THREE.Color(0xf2ca94);
+      const horGold = new THREE.Color(0xf58442);
+      const horRain = new THREE.Color(0x6e7b85);
+
+      const topCol = topNight.clone().lerp(topDay, daylight).lerp(topRain, state.rainIntensity * 0.78);
+      const horCol = horNight.clone().lerp(horDay, daylight).lerp(horGold, golden * 0.65).lerp(horRain, state.rainIntensity * 0.72);
+      const dustFogCol = new THREE.Color(0xc98c4d);
+      horCol.lerp(dustFogCol, state.dustDensity * 0.72);
+
+      skyUniforms.uTopColor.value.copy(topCol);
+      skyUniforms.uHorizonColor.value.copy(horCol);
+      scene.fog.color.copy(horCol);
+      scene.fog.density = 0.0068 + state.dustDensity * 0.028 + state.rainIntensity * 0.008;
+
+      // Light intensities
+      const sunCol = new THREE.Color(0xfff1d2).lerp(new THREE.Color(0xff9c54), golden * 0.75);
+      sunLight.color.copy(sunCol);
+      sunLight.intensity = Math.max(0.18, daylight * 2.25 * (1 - state.rainIntensity * 0.58) * (1 - state.dustDensity * 0.42));
+      hemiLight.intensity = 0.25 + daylight * 0.52;
+      hemiLight.color.copy(horCol).lerp(new THREE.Color(0xffffff), 0.35);
+
+      starMat.opacity = THREE.MathUtils.clamp((0.25 - daylight) * 3.5, 0, 0.9) * (1 - state.rainIntensity) * (1 - state.dustDensity);
+
+      // Terrain wetness PBR response
+      const wet = state.soilMoisture / 100;
+      terrainMat.roughness = THREE.MathUtils.lerp(0.93, 0.42, wet * 0.85);
+      const sandTint = new THREE.Color(0xffffff).lerp(new THREE.Color(0xa67e58), wet * 0.48);
+      terrainMat.color.copy(sandTint);
+
+      // Ephemeral wadi pool level
+      const targetWaterY = wet > 0.32 ? -1.15 + (wet - 0.32) * 1.15 : -1.55;
+      state.waterLevel += (targetWaterY - state.waterLevel) * Math.min(1, dt * 1.5);
+      wadiWater.position.y = state.waterLevel;
+      waterMat.opacity = THREE.MathUtils.clamp((wet - 0.28) * 1.3, 0, 0.82);
+
+      // Heat haze distortion
+      const heatFactor = state.heatHazeEnabled && !state.reducedMotion
+        ? THREE.MathUtils.clamp((state.temperature - 28) / 20, 0, 1) * daylight * (1 - state.rainIntensity)
+        : 0;
+      heatUniforms.uTime.value = elapsed;
+      heatUniforms.uStrength.value = heatFactor;
+      heatGroup.visible = heatFactor > 0.02;
+      document.getElementById('heat-overlay').style.opacity = (heatFactor * 0.85).toFixed(2);
+    }
+
+    function updateBiology(dt, elapsed) {
+      const speed = state.cycleSpeed;
+      const isRain = state.weather === 'rain';
+      const isBloom = state.weather === 'bloom';
+
+      if (speed > 0) {
+        if (isRain) {
+          state.soilMoisture = Math.min(100, state.soilMoisture + dt * 9.5 * speed);
+        } else if (isBloom) {
+          state.soilMoisture = Math.max(55, state.soilMoisture - dt * 0.6 * speed);
+        } else {
+          const evap = (0.4 + Math.max(0, state.temperature - 22) * 0.065) * speed;
+          state.soilMoisture = Math.max(4, state.soilMoisture - dt * evap);
+        }
+
+        // Bloom progresses after moisture rises
+        if (state.soilMoisture > 26) {
+          const growthRate = (isBloom ? 9.5 : 4.5) * ((state.soilMoisture - 20) / 80) * speed;
+          state.bloomProgress = Math.min(100, state.bloomProgress + dt * growthRate);
+        } else if (state.soilMoisture < 18) {
+          state.bloomProgress = Math.max(0, state.bloomProgress - dt * 2.2 * speed);
+        }
+      }
+
+      if (state.bloomProgress > 75 && !bloomChordPlayed) {
+        bloomChordPlayed = true;
+        soundEngine.playBloomChord();
+        showToast('🌸 Superflorescimento atingido! O deserto ganhou vida.');
+      } else if (state.bloomProgress < 25) {
+        bloomChordPlayed = false;
+      }
+
+      // Update instanced wildflowers
+      const bloomNorm = state.bloomProgress / 100;
+      const windNorm = state.wind / 100;
+      const maxVisible = state.quality === 'leve' ? 240 : state.quality === 'equilibrada' ? 390 : MAX_FLOWERS;
+      let openCount = 0;
+
+      for (let i = 0; i < MAX_FLOWERS; i++) {
+        const f = flowerSeeds[i];
+        if (i >= maxVisible || bloomNorm <= f.threshold) {
+          dummy.position.set(f.x, f.y - 0.5, f.z);
+          dummy.scale.setScalar(0.0001);
+          dummy.updateMatrix();
+          stemInst.setMatrixAt(i, dummy.matrix);
+          petalInst.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        const localGrowth = THREE.MathUtils.clamp((bloomNorm - f.threshold) / 0.28, 0, 1);
+        const eased = 1 - Math.pow(1 - localGrowth, 3);
+        const sway = state.reducedMotion ? 0 : Math.sin(elapsed * (1.8 + windNorm * 4.5) + f.swayPhase) * (0.04 + windNorm * 0.16);
+
+        dummy.position.set(f.x, f.y - 0.02, f.z);
+        dummy.rotation.set(sway, f.rotY, sway * 0.6);
+        dummy.scale.setScalar(f.scale * eased);
+        dummy.updateMatrix();
+        stemInst.setMatrixAt(i, dummy.matrix);
+
+        // Petals open slightly after stem emerges
+        const petalOpen = THREE.MathUtils.clamp((localGrowth - 0.25) / 0.75, 0.001, 1);
+        if (petalOpen > 0.35) openCount++;
+        dummy.scale.set(f.scale * petalOpen, f.scale * eased, f.scale * petalOpen);
+        dummy.updateMatrix();
+        petalInst.setMatrixAt(i, dummy.matrix);
+      }
+      stemInst.instanceMatrix.needsUpdate = true;
+      petalInst.instanceMatrix.needsUpdate = true;
+
+      // Update individual plants & garden succulents
+      const lushGreen = new THREE.Color(0x4cb963);
+      ecosystemPlants.forEach((p) => {
+        // Hydrate / dry individual plant
+        const targetWater = state.soilMoisture;
+        p.water += (targetWater - p.water) * Math.min(1, dt * 0.28 * Math.max(0.2, speed));
+
+        // Spawn pop-in animation for garden items
+        if (p.spawnAnim < 1) {
+          p.spawnAnim = Math.min(1, p.spawnAnim + dt * 3.4);
+          const s = 1 - Math.pow(1 - p.spawnAnim, 3);
+          p.mesh.scale.setScalar(s);
+        }
+
+        // Subtle greening of shrubs and succulents when hydrated
+        if (p.species !== 'stones' && p.leafMat && p.leafMat.color) {
+          const vitality = THREE.MathUtils.clamp(p.water / 100, 0, 1);
+          p.leafMat.color.copy(p.baseColor).lerp(lushGreen, vitality * (p.species === 'shrub' ? 0.65 : 0.28));
+        }
+
+        // Blossom crowns on cacti & succulents
+        const plantBloom = THREE.MathUtils.clamp(((p.water * 0.55 + state.bloomProgress * 0.65) / 100) - 0.32 - p.bloomOffset, 0, 1) * 1.45;
+        const crownScale = THREE.MathUtils.clamp(plantBloom, 0.001, 1.1);
+        p.flowerMeshes.forEach((fm) => {
+          fm.scale.setScalar(crownScale);
+        });
+      });
+
+      return openCount;
+    }
+
+    function updateParticles(dt, elapsed) {
+      const windNorm = state.wind / 100;
+      const motionMult = state.reducedMotion ? 0.22 : 1.0;
+
+      // Animate sand surface ripples & creep veil
+      sandTex.map.offset.x -= dt * (0.015 + windNorm * 0.16) * motionMult;
+      sandTex.bumpMap.offset.x = sandTex.map.offset.x;
+      sandCreepUniforms.uTime.value = elapsed * motionMult;
+      sandCreepUniforms.uWind.value = windNorm;
+
+      // Dust & drifting sand particles
+      const dPos = dustGeo.attributes.position.array;
+      const activeDust = state.quality === 'leve' ? 350 : state.quality === 'equilibrada' ? 650 : DUST_COUNT;
+      dustGeo.setDrawRange(0, activeDust);
+      dustMat.opacity = THREE.MathUtils.clamp(0.08 + windNorm * 0.42 + state.dustDensity * 0.35, 0.05, 0.72) * (1 - state.rainIntensity * 0.7);
+      dustMat.size = 0.75 + state.dustDensity * 1.7;
+
+      for (let i = 0; i < activeDust; i++) {
+        const i3 = i * 3;
+        dPos[i3] += dt * (2.5 + windNorm * 24) * dustSpeeds[i] * motionMult;
+        dPos[i3 + 2] += dt * (0.7 + windNorm * 5.5) * dustSpeeds[i] * motionMult;
+        dPos[i3 + 1] += Math.sin(elapsed * 2.2 + i) * dt * (0.3 + windNorm * 1.4) * motionMult;
+
+        if (dPos[i3] > 48) {
+          dPos[i3] = -48;
+          dPos[i3 + 2] = (Math.random() - 0.5) * 95;
+          dPos[i3 + 1] = getTerrainHeight(dPos[i3], dPos[i3 + 2]) + 0.2 + Math.random() * (3 + state.dustDensity * 13);
+        }
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+
+      // Rain particles
+      rainMat.opacity = state.rainIntensity * 0.72;
+      if (state.rainIntensity > 0.02) {
+        const rPos = rainGeo.attributes.position.array;
+        const activeRain = state.quality === 'leve' ? 450 : RAIN_COUNT;
+        rainGeo.setDrawRange(0, activeRain);
+        for (let i = 0; i < activeRain; i++) {
+          const i3 = i * 3;
+          rPos[i3 + 1] -= dt * 32 * motionMult;
+          rPos[i3] += dt * (2 + windNorm * 8) * motionMult;
+          if (rPos[i3 + 1] < -2) {
+            rPos[i3] = (Math.random() - 0.5) * 85;
+            rPos[i3 + 1] = 26 + Math.random() * 10;
+            rPos[i3 + 2] = (Math.random() - 0.5) * 85;
+          }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      // Superbloom pollen
+      const pollenAlpha = THREE.MathUtils.clamp((state.bloomProgress - 45) / 55, 0, 1) * (1 - state.rainIntensity) * (1 - state.dustDensity * 0.8);
+      pollenMat.opacity = pollenAlpha * 0.75;
+      if (pollenAlpha > 0.02) {
+        const pPos = pollenGeo.attributes.position.array;
+        for (let i = 0; i < POLLEN_COUNT; i++) {
+          const i3 = i * 3;
+          pPos[i3] += Math.sin(elapsed * 0.8 + i) * dt * 0.5 * motionMult + dt * windNorm * 1.4 * motionMult;
+          pPos[i3 + 1] += Math.cos(elapsed * 1.1 + i * 0.7) * dt * 0.35 * motionMult;
+          if (pPos[i3] > 30) pPos[i3] = -30;
+        }
+        pollenGeo.attributes.position.needsUpdate = true;
+      }
+
+      // Local bursts
+      for (let i = activeBursts.length - 1; i >= 0; i--) {
+        const b = activeBursts[i];
+        b.life -= dt;
+        if (b.life <= 0) {
+          scene.remove(b.pts);
+          b.pts.geometry.dispose();
+          b.pts.material.dispose();
+          activeBursts.splice(i, 1);
+          continue;
+        }
+        const arr = b.pts.geometry.attributes.position.array;
+        for (let k = 0; k < b.vel.length; k++) {
+          b.vel[k].y -= dt * 5.2;
+          arr[k * 3] += b.vel[k].x * dt;
+          arr[k * 3 + 1] += b.vel[k].y * dt;
+          arr[k * 3 + 2] += b.vel[k].z * dt;
+        }
+        b.pts.geometry.attributes.position.needsUpdate = true;
+        b.pts.material.opacity = b.life;
+      }
+    }
+
+    // =========================================================================
+    // 16. INPUT, RAYCASTING & POINTER CONTROLS
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function updatePointerFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function updateReticle(e) {
+      if (state.interactionMode === 'inspect') {
+        reticleMesh.visible = false;
+        return;
+      }
+      updatePointerFromEvent(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(terrainMesh);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        reticleMesh.position.set(pt.x, pt.y + 0.08, pt.z);
+        reticleMesh.visible = true;
+        reticleMat.color.setHex(state.interactionMode === 'water' ? 0x38bdf8 : 0x34d399);
+      } else {
+        reticleMesh.visible = false;
+      }
+    }
+
+    function handleSceneClick(e) {
+      updatePointerFromEvent(e);
+      raycaster.setFromCamera(pointer, camera);
+
+      if (state.interactionMode === 'plant') {
+        const hits = raycaster.intersectObject(terrainMesh);
+        if (hits.length > 0) {
+          const pt = hits[0].point;
+          if (Math.hypot(pt.x, pt.z) > 52) {
+            showToast('Plante mais próximo do vale central das dunas.');
+            return;
+          }
+          placeGardenSpecies(state.selectedSpecies, pt.x, pt.z, true);
+          const sp = SPECIES_INFO[state.selectedSpecies];
+          showToast(`${sp.icon} ${sp.name} adicionada ao jardim!`);
+        }
+        return;
+      }
+
+      if (state.interactionMode === 'water') {
+        const hits = raycaster.intersectObject(terrainMesh);
+        if (hits.length > 0) {
+          waterArea(hits[0].point.x, hits[0].point.z);
+        }
+        return;
+      }
+
+      // Inspect mode: raycast plants
+      const hits = raycaster.intersectObjects(clickablePlants, false);
+      if (hits.length > 0) {
+        const rec = hits[0].object.userData.plantRecord;
+        if (rec) selectPlant(rec);
+      }
+    }
+
+    function selectPlant(rec) {
+      state.selectedPlant = rec;
+      selectRing.position.set(rec.x, getTerrainHeight(rec.x, rec.z) + 0.09, rec.z);
+      selectRing.visible = true;
+      camState.desiredTarget.set(rec.x, getTerrainHeight(rec.x, rec.z) + 0.8, rec.z);
+
+      const info = SPECIES_INFO[rec.species] || SPECIES_INFO.saguaro;
+      document.getElementById('insp-name').textContent = info.name + (rec.isGarden ? ' (Seu Jardim)' : '');
+      document.getElementById('insp-sci').textContent = info.sci;
+      document.getElementById('insp-icon').textContent = info.icon;
+      document.getElementById('insp-desc').textContent = info.desc;
+      document.getElementById('insp-metrics').classList.remove('hidden');
+      document.getElementById('insp-metrics').classList.add('grid');
+      document.getElementById('btn-water-selected').classList.toggle('hidden', rec.species === 'stones');
+
+      updateSelectedPlantMetrics();
+      switchTab('ciclo');
+      if (!state.panelOpen) setPanelOpen(true);
+    }
+
+    function updateSelectedPlantMetrics() {
+      const p = state.selectedPlant;
+      if (!p) return;
+      document.getElementById('insp-water').textContent = Math.round(p.water) + '%';
+      const bloomPct = p.species === 'stones'
+        ? 0
+        : Math.round(THREE.MathUtils.clamp((p.water * 0.55 + state.bloomProgress * 0.65) - 25, 0, 100));
+      document.getElementById('insp-bloom').textContent = p.species === 'stones' ? 'Mineral' : bloomPct + '%';
+    }
+
+    // Mouse Events
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      camState.isDragging = true;
+      camState.dragMoved = false;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (camState.isDragging) {
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        if (Math.hypot(dx, dy) > 4) camState.dragMoved = true;
+        camState.desiredYaw -= dx * 0.0055;
+        camState.desiredPitch = THREE.MathUtils.clamp(camState.desiredPitch + dy * 0.0045, 0.1, 1.18);
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+      } else {
+        updateReticle(e);
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (camState.isDragging && !camState.dragMoved && e.target === canvas) {
+        handleSceneClick(e);
+      }
+      camState.isDragging = false;
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.desiredDistance = THREE.MathUtils.clamp(camState.desiredDistance + e.deltaY * 0.025, 9, 68);
+    }, { passive: false });
+
+    // Touch pinch zoom
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        camState.pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = camState.pinchDist - d;
+        camState.desiredDistance = THREE.MathUtils.clamp(camState.desiredDistance + delta * 0.08, 9, 68);
+        camState.pinchDist = d;
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // 17. UI BINDINGS & HELPERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      el.style.transform = 'translate(-50%, 0)';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translate(-50%, 8px)';
+      }, 2800);
+    }
+
+    function formatTime(hours) {
+      const h = Math.floor(hours);
+      const m = Math.floor((hours - h) * 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function syncSliders() {
+      document.getElementById('slider-temp').value = Math.round(state.temperature);
+      document.getElementById('val-temp').textContent = Math.round(state.temperature) + '°C';
+      document.getElementById('slider-wind').value = Math.round(state.wind);
+      document.getElementById('val-wind').textContent = Math.round(state.wind) + '%';
+      document.getElementById('slider-moisture').value = Math.round(state.soilMoisture);
+      document.getElementById('val-moisture').textContent = Math.round(state.soilMoisture) + '%';
+    }
+
+    function setPanelOpen(open) {
+      state.panelOpen = open;
+      const panel = document.getElementById('control-panel');
+      panel.style.transform = open ? 'translateX(0)' : 'translateX(calc(100% + 24px))';
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+      });
+      ['clima', 'ciclo', 'jardim'].forEach((t) => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+      });
+    }
+
+    function setInteractionMode(mode) {
+      state.interactionMode = mode;
+      const banner = document.getElementById('mode-banner');
+      const plantBtn = document.getElementById('btn-mode-plant');
+      const waterBtn = document.getElementById('btn-mode-water');
+      const quickBtn = document.getElementById('btn-quick-garden');
+      const quickLbl = document.getElementById('quick-garden-label');
+
+      plantBtn.classList.toggle('bg-emerald-500/25', mode === 'plant');
+      plantBtn.classList.toggle('border-emerald-400/60', mode === 'plant');
+      waterBtn.classList.toggle('bg-sky-500/25', mode === 'water');
+      waterBtn.classList.toggle('border-sky-400/60', mode === 'water');
+
+      if (mode === 'plant') {
+        banner.textContent = `🌱 Modo Plantio (${SPECIES_INFO[state.selectedSpecies].name}) — clique nas dunas`;
+        banner.classList.remove('hidden');
+        quickBtn.classList.add('bg-emerald-500/35');
+        quickLbl.textContent = 'Sair Jardim';
+      } else if (mode === 'water') {
+        banner.textContent = '💧 Modo Rega — clique no terreno para hidratar plantas próximas';
+        banner.classList.remove('hidden');
+        quickBtn.classList.add('bg-emerald-500/35');
+        quickLbl.textContent = 'Sair Jardim';
+      } else {
+        banner.classList.add('hidden');
+        reticleMesh.visible = false;
+        quickBtn.classList.remove('bg-emerald-500/35');
+        quickLbl.textContent = 'Jardim';
+      }
+    }
+
+    function setQuality(q) {
+      state.quality = q;
+      const dpr = q === 'leve' ? 1.0 : q === 'equilibrada' ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2.0);
+      renderer.setPixelRatio(dpr);
+      const sm = q === 'leve' ? 512 : q === 'equilibrada' ? 1024 : 2048;
+      if (sunLight.shadow.mapSize.width !== sm) {
+        sunLight.shadow.mapSize.width = sm;
+        sunLight.shadow.mapSize.height = sm;
+        if (sunLight.shadow.map) {
+          sunLight.shadow.map.dispose();
+          sunLight.shadow.map = null;
+        }
+      }
+      document.querySelectorAll('.quality-btn').forEach((b) => {
+        const act = b.dataset.quality === q;
+        b.classList.toggle('bg-amber-500/25', act);
+        b.classList.toggle('border-amber-400/60', act);
+        b.classList.toggle('font-semibold', act);
+      });
+    }
+
+    function updateStatsUI() {
+      document.getElementById('stat-garden-count').textContent = String(gardenItems.length);
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.climate-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyWeatherPreset(btn.dataset.weather));
+    });
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('.quality-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setQuality(btn.dataset.quality);
+        showToast(`Qualidade ajustada para ${btn.textContent}`);
+      });
+    });
+
+    document.querySelectorAll('.species-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedSpecies = btn.dataset.species;
+        document.querySelectorAll('.species-card').forEach((c) => c.classList.toggle('active', c === btn));
+        setInteractionMode('plant');
+      });
+    });
+
+    document.getElementById('btn-panel-toggle').addEventListener('click', () => setPanelOpen(!state.panelOpen));
+
+    document.getElementById('btn-immersive').addEventListener('click', () => {
+      state.immersive = true;
+      document.body.classList.add('hud-hidden');
+      document.getElementById('btn-exit-immersive').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-exit-immersive').addEventListener('click', () => {
+      state.immersive = false;
+      document.body.classList.remove('hud-hidden');
+      document.getElementById('btn-exit-immersive').classList.add('hidden');
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      soundEngine.setEnabled(state.audioEnabled);
+      document.getElementById('audio-icon').textContent = state.audioEnabled ? '🔊' : '🔇';
+      showToast(state.audioEnabled ? '🔊 Áudio ambiental ativado' : '🔇 Áudio silenciado');
+    });
+
+    document.getElementById('btn-quick-garden').addEventListener('click', () => {
+      if (state.interactionMode === 'inspect') {
+        switchTab('jardim');
+        setPanelOpen(true);
+        setInteractionMode('plant');
+      } else {
+        setInteractionMode('inspect');
+      }
+    });
+
+    document.getElementById('btn-mode-plant').addEventListener('click', () => {
+      setInteractionMode(state.interactionMode === 'plant' ? 'inspect' : 'plant');
+    });
+
+    document.getElementById('btn-mode-water').addEventListener('click', () => {
+      setInteractionMode(state.interactionMode === 'water' ? 'inspect' : 'water');
+    });
+
+    document.getElementById('btn-undo-garden').addEventListener('click', () => {
+      const last = gardenItems[gardenItems.length - 1];
+      if (!last) {
+        showToast('Nenhum item no jardim para desfazer.');
+        return;
+      }
+      removeGardenItem(last);
+      saveGardenToStorage();
+      updateStatsUI();
+      showToast('Último item removido do jardim.');
+    });
+
+    document.getElementById('btn-clear-garden').addEventListener('click', () => {
+      if (gardenItems.length === 0) return;
+      while (gardenItems.length > 0) removeGardenItem(gardenItems[gardenItems.length - 1]);
+      saveGardenToStorage();
+      updateStatsUI();
+      showToast('Jardim de suculentas limpo.');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = {
+        app: '32 — Deserto que Floresce',
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        climate: {
+          weather: state.weather,
+          timeOfDay: Number(state.timeOfDay.toFixed(2)),
+          temperatureC: Math.round(state.temperature),
+          windPct: Math.round(state.wind),
+          soilMoisturePct: Math.round(state.soilMoisture),
+          bloomProgressPct: Math.round(state.bloomProgress)
+        },
+        garden: gardenItems.map((g) => ({
+          species: g.species,
+          x: Number(g.x.toFixed(2)),
+          z: Number(g.z.toFixed(2)),
+          waterPct: Math.round(g.water)
+        }))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'deserto-que-floresce-jardim.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('💾 Estado do jardim exportado em JSON');
+    });
+
+    document.getElementById('btn-trigger-rain').addEventListener('click', () => applyWeatherPreset('rain'));
+    document.getElementById('btn-fast-bloom').addEventListener('click', () => applyWeatherPreset('bloom'));
+
+    document.getElementById('btn-water-selected').addEventListener('click', () => {
+      if (!state.selectedPlant) return;
+      state.selectedPlant.water = Math.min(100, state.selectedPlant.water + 45);
+      spawnBurst(state.selectedPlant.x, getTerrainHeight(state.selectedPlant.x, state.selectedPlant.z) + 0.5, state.selectedPlant.z, 0x7dd3fc, 22);
+      soundEngine.playWaterSound();
+      updateSelectedPlantMetrics();
+      showToast('💧 Planta regada!');
+    });
+
+    // Sliders
+    document.getElementById('slider-time').addEventListener('input', (e) => {
+      state.timeOfDay = parseFloat(e.target.value);
+      document.getElementById('val-time').textContent = formatTime(state.timeOfDay);
+    });
+    document.getElementById('check-sun-cycle').addEventListener('change', (e) => {
+      state.autoSunCycle = e.target.checked;
+    });
+    document.getElementById('slider-temp').addEventListener('input', (e) => {
+      state.temperature = parseFloat(e.target.value);
+      document.getElementById('val-temp').textContent = Math.round(state.temperature) + '°C';
+    });
+    document.getElementById('slider-wind').addEventListener('input', (e) => {
+      state.wind = parseFloat(e.target.value);
+      document.getElementById('val-wind').textContent = Math.round(state.wind) + '%';
+    });
+    document.getElementById('slider-moisture').addEventListener('input', (e) => {
+      state.soilMoisture = parseFloat(e.target.value);
+      document.getElementById('val-moisture').textContent = Math.round(state.soilMoisture) + '%';
+    });
+    document.getElementById('slider-speed').addEventListener('input', (e) => {
+      state.cycleSpeed = parseFloat(e.target.value);
+      document.getElementById('val-speed').textContent = state.cycleSpeed.toFixed(1) + 'x';
+    });
+    document.getElementById('check-heat-haze').addEventListener('change', (e) => {
+      state.heatHazeEnabled = e.target.checked;
+    });
+    document.getElementById('check-reduced-motion').addEventListener('change', (e) => {
+      state.reducedMotion = e.target.checked;
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === '1') applyWeatherPreset('dry');
+      else if (e.key === '2') applyWeatherPreset('dust');
+      else if (e.key === '3') applyWeatherPreset('rain');
+      else if (e.key === '4') applyWeatherPreset('bloom');
+      else if (e.key.toLowerCase() === 'b') {
+        setInteractionMode(state.interactionMode === 'plant' ? 'inspect' : 'plant');
+      } else if (e.key.toLowerCase() === 'h') {
+        if (state.immersive) document.getElementById('btn-exit-immersive').click();
+        else document.getElementById('btn-immersive').click();
+      } else if (e.key === 'Escape') {
+        setInteractionMode('inspect');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 18. MAIN LOOP & INIT
+    // =========================================================================
+    loadGardenFromStorage();
+    setPanelOpen(state.panelOpen);
+    updateStatsUI();
+    syncSliders();
+
+    const clock = new THREE.Clock();
+    let uiTick = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      updateCamera(dt);
+      updateLightingAndAtmosphere(dt, elapsed);
+      const openFlowers = updateBiology(dt, elapsed);
+      updateParticles(dt, elapsed);
+      soundEngine.update(state.wind / 100, state.rainIntensity);
+
+      // Pulse selection ring
+      if (selectRing.visible) {
+        const s = 1 + Math.sin(elapsed * 3.5) * 0.08;
+        selectRing.scale.setScalar(s);
+      }
+
+      // Throttled HUD updates (4x per sec)
+      uiTick += dt;
+      if (uiTick > 0.25) {
+        uiTick = 0;
+        const phase = getPhaseInfo(state.soilMoisture, state.bloomProgress);
+        document.getElementById('hud-phase-label').textContent = phase.label;
+        document.getElementById('hud-temp-label').textContent = Math.round(state.temperature) + '°C';
+        document.getElementById('hud-moisture-label').textContent = 'Umidade ' + Math.round(state.soilMoisture) + '%';
+        document.getElementById('cycle-badge').textContent = phase.badge;
+        document.getElementById('bloom-progress-bar').style.width = Math.round(state.bloomProgress) + '%';
+        document.getElementById('stat-flowers').textContent = String(openFlowers);
+        document.getElementById('slider-moisture').value = Math.round(state.soilMoisture);
+        document.getElementById('val-moisture').textContent = Math.round(state.soilMoisture) + '%';
+        if (state.selectedPlant) updateSelectedPlantMetrics();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      animate();
+    });
+  })();
+  </script>
+</body>
+</html>

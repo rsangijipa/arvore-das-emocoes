@@ -1,0 +1,2877 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+<script src="/Sistema/shared/s3d-ajustes.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ateliê de Aquarela Tridimensional</title>
+  <meta name="description" content="Ateliê de Aquarela Tridimensional — experiência interativa 3D da coleção Cenas 3D no Sangi3D.">
+  <script src="/Sistema/shared/vendor/three-r128.min.js"></script>
+  <style>
+    :root {
+      --bg-paper: #f6f2ea;
+      --panel-bg: rgba(252, 250, 246, 0.84);
+      --panel-border: rgba(84, 72, 58, 0.14);
+      --text-main: #2a2520;
+      --text-muted: #6e655c;
+      --accent: #3d5a73;
+      --accent-soft: rgba(61, 90, 115, 0.12);
+      --warm: #b56548;
+      --shadow-soft: 0 10px 30px rgba(34, 26, 18, 0.08);
+      --radius: 14px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-serif: "Georgia", "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e9e2d6;
+      font-family: var(--font-sans);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #canvas-container.mode-orbit {
+      cursor: grab;
+    }
+    #canvas-container.mode-orbit:active {
+      cursor: grabbing;
+    }
+
+    /* Glassmorphic Minimalist UI */
+    .glass {
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow-soft);
+      border-radius: var(--radius);
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3d6b99, #c96b53);
+      box-shadow: 0 0 0 3px rgba(61, 107, 153, 0.14);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: none;
+    }
+    @media (min-width: 900px) {
+      .brand-sub { display: inline; }
+    }
+
+    /* Mode Segmented Switch */
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-main);
+      background: rgba(84, 72, 58, 0.06);
+    }
+
+    .seg-btn.active {
+      background: var(--text-main);
+      color: #fbf9f5;
+      box-shadow: 0 2px 8px rgba(42, 37, 32, 0.18);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+    }
+
+    .icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+
+    .icon-btn:hover {
+      background: rgba(84, 72, 58, 0.08);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Side Panels */
+    .panel-left {
+      position: fixed;
+      top: 70px;
+      left: 14px;
+      width: 268px;
+      max-height: calc(100vh - 154px);
+      overflow-y: auto;
+      padding: 14px;
+      z-index: 15;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+
+    .panel-right {
+      position: fixed;
+      top: 70px;
+      right: 14px;
+      width: 256px;
+      max-height: calc(100vh - 154px);
+      overflow-y: auto;
+      padding: 14px;
+      z-index: 15;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+
+    .panel-left.collapsed {
+      transform: translateX(-290px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-right.collapsed {
+      transform: translateX(280px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-left::-webkit-scrollbar,
+    .panel-right::-webkit-scrollbar {
+      width: 4px;
+    }
+    .panel-left::-webkit-scrollbar-thumb,
+    .panel-right::-webkit-scrollbar-thumb {
+      background: rgba(84, 72, 58, 0.2);
+      border-radius: 4px;
+    }
+
+    .section {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(84, 72, 58, 0.1);
+    }
+    .section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .badge-value {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Brush Grid */
+    .brush-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .brush-btn {
+      border: 1px solid rgba(84, 72, 58, 0.14);
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 9px;
+      padding: 7px 2px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 9.5px;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+
+    .brush-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+    }
+
+    .brush-btn:hover {
+      background: #fff;
+      color: var(--text-main);
+    }
+
+    .brush-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Pigment Swatches */
+    .pigment-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .swatch-btn {
+      position: relative;
+      height: 36px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .swatch-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .swatch-btn.active {
+      border-color: var(--text-main);
+      box-shadow: 0 0 0 2px #fbf9f5, 0 0 0 4px var(--text-main);
+      transform: scale(1.04);
+    }
+
+    .swatch-water {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #d7ebf5 65%, #b5d6e8);
+    }
+
+    .pigment-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 5px 8px;
+      background: rgba(84, 72, 58, 0.05);
+      border-radius: 8px;
+    }
+    .pigment-meta strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    /* Sliders */
+    .control-row {
+      margin-bottom: 9px;
+    }
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .control-label span:last-child {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 4px;
+      background: rgba(84, 72, 58, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text-main);
+      border: 2px solid #fbf9f5;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Chips / Surface Selectors */
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip-btn {
+      border: 1px solid rgba(84, 72, 58, 0.15);
+      background: rgba(255, 255, 255, 0.65);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      flex: 1 1 auto;
+      text-align: center;
+    }
+
+    .chip-btn:hover {
+      background: #fff;
+    }
+
+    .chip-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Action Buttons */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .action-btn {
+      border: 1px solid rgba(84, 72, 58, 0.16);
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+    }
+
+    .action-btn:hover {
+      background: #fff;
+      border-color: rgba(84, 72, 58, 0.32);
+    }
+
+    .action-btn.primary {
+      background: var(--text-main);
+      color: #fbf9f5;
+      border-color: var(--text-main);
+    }
+
+    .action-btn.primary:hover {
+      background: #3d3630;
+    }
+
+    /* Bottom Immersive Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      z-index: 20;
+      max-width: calc(100vw - 24px);
+    }
+
+    .tool-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .tool-pill:hover {
+      background: rgba(84, 72, 58, 0.08);
+    }
+
+    .tool-pill.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tool-pill svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 20px;
+      background: rgba(84, 72, 58, 0.16);
+    }
+
+    .wetness-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .wet-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #5b9bd5;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(42, 37, 32, 0.92);
+      color: #fbf9f5;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Export Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 25, 20, 0.35);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      padding: 20px;
+      background: #fbf9f5;
+      border-radius: 18px;
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 20px 50px rgba(24, 18, 12, 0.22);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .export-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .export-item {
+      border: 1px solid rgba(84, 72, 58, 0.14);
+      background: #fff;
+      border-radius: 12px;
+      padding: 11px 13px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.16s ease;
+    }
+
+    .export-item:hover {
+      border-color: var(--accent);
+      background: rgba(61, 90, 115, 0.04);
+    }
+
+    .export-item strong {
+      display: block;
+      font-size: 13px;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .export-item small {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .export-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Experimental panel highlight */
+    .exp-box {
+      background: linear-gradient(135deg, rgba(61, 90, 115, 0.08), rgba(181, 101, 72, 0.08));
+      border: 1px solid rgba(61, 90, 115, 0.18);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 6px;
+    }
+
+    /* Responsive mobile layout */
+    @media (max-width: 820px) {
+      .panel-left, .panel-right {
+        width: calc(100vw - 28px);
+        max-width: 310px;
+        max-height: 55vh;
+      }
+      .brand-title { font-size: 13px; }
+      .seg-btn { padding: 6px 8px; font-size: 11px; }
+      .wetness-indicator { display: none; }
+    }
+
+    /* Hidden file input */
+    #import-json-input {
+      display: none;
+    }
+  </style>
+  <script src="/Sistema/shared/sangi-bridge.js"></script>
+<!-- sangi-cenas3d-polish -->
+<style id="sangi-cenas3d-polish-css">
+@media (max-width: 640px) {
+  button, a[role="button"], select, [role="button"] {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    touch-action: manipulation;
+  }
+  input[type="range"] {
+    min-height: 44px !important;
+    touch-action: pan-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="top-bar">
+    <div class="glass brand-pill">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">Ateliê de Aquarela 3D</div>
+        <div class="brand-sub">Simulação de pigmento, água e relevo</div>
+      </div>
+    </div>
+
+    <nav class="glass mode-switch" aria-label="Modo de visualização">
+      <button class="seg-btn active" data-stage="studio" title="Pintar sobre a superfície no ateliê">Estúdio</button>
+      <button class="seg-btn" data-stage="landscape" title="Transformar pintura em paisagem topográfica 3D">Paisagem 3D</button>
+      <button class="seg-btn" data-stage="sculpture" title="Transformar pintura em escultura orgânica 3D">Escultura 3D</button>
+    </nav>
+
+    <div class="glass top-actions">
+      <button id="btn-toggle-left" class="icon-btn active" title="Mostrar/ocultar pincéis e pigmentos">
+        <svg viewBox="0 0 24 24"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+      </button>
+      <button id="btn-toggle-right" class="icon-btn active" title="Mostrar/ocultar superfície, luz e modo experimental">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
+      <button id="btn-audio" class="icon-btn active" title="Som ambiente e textura do pincel">
+        <svg id="icon-audio-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="icon-audio-off" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button id="btn-export-open" class="icon-btn" title="Exportar obra">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Panel: Brushes & Pigments -->
+  <aside id="panel-left" class="glass panel-left">
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Formato do Pincel</span>
+        <span id="lbl-brush-name" class="badge-value">Redondo</span>
+      </div>
+      <div class="brush-grid" id="brush-grid">
+        <button class="brush-btn active" data-brush="round" title="Pincel Redondo: ponta precisa e fluidez orgânica">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>
+          <span>Redondo</span>
+        </button>
+        <button class="brush-btn" data-brush="flat" title="Pincel Chato: lavagens retas e geométricas">
+          <svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="8" rx="1.5"/></svg>
+          <span>Chato</span>
+        </button>
+        <button class="brush-btn" data-brush="fan" title="Pincel Leque: cerdas abertas para texturas">
+          <svg viewBox="0 0 24 24"><path d="M12 19 4 8a10 10 0 0 1 16 0Z"/></svg>
+          <span>Leque</span>
+        </button>
+        <button class="brush-btn" data-brush="mop" title="Pincel Mop: grande carga de água e bordas suaves">
+          <svg viewBox="0 0 24 24"><path d="M12 3c4 4 6 7 6 10a6 6 0 1 1-12 0c0-3 2-6 6-10Z"/></svg>
+          <span>Mop</span>
+        </button>
+        <button class="brush-btn" data-brush="splatter" title="Respingo: gotas e manchas espontâneas">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="2.2"/><circle cx="16" cy="11" r="1.6"/><circle cx="11" cy="16" r="1.8"/><circle cx="16" cy="17" r="1.1"/></svg>
+          <span>Gotas</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Pigmentos Minerais</span>
+        <button id="btn-rinse" class="chip-btn" style="flex:0;padding:3px 8px;font-size:10px;">Enxaguar</button>
+      </div>
+      <div class="pigment-grid" id="pigment-grid"></div>
+      <div class="pigment-meta">
+        <strong id="lbl-pigment-name">Azul Ultramar</strong>
+        <span id="lbl-pigment-code">PB29 • Granulante</span>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label"><span>Água no pincel</span><span id="val-water">68%</span></div>
+        <input id="sl-water" type="range" min="5" max="100" value="68" />
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Pressão / Tamanho</span><span id="val-pressure">54%</span></div>
+        <input id="sl-pressure" type="range" min="10" max="100" value="54" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Composição do Pigmento</span>
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Transparência (Veladura)</span><span id="val-transparency">65%</span></div>
+        <input id="sl-transparency" type="range" min="15" max="95" value="65" />
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Granulação mineral</span><span id="val-granulation">70%</span></div>
+        <input id="sl-granulation" type="range" min="0" max="100" value="70" />
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Difusão &amp; Manchas</span><span id="val-diffusion">62%</span></div>
+        <input id="sl-diffusion" type="range" min="10" max="100" value="62" />
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Panel: Surfaces, Lighting & Experimental 3D -->
+  <aside id="panel-right" class="glass panel-right">
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Superfície</span>
+      </div>
+      <div class="chip-list" id="surface-list">
+        <button class="chip-btn active" data-surface="cotton">Algodão 300g</button>
+        <button class="chip-btn" data-surface="rough">Arches Rugoso</button>
+        <button class="chip-btn" data-surface="linen">Linho Cru</button>
+        <button class="chip-btn" data-surface="wood">Madeira Bétula</button>
+        <button class="chip-btn" data-surface="ceramic">Cerâmica Curva</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Física &amp; Secagem</span>
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Velocidade de secagem</span><span id="val-drying">45%</span></div>
+        <input id="sl-drying" type="range" min="5" max="100" value="45" />
+      </div>
+      <div class="control-row">
+        <div class="control-label"><span>Inclinação (Gravidade)</span><span id="val-tilt">18°</span></div>
+        <input id="sl-tilt" type="range" min="0" max="60" value="18" />
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="btn-dry-now" class="action-btn">Secar Agora</button>
+        <button id="btn-wet-mist" class="action-btn">Borrifar Água</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Luz Natural &amp; Qualidade</span>
+      </div>
+      <div class="chip-list" id="light-list" style="margin-bottom:8px;">
+        <button class="chip-btn active" data-light="north">Luz Norte</button>
+        <button class="chip-btn" data-light="morning">Manhã</button>
+        <button class="chip-btn" data-light="golden">Tarde</button>
+      </div>
+      <div class="chip-list" id="quality-list">
+        <button class="chip-btn" data-quality="low">Leve</button>
+        <button class="chip-btn active" data-quality="balanced">Equilibrada</button>
+        <button class="chip-btn" data-quality="high">Alta</button>
+      </div>
+    </div>
+
+    <div class="section" id="exp-section">
+      <div class="section-header">
+        <span class="section-title">Modo Experimental 3D</span>
+        <span id="lbl-exp-status" class="badge-value">Estúdio</span>
+      </div>
+      <div class="exp-box">
+        <div class="control-row">
+          <div class="control-label"><span>Elevação / Relevo</span><span id="val-relief">65%</span></div>
+          <input id="sl-relief" type="range" min="0" max="100" value="65" />
+        </div>
+        <div class="control-row">
+          <div class="control-label"><span>Torção Escultórica</span><span id="val-morph">55%</span></div>
+          <input id="sl-morph" type="range" min="0" max="100" value="55" />
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btn-demo-paint" class="action-btn">Estudo Demo</button>
+          <button id="btn-clear-paper" class="action-btn">Nova Folha</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Immersive Bar -->
+  <div class="glass bottom-bar">
+    <button id="btn-mode-paint" class="tool-pill active" title="Pintar diretamente na superfície (P)">
+      <svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+      <span>Pintar</span>
+    </button>
+    <button id="btn-mode-orbit" class="tool-pill" title="Girar e aproximar a câmera 3D (Espaço ou botão direito)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
+      <span>Orbitar</span>
+    </button>
+    <div class="divider-v"></div>
+    <button id="btn-undo" class="tool-pill" title="Desfazer última pincelada (Ctrl+Z)">
+      <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      <span>Desfazer</span>
+    </button>
+    <button id="btn-reset-cam" class="tool-pill" title="Centralizar câmera">
+      <svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+      <span>Enquadrar</span>
+    </button>
+    <div class="divider-v"></div>
+    <div class="wetness-indicator" title="Umidade ativa média na superfície">
+      <span id="wet-dot" class="wet-dot"></span>
+      <span id="lbl-wetness">Úmido</span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Export Modal -->
+  <div id="export-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="export-modal-title" class="modal-title">Exportar Obra</div>
+        <button id="btn-export-close" class="icon-btn" title="Fechar">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="export-list">
+        <button id="exp-png-art" class="export-item">
+          <div>
+            <strong>Pintura Original (Alta Resolução)</strong>
+            <small>Imagem limpa da aquarela com textura da superfície</small>
+          </div>
+          <span class="export-tag">PNG</span>
+        </button>
+        <button id="exp-png-scene" class="export-item">
+          <div>
+            <strong>Fotografia do Estúdio / Escultura 3D</strong>
+            <small>Captura do enquadramento 3D atual com iluminação natural</small>
+          </div>
+          <span class="export-tag">PNG 3D</span>
+        </button>
+        <button id="exp-obj-mesh" class="export-item">
+          <div>
+            <strong>Malha 3D da Paisagem / Escultura</strong>
+            <small>Arquivo tridimensional geométrico para Blender e impressão</small>
+          </div>
+          <span class="export-tag">OBJ</span>
+        </button>
+        <button id="exp-json-save" class="export-item">
+          <div>
+            <strong>Salvar Projeto do Ateliê</strong>
+            <small>Exporta camadas de pigmento, superfície e ajustes</small>
+          </div>
+          <span class="export-tag">JSON</span>
+        </button>
+        <button id="exp-json-load" class="export-item">
+          <div>
+            <strong>Carregar Projeto Salvo</strong>
+            <small>Restaura uma obra salva anteriormente (.json)</small>
+          </div>
+          <span class="export-tag">ABRIR</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <input id="import-json-input" type="file" accept=".json,application/json" />
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CATALOGS: PIGMENTS & SURFACES
+      // =========================================================================
+      const PIGMENTS = [
+        { id: 'ultramarine', name: 'Azul Ultramar', code: 'PB29 • Granulante', rgb: [34, 72, 168], transparency: 0.72, granulation: 0.85, staining: 0.45 },
+        { id: 'alizarin', name: 'Carmim Alizarina', code: 'PR83 • Transparente', rgb: [178, 34, 66], transparency: 0.82, granulation: 0.25, staining: 0.78 },
+        { id: 'ochre', name: 'Ocre Amarelo', code: 'PY43 • Mineral', rgb: [212, 154, 48], transparency: 0.48, granulation: 0.60, staining: 0.40 },
+        { id: 'viridian', name: 'Verde Viridiano', code: 'PG18 • Granulante', rgb: [32, 128, 102], transparency: 0.76, granulation: 0.78, staining: 0.50 },
+        { id: 'sienna', name: 'Siena Queimada', code: 'PBr7 • Terroso', rgb: [158, 74, 40], transparency: 0.62, granulation: 0.72, staining: 0.55 },
+        { id: 'indigo', name: 'Índigo Profundo', code: 'PB60 • Veladura', rgb: [30, 44, 78], transparency: 0.78, granulation: 0.42, staining: 0.72 },
+        { id: 'cadmium', name: 'Amarelo Cádmio', code: 'PY35 • Luminoso', rgb: [238, 198, 42], transparency: 0.52, granulation: 0.20, staining: 0.35 },
+        { id: 'water', name: 'Água Pura', code: 'H2O • Lavagem / Manchas', rgb: [255, 255, 255], transparency: 0.95, granulation: 0.10, staining: 0.0, isWater: true }
+      ];
+
+      const SURFACES = {
+        cotton: {
+          name: 'Algodão 300g',
+          baseColor: [248, 244, 236],
+          absorbency: 0.52,
+          diffusionScale: 1.0,
+          grainScale: 0.55,
+          roughnessDry: 0.88,
+          bumpScale: 0.018,
+          curved: false
+        },
+        rough: {
+          name: 'Arches Rugoso',
+          baseColor: [245, 239, 228],
+          absorbency: 0.45,
+          diffusionScale: 1.08,
+          grainScale: 0.95,
+          roughnessDry: 0.95,
+          bumpScale: 0.036,
+          curved: false
+        },
+        linen: {
+          name: 'Linho Cru',
+          baseColor: [232, 223, 206],
+          absorbency: 0.62,
+          diffusionScale: 0.88,
+          grainScale: 0.75,
+          roughnessDry: 0.90,
+          bumpScale: 0.028,
+          curved: false
+        },
+        wood: {
+          name: 'Madeira Bétula',
+          baseColor: [236, 217, 188],
+          absorbency: 0.72,
+          diffusionScale: 0.78,
+          grainScale: 0.65,
+          roughnessDry: 0.76,
+          bumpScale: 0.022,
+          curved: false
+        },
+        ceramic: {
+          name: 'Cerâmica Curva',
+          baseColor: [242, 238, 232],
+          absorbency: 0.82,
+          diffusionScale: 0.72,
+          grainScale: 0.32,
+          roughnessDry: 0.68,
+          bumpScale: 0.012,
+          curved: true
+        }
+      };
+
+      const BRUSH_NAMES = {
+        round: 'Redondo',
+        flat: 'Chato',
+        fan: 'Leque',
+        mop: 'Mop',
+        splatter: 'Gotas'
+      };
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        stage: 'studio', // 'studio' | 'landscape' | 'sculpture'
+        interactionMode: 'paint', // 'paint' | 'orbit'
+        surfaceId: 'cotton',
+        lightPreset: 'north',
+        quality: 'balanced',
+        brush: 'round',
+        pigmentIndex: 0,
+        water: 0.68,
+        pressure: 0.54,
+        transparency: 0.65,
+        granulation: 0.70,
+        diffusion: 0.62,
+        dryingSpeed: 0.45,
+        tiltAngle: 18,
+        reliefHeight: 0.65,
+        morphAmount: 0.55,
+        audioEnabled: true,
+        jarTint: [0.82, 0.91, 0.95],
+        jarMurkiness: 0.08,
+        morphProgress: 0, // 0 = flat/surface, 1 = full experimental
+        targetStageBlend: { landscape: 0, sculpture: 0 },
+        currentStageBlend: { landscape: 0, sculpture: 0 }
+      };
+
+      // =========================================================================
+      // 3. WATERCOLOR FLUID & PIGMENT SIMULATION ENGINE
+      // =========================================================================
+      const SIM_W = 220;
+      const SIM_H = 176;
+      const SIM_N = SIM_W * SIM_H;
+
+      const sim = {
+        water: new Float32Array(SIM_N),
+        waterNext: new Float32Array(SIM_N),
+        // Wet pigment suspended in water (CMY-like subtractive optical density)
+        wetC: new Float32Array(SIM_N),
+        wetM: new Float32Array(SIM_N),
+        wetY: new Float32Array(SIM_N),
+        wetCNext: new Float32Array(SIM_N),
+        wetMNext: new Float32Array(SIM_N),
+        wetYNext: new Float32Array(SIM_N),
+        wetGran: new Float32Array(SIM_N),
+        wetGranNext: new Float32Array(SIM_N),
+        // Dry absorbed pigment fixed in paper fibers
+        dryC: new Float32Array(SIM_N),
+        dryM: new Float32Array(SIM_N),
+        dryY: new Float32Array(SIM_N),
+        // Surface physical maps
+        grain: new Float32Array(SIM_N),
+        absorb: new Float32Array(SIM_N),
+        // Rendering canvases
+        colorCanvas: document.createElement('canvas'),
+        roughCanvas: document.createElement('canvas'),
+        bumpCanvas: document.createElement('canvas'),
+        dirty: true,
+        wetTotal: 0,
+        undoStack: []
+      };
+
+      sim.colorCanvas.width = SIM_W;
+      sim.colorCanvas.height = SIM_H;
+      sim.roughCanvas.width = SIM_W;
+      sim.roughCanvas.height = SIM_H;
+      sim.bumpCanvas.width = SIM_W;
+      sim.bumpCanvas.height = SIM_H;
+
+      const colorCtx = sim.colorCanvas.getContext('2d');
+      const roughCtx = sim.roughCanvas.getContext('2d');
+      const bumpCtx = sim.bumpCanvas.getContext('2d');
+      const colorImgData = colorCtx.createImageData(SIM_W, SIM_H);
+      const roughImgData = roughCtx.createImageData(SIM_W, SIM_H);
+      const bumpImgData = bumpCtx.createImageData(SIM_W, SIM_H);
+
+      // Deterministic value noise for realistic paper grain, linen weave, wood fibers
+      function hash2(x, y) {
+        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+        return s - Math.floor(s);
+      }
+
+      function valueNoise(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        const a = hash2(ix, iy);
+        const b = hash2(ix + 1, iy);
+        const c = hash2(ix, iy + 1);
+        const d = hash2(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      }
+
+      function fbm(x, y, octaves) {
+        let v = 0;
+        let amp = 0.5;
+        let freq = 1.0;
+        for (let i = 0; i < octaves; i++) {
+          v += amp * valueNoise(x * freq, y * freq);
+          freq *= 2.04;
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      function buildSurfaceMaps(surfaceId) {
+        const surf = SURFACES[surfaceId];
+        const bData = bumpImgData.data;
+
+        for (let y = 0; y < SIM_H; y++) {
+          for (let x = 0; x < SIM_W; x++) {
+            const idx = y * SIM_W + x;
+            let g = 0.5;
+            if (surfaceId === 'cotton') {
+              g = fbm(x * 0.24, y * 0.24, 3) * 0.72 + hash2(x, y) * 0.28;
+            } else if (surfaceId === 'rough') {
+              const n1 = fbm(x * 0.16, y * 0.16, 4);
+              const n2 = hash2(x, y);
+              g = Math.pow(n1, 1.3) * 0.8 + n2 * 0.2;
+            } else if (surfaceId === 'linen') {
+              const wx = Math.sin(x * 1.45) * 0.5 + 0.5;
+              const wy = Math.sin(y * 1.45) * 0.5 + 0.5;
+              const weave = ((x + y) % 2 === 0 ? wx : wy) * 0.55 + fbm(x * 0.12, y * 0.12, 2) * 0.45;
+              g = weave;
+            } else if (surfaceId === 'wood') {
+              const warp = fbm(x * 0.03, y * 0.15, 3) * 6.0;
+              const rings = Math.sin((y * 0.32 + warp) * 1.6) * 0.5 + 0.5;
+              const fibers = valueNoise(x * 0.06, y * 0.75);
+              g = rings * 0.55 + fibers * 0.45;
+            } else if (surfaceId === 'ceramic') {
+              const wheel = Math.sin(y * 0.55) * 0.22 + 0.5;
+              const fine = hash2(x, y) * 0.25 + fbm(x * 0.2, y * 0.2, 2) * 0.53;
+              g = wheel * 0.35 + fine * 0.65;
+            }
+            sim.grain[idx] = Math.max(0, Math.min(1, g));
+            sim.absorb[idx] = surf.absorbency * (0.75 + 0.5 * (1.0 - sim.grain[idx]));
+
+            const bv = Math.floor(sim.grain[idx] * 255);
+            const p4 = idx * 4;
+            bData[p4] = bv;
+            bData[p4 + 1] = bv;
+            bData[p4 + 2] = bv;
+            bData[p4 + 3] = 255;
+          }
+        }
+        bumpCtx.putImageData(bumpImgData, 0, 0);
+        if (bumpTexture) bumpTexture.needsUpdate = true;
+        sim.dirty = true;
+      }
+
+      // Convert RGB [0..255] to subtractive optical density (C, M, Y)
+      function rgbToDensity(r, g, b) {
+        const rn = Math.max(0.02, r / 255);
+        const gn = Math.max(0.02, g / 255);
+        const bn = Math.max(0.02, b / 255);
+        return [
+          -Math.log(rn),
+          -Math.log(gn),
+          -Math.log(bn)
+        ];
+      }
+
+      function saveUndoSnapshot() {
+        const snap = {
+          water: new Float32Array(sim.water),
+          wetC: new Float32Array(sim.wetC),
+          wetM: new Float32Array(sim.wetM),
+          wetY: new Float32Array(sim.wetY),
+          wetGran: new Float32Array(sim.wetGran),
+          dryC: new Float32Array(sim.dryC),
+          dryM: new Float32Array(sim.dryM),
+          dryY: new Float32Array(sim.dryY)
+        };
+        sim.undoStack.push(snap);
+        if (sim.undoStack.length > 14) sim.undoStack.shift();
+      }
+
+      function undoStroke() {
+        if (sim.undoStack.length === 0) {
+          showToast('Nada para desfazer');
+          return;
+        }
+        const snap = sim.undoStack.pop();
+        sim.water.set(snap.water);
+        sim.wetC.set(snap.wetC);
+        sim.wetM.set(snap.wetM);
+        sim.wetY.set(snap.wetY);
+        sim.wetGran.set(snap.wetGran);
+        sim.dryC.set(snap.dryC);
+        sim.dryM.set(snap.dryM);
+        sim.dryY.set(snap.dryY);
+        sim.dirty = true;
+        renderSimTextures();
+        updateExperimentalGeometry(true);
+        showToast('Pincelada desfeita');
+      }
+
+      function clearCanvas(saveHistory) {
+        if (saveHistory) saveUndoSnapshot();
+        sim.water.fill(0);
+        sim.wetC.fill(0);
+        sim.wetM.fill(0);
+        sim.wetY.fill(0);
+        sim.wetGran.fill(0);
+        sim.dryC.fill(0);
+        sim.dryM.fill(0);
+        sim.dryY.fill(0);
+        sim.dirty = true;
+        renderSimTextures();
+        updateExperimentalGeometry(true);
+      }
+
+      function depositBrushDab(u, v, pressureMult, prevU, prevV) {
+        const pig = PIGMENTS[state.pigmentIndex];
+        const cx = u * SIM_W;
+        const cy = (1.0 - v) * SIM_H;
+        const effPressure = Math.max(0.15, Math.min(1.25, state.pressure * pressureMult));
+        const baseRadius = (4.5 + effPressure * 13.0) * (state.brush === 'mop' ? 1.45 : state.brush === 'round' ? 0.92 : 1.05);
+        const angle = (prevU !== null && prevV !== null)
+          ? Math.atan2(-(v - prevV) * SIM_H, (u - prevU) * SIM_W)
+          : -0.4;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        const density = pig.isWater ? [0, 0, 0] : rgbToDensity(pig.rgb[0], pig.rgb[1], pig.rgb[2]);
+        const pigmentStrength = pig.isWater ? 0 : (1.12 - state.transparency * 0.72) * (0.35 + effPressure * 0.55) * (1.15 - state.water * 0.55);
+        const waterLoad = (0.28 + state.water * 0.85) * (state.brush === 'mop' ? 1.35 : 1.0);
+        const granVal = state.granulation;
+
+        if (state.brush === 'splatter') {
+          const drops = Math.floor(4 + effPressure * 7);
+          for (let d = 0; d < drops; d++) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = Math.pow(Math.random(), 0.7) * baseRadius * 2.1;
+            const dx = cx + Math.cos(ang) * dist;
+            const dy = cy + Math.sin(ang) * dist;
+            const dr = 1.2 + Math.random() * (baseRadius * 0.36);
+            applyCircularDeposit(dx, dy, dr, waterLoad * 0.85, density, pigmentStrength * 0.7, granVal, pig.isWater);
+          }
+          sim.dirty = true;
+          return;
+        }
+
+        const rCeil = Math.ceil(baseRadius * 1.4);
+        const minX = Math.max(1, Math.floor(cx - rCeil));
+        const maxX = Math.min(SIM_W - 2, Math.ceil(cx + rCeil));
+        const minY = Math.max(1, Math.floor(cy - rCeil));
+        const maxY = Math.min(SIM_H - 2, Math.ceil(cy + rCeil));
+
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const rx = x - cx;
+            const ry = y - cy;
+            // Local rotated coords
+            const lx = rx * cosA + ry * sinA;
+            const ly = -rx * sinA + ry * cosA;
+            let falloff = 0;
+
+            if (state.brush === 'round' || state.brush === 'mop') {
+              const d = Math.sqrt(rx * rx + ry * ry) / baseRadius;
+              if (d < 1.0) {
+                const soft = state.brush === 'mop' ? 1.4 : 2.1;
+                falloff = Math.pow(1.0 - d * d, soft);
+              }
+            } else if (state.brush === 'flat') {
+              const nx = Math.abs(lx) / (baseRadius * 0.42);
+              const ny = Math.abs(ly) / (baseRadius * 1.15);
+              if (nx < 1.0 && ny < 1.0) {
+                const bristle = 0.75 + 0.25 * Math.sin(ly * 1.9);
+                falloff = (1.0 - nx * nx) * (1.0 - Math.pow(ny, 4)) * bristle;
+              }
+            } else if (state.brush === 'fan') {
+              const nx = Math.abs(lx) / (baseRadius * 0.35);
+              const ny = Math.abs(ly) / (baseRadius * 1.35);
+              if (nx < 1.0 && ny < 1.0) {
+                const tines = Math.pow(Math.abs(Math.sin(ly * 1.15)), 1.6);
+                falloff = (1.0 - nx * nx) * (1.0 - ny * ny) * tines;
+              }
+            }
+
+            if (falloff <= 0.01) continue;
+
+            const idx = y * SIM_W + x;
+            // Dry brush effect when water is low: paper peaks catch pigment first
+            const dryBrushMask = state.water < 0.28
+              ? Math.max(0, (sim.grain[idx] - (0.35 - state.water)) * 2.2)
+              : 1.0;
+            const f = falloff * Math.min(1.0, dryBrushMask);
+            if (f <= 0.005) continue;
+
+            if (pig.isWater) {
+              // Water brush adds water, causes backruns/cauliflowers and gentle lifting
+              sim.water[idx] = Math.min(2.6, sim.water[idx] + waterLoad * f * 0.48);
+              const lift = 0.06 * f * effPressure;
+              sim.wetC[idx] *= (1.0 - lift);
+              sim.wetM[idx] *= (1.0 - lift);
+              sim.wetY[idx] *= (1.0 - lift);
+              sim.dryC[idx] *= (1.0 - lift * 0.35);
+              sim.dryM[idx] *= (1.0 - lift * 0.35);
+              sim.dryY[idx] *= (1.0 - lift * 0.35);
+            } else {
+              sim.water[idx] = Math.min(2.4, sim.water[idx] + waterLoad * f * 0.36);
+              const deposit = pigmentStrength * f * 0.22;
+              sim.wetC[idx] = Math.min(4.5, sim.wetC[idx] + density[0] * deposit);
+              sim.wetM[idx] = Math.min(4.5, sim.wetM[idx] + density[1] * deposit);
+              sim.wetY[idx] = Math.min(4.5, sim.wetY[idx] + density[2] * deposit);
+              sim.wetGran[idx] = Math.min(1.0, sim.wetGran[idx] * 0.65 + granVal * 0.35);
+            }
+          }
+        }
+        sim.dirty = true;
+      }
+
+      function applyCircularDeposit(cx, cy, radius, waterLoad, density, pigmentStrength, granVal, isWater) {
+        const rCeil = Math.ceil(radius);
+        const minX = Math.max(1, Math.floor(cx - rCeil));
+        const maxX = Math.min(SIM_W - 2, Math.ceil(cx + rCeil));
+        const minY = Math.max(1, Math.floor(cy - rCeil));
+        const maxY = Math.min(SIM_H - 2, Math.ceil(cy + rCeil));
+
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const dx = x - cx;
+            const dy = y - cy;
+            const d = Math.sqrt(dx * dx + dy * dy) / radius;
+            if (d >= 1.0) continue;
+            const f = (1.0 - d * d);
+            const idx = y * SIM_W + x;
+            sim.water[idx] = Math.min(2.4, sim.water[idx] + waterLoad * f * 0.42);
+            if (!isWater) {
+              const dep = pigmentStrength * f * 0.3;
+              sim.wetC[idx] = Math.min(4.5, sim.wetC[idx] + density[0] * dep);
+              sim.wetM[idx] = Math.min(4.5, sim.wetM[idx] + density[1] * dep);
+              sim.wetY[idx] = Math.min(4.5, sim.wetY[idx] + density[2] * dep);
+              sim.wetGran[idx] = Math.min(1.0, sim.wetGran[idx] * 0.6 + granVal * 0.4);
+            }
+          }
+        }
+      }
+
+      // Main fluid diffusion, edge-darkening (cauliflowers), granulation & absorption step
+      function stepWatercolorSimulation() {
+        const surf = SURFACES[state.surfaceId];
+        const diffRate = (0.08 + state.diffusion * 0.16) * surf.diffusionScale;
+        const evapBase = 0.0018 + state.dryingSpeed * 0.0095;
+        const gravDown = Math.sin((state.tiltAngle * Math.PI) / 180) * 0.085;
+        const woodAniso = state.surfaceId === 'wood' ? 1.55 : 1.0;
+
+        let wetSum = 0;
+        let changed = false;
+
+        for (let y = 1; y < SIM_H - 1; y++) {
+          const row = y * SIM_W;
+          for (let x = 1; x < SIM_W - 1; x++) {
+            const i = row + x;
+            const w = sim.water[i];
+            const wc = sim.wetC[i];
+            const wm = sim.wetM[i];
+            const wy = sim.wetY[i];
+            const wg = sim.wetGran[i];
+
+            const wL = sim.water[i - 1];
+            const wR = sim.water[i + 1];
+            const wU = sim.water[i - SIM_W];
+            const wD = sim.water[i + SIM_W];
+
+            if (w < 0.0015 && wL < 0.0015 && wR < 0.0015 && wU < 0.0015 && wD < 0.0015 && (wc + wm + wy) < 0.0008) {
+              sim.waterNext[i] = 0;
+              sim.wetCNext[i] = 0;
+              sim.wetMNext[i] = 0;
+              sim.wetYNext[i] = 0;
+              sim.wetGranNext[i] = 0;
+              continue;
+            }
+
+            changed = true;
+
+            // Capillary flow influenced by paper grain height and gravity
+            const gCenter = sim.grain[i];
+            const flowL = (wL - w) * woodAniso + (sim.grain[i - 1] - gCenter) * 0.03 * Math.min(w, wL);
+            const flowR = (wR - w) * woodAniso + (sim.grain[i + 1] - gCenter) * 0.03 * Math.min(w, wR);
+            const flowU = (wU - w) + gravDown * wU;
+            const flowD = (wD - w) - gravDown * w;
+
+            const wLap = (flowL + flowR + flowU + flowD) * 0.25;
+            let wNew = Math.max(0, w + wLap * diffRate * 1.45);
+
+            // Edge-darkening / backrun (coffee-ring effect): pigment migrates slightly toward drier perimeter
+            const avgW = (wL + wR + wU + wD) * 0.25;
+            const isEdge = w > 0.02 && avgW < w * 0.88;
+            const edgeBoost = isEdge ? 1.12 : 1.0;
+
+            // Pigment diffusion coupled to water presence
+            const wetMask = Math.min(1.0, (w + avgW) * 1.6);
+            const pDiff = diffRate * wetMask * 0.92;
+
+            const cAvg = (sim.wetC[i - 1] * woodAniso + sim.wetC[i + 1] * woodAniso + sim.wetC[i - SIM_W] * (1 + gravDown * 3.5) + sim.wetC[i + SIM_W] * (1 - gravDown * 1.5)) / (2 * woodAniso + 2 + gravDown * 2.0);
+            const mAvg = (sim.wetM[i - 1] * woodAniso + sim.wetM[i + 1] * woodAniso + sim.wetM[i - SIM_W] * (1 + gravDown * 3.5) + sim.wetM[i + SIM_W] * (1 - gravDown * 1.5)) / (2 * woodAniso + 2 + gravDown * 2.0);
+            const yAvg = (sim.wetY[i - 1] * woodAniso + sim.wetY[i + 1] * woodAniso + sim.wetY[i - SIM_W] * (1 + gravDown * 3.5) + sim.wetY[i + SIM_W] * (1 - gravDown * 1.5)) / (2 * woodAniso + 2 + gravDown * 2.0);
+
+            let cNew = wc + (cAvg - wc) * pDiff;
+            let mNew = wm + (mAvg - wm) * pDiff;
+            let yNew = wy + (yAvg - wy) * pDiff;
+            const gNew = wg + (((sim.wetGran[i - 1] + sim.wetGran[i + 1] + sim.wetGran[i - SIM_W] + sim.wetGran[i + SIM_W]) * 0.25) - wg) * pDiff;
+
+            // Evaporation & absorption into paper fibers
+            const evap = evapBase * (1.0 + (isEdge ? 0.65 : 0.0));
+            wNew = Math.max(0, wNew - evap);
+
+            // Granulation settles pigment deeper into grain valleys (low grain value = valley)
+            const valleyFactor = 1.0 + (0.5 - gCenter) * surf.grainScale * (0.45 + gNew * 1.35);
+            const absorbFrac = Math.min(1.0, (wNew < 0.015 ? 0.42 : sim.absorb[i] * (0.018 + state.dryingSpeed * 0.04)) * edgeBoost);
+
+            const depC = cNew * absorbFrac * Math.max(0.4, valleyFactor);
+            const depM = mNew * absorbFrac * Math.max(0.4, valleyFactor);
+            const depY = yNew * absorbFrac * Math.max(0.4, valleyFactor);
+
+            sim.dryC[i] = Math.min(5.2, sim.dryC[i] + depC);
+            sim.dryM[i] = Math.min(5.2, sim.dryM[i] + depM);
+            sim.dryY[i] = Math.min(5.2, sim.dryY[i] + depY);
+
+            cNew = Math.max(0, cNew - cNew * absorbFrac);
+            mNew = Math.max(0, mNew - mNew * absorbFrac);
+            yNew = Math.max(0, yNew - yNew * absorbFrac);
+
+            if (wNew < 0.002 && (cNew + mNew + yNew) > 0.0001) {
+              sim.dryC[i] = Math.min(5.2, sim.dryC[i] + cNew);
+              sim.dryM[i] = Math.min(5.2, sim.dryM[i] + mNew);
+              sim.dryY[i] = Math.min(5.2, sim.dryY[i] + yNew);
+              cNew = mNew = yNew = 0;
+            }
+
+            sim.waterNext[i] = wNew;
+            sim.wetCNext[i] = cNew;
+            sim.wetMNext[i] = mNew;
+            sim.wetYNext[i] = yNew;
+            sim.wetGranNext[i] = gNew;
+            wetSum += wNew;
+          }
+        }
+
+        if (changed) {
+          // Swap buffers
+          let tmp;
+          tmp = sim.water; sim.water = sim.waterNext; sim.waterNext = tmp;
+          tmp = sim.wetC; sim.wetC = sim.wetCNext; sim.wetCNext = tmp;
+          tmp = sim.wetM; sim.wetM = sim.wetMNext; sim.wetMNext = tmp;
+          tmp = sim.wetY; sim.wetY = sim.wetYNext; sim.wetYNext = tmp;
+          tmp = sim.wetGran; sim.wetGran = sim.wetGranNext; sim.wetGranNext = tmp;
+          sim.dirty = true;
+        }
+        sim.wetTotal = wetSum;
+      }
+
+      function dryAllImmediately() {
+        for (let i = 0; i < SIM_N; i++) {
+          sim.dryC[i] = Math.min(5.2, sim.dryC[i] + sim.wetC[i]);
+          sim.dryM[i] = Math.min(5.2, sim.dryM[i] + sim.wetM[i]);
+          sim.dryY[i] = Math.min(5.2, sim.dryY[i] + sim.wetY[i]);
+          sim.wetC[i] = 0;
+          sim.wetM[i] = 0;
+          sim.wetY[i] = 0;
+          sim.water[i] = 0;
+        }
+        sim.wetTotal = 0;
+        sim.dirty = true;
+        renderSimTextures();
+        updateExperimentalGeometry(true);
+        showToast('Pintura seca — pronta para novas veladuras');
+      }
+
+      function sprayWaterMist() {
+        saveUndoSnapshot();
+        for (let k = 0; k < 28; k++) {
+          const rx = 10 + Math.random() * (SIM_W - 20);
+          const ry = 10 + Math.random() * (SIM_H - 20);
+          const rr = 3 + Math.random() * 8;
+          applyCircularDeposit(rx, ry, rr, 0.75, [0, 0, 0], 0, 0, true);
+        }
+        sim.dirty = true;
+        playWaterSplashSound(0.35);
+        showToast('Névoa de água borrifada sobre a superfície');
+      }
+
+      function renderSimTextures() {
+        if (!sim.dirty) return;
+        const surf = SURFACES[state.surfaceId];
+        const baseR = surf.baseColor[0];
+        const baseG = surf.baseColor[1];
+        const baseB = surf.baseColor[2];
+        const cData = colorImgData.data;
+        const rData = roughImgData.data;
+        const roughDry = surf.roughnessDry;
+
+        for (let i = 0; i < SIM_N; i++) {
+          const totalC = sim.dryC[i] + sim.wetC[i];
+          const totalM = sim.dryM[i] + sim.wetM[i];
+          const totalY = sim.dryY[i] + sim.wetY[i];
+          const g = sim.grain[i];
+          const w = sim.water[i];
+
+          // Subtle paper tooth shading + Beer-Lambert subtractive transmittance
+          const tooth = 0.94 + g * 0.08;
+          const wetDarken = 1.0 - Math.min(0.08, w * 0.045);
+
+          const r = Math.min(255, Math.max(0, Math.round(baseR * tooth * wetDarken * Math.exp(-totalC))));
+          const gr = Math.min(255, Math.max(0, Math.round(baseG * tooth * wetDarken * Math.exp(-totalM))));
+          const b = Math.min(255, Math.max(0, Math.round(baseB * tooth * wetDarken * Math.exp(-totalY))));
+
+          const p4 = i * 4;
+          cData[p4] = r;
+          cData[p4 + 1] = gr;
+          cData[p4 + 2] = b;
+          cData[p4 + 3] = 255;
+
+          // Wet areas become glossy/reflective (low roughness), dry areas stay matte
+          const wetGloss = Math.min(1.0, w * 1.45);
+          const rough = Math.max(0.09, roughDry * (1.0 - wetGloss * 0.85));
+          const rv = Math.floor(rough * 255);
+          rData[p4] = rv;
+          rData[p4 + 1] = rv;
+          rData[p4 + 2] = rv;
+          rData[p4 + 3] = 255;
+        }
+
+        colorCtx.putImageData(colorImgData, 0, 0);
+        roughCtx.putImageData(roughImgData, 0, 0);
+        if (paintTexture) paintTexture.needsUpdate = true;
+        if (roughTexture) roughTexture.needsUpdate = true;
+        sim.dirty = false;
+      }
+
+      // =========================================================================
+      // 4. WEB AUDIO API PROCEDURAL SOUND STUDIO
+      // =========================================================================
+      let audioCtx = null;
+      let brushNoiseNode = null;
+      let brushFilterNode = null;
+      let brushGainNode = null;
+
+      function ensureAudio() {
+        if (!state.audioEnabled) return;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+
+          // Continuous filtered noise for tactile brush-on-paper sound
+          const bufLen = audioCtx.sampleRate * 2;
+          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const ch = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            ch[i] = (Math.random() * 2 - 1) * 0.5;
+          }
+
+          brushNoiseNode = audioCtx.createBufferSource();
+          brushNoiseNode.buffer = noiseBuf;
+          brushNoiseNode.loop = true;
+
+          brushFilterNode = audioCtx.createBiquadFilter();
+          brushFilterNode.type = 'bandpass';
+          brushFilterNode.frequency.value = 1100;
+          brushFilterNode.Q.value = 1.4;
+
+          brushGainNode = audioCtx.createGain();
+          brushGainNode.gain.value = 0;
+
+          brushNoiseNode.connect(brushFilterNode);
+          brushFilterNode.connect(brushGainNode);
+          brushGainNode.connect(audioCtx.destination);
+          brushNoiseNode.start();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+      }
+
+      function updateBrushSound(speed) {
+        if (!audioCtx || !brushGainNode || !state.audioEnabled) return;
+        const now = audioCtx.currentTime;
+        const targetGain = Math.min(0.085, speed * 0.25 * (1.2 - state.water * 0.45));
+        const targetFreq = 650 + (1.0 - state.water) * 1400 + Math.min(900, speed * 1200);
+        brushGainNode.gain.setTargetAtTime(targetGain, now, 0.04);
+        brushFilterNode.frequency.setTargetAtTime(targetFreq, now, 0.05);
+      }
+
+      function stopBrushSound() {
+        if (!audioCtx || !brushGainNode) return;
+        brushGainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.06);
+      }
+
+      function playWaterSplashSound(intensity) {
+        if (!state.audioEnabled) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.055 * (intensity || 0.6), now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      function playMorphChime() {
+        if (!state.audioEnabled) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const freqs = [293.66, 440.0, 587.33];
+        freqs.forEach(function (f, idx) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.06);
+          g.gain.setValueAtTime(0.0001, now + idx * 0.06);
+          g.gain.linearRampToValueAtTime(0.028, now + idx * 0.06 + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.06 + 0.7);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.72);
+        });
+      }
+
+      // =========================================================================
+      // 5. THREE.JS 3D STUDIO SCENE, MATERIALS & LIGHTING
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeae3d7);
+      scene.fog = new THREE.Fog(0xeae3d7, 13, 30);
+
+      const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 60);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      // Natural Studio Lighting
+      const hemiLight = new THREE.HemisphereLight(0xf6f8ff, 0xcabaa5, 0.78);
+      scene.add(hemiLight);
+
+      const windowLight = new THREE.DirectionalLight(0xfffaf0, 1.25);
+      windowLight.position.set(-5.5, 8.2, 4.5);
+      windowLight.castShadow = true;
+      windowLight.shadow.mapSize.width = 1024;
+      windowLight.shadow.mapSize.height = 1024;
+      windowLight.shadow.camera.near = 1;
+      windowLight.shadow.camera.far = 22;
+      windowLight.shadow.camera.left = -6;
+      windowLight.shadow.camera.right = 6;
+      windowLight.shadow.camera.top = 6;
+      windowLight.shadow.camera.bottom = -6;
+      windowLight.shadow.bias = -0.0006;
+      scene.add(windowLight);
+
+      const bounceLight = new THREE.DirectionalLight(0xdce8f8, 0.38);
+      bounceLight.position.set(5.2, 4.0, -3.5);
+      scene.add(bounceLight);
+
+      function applyLightPreset(preset) {
+        state.lightPreset = preset;
+        if (preset === 'north') {
+          scene.background.setHex(0xeae4da);
+          scene.fog.color.setHex(0xeae4da);
+          windowLight.color.setHex(0xfffcf5);
+          windowLight.intensity = 1.22;
+          windowLight.position.set(-5.5, 8.2, 4.5);
+          hemiLight.color.setHex(0xf4f8ff);
+          hemiLight.groundColor.setHex(0xcabaa5);
+          hemiLight.intensity = 0.82;
+        } else if (preset === 'morning') {
+          scene.background.setHex(0xedf0f2);
+          scene.fog.color.setHex(0xedf0f2);
+          windowLight.color.setHex(0xfff4e0);
+          windowLight.intensity = 1.38;
+          windowLight.position.set(-7.5, 6.2, 5.2);
+          hemiLight.color.setHex(0xdcebff);
+          hemiLight.groundColor.setHex(0xbba996);
+          hemiLight.intensity = 0.72;
+        } else if (preset === 'golden') {
+          scene.background.setHex(0xe8dac8);
+          scene.fog.color.setHex(0xe8dac8);
+          windowLight.color.setHex(0xffc98b);
+          windowLight.intensity = 1.48;
+          windowLight.position.set(6.8, 4.4, 5.4);
+          hemiLight.color.setHex(0xffe5c8);
+          hemiLight.groundColor.setHex(0x9a7f67);
+          hemiLight.intensity = 0.68;
+        }
+      }
+
+      // Procedural wood texture for studio desk & easel board
+      function createWoodTexture(baseHex, grainHex) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = grainHex;
+        for (let i = 0; i < 160; i++) {
+          ctx.globalAlpha = 0.06 + Math.random() * 0.12;
+          ctx.lineWidth = 1 + Math.random() * 2.5;
+          const y = Math.random() * 512;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          for (let x = 0; x <= 512; x += 64) {
+            ctx.lineTo(x, y + Math.sin(x * 0.015 + i) * 6);
+          }
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const deskWoodTex = createWoodTexture('#cbb396', '#8d6e4c');
+      deskWoodTex.repeat.set(2, 2);
+      const boardWoodTex = createWoodTexture('#b6936c', '#745435');
+
+      // Studio Group (hidden softly in sculpture/landscape modes)
+      const studioPropsGroup = new THREE.Group();
+      scene.add(studioPropsGroup);
+
+      // Atelier Desk
+      const deskMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 0.35, 9),
+        new THREE.MeshStandardMaterial({ map: deskWoodTex, roughness: 0.78, metalness: 0.02 })
+      );
+      deskMesh.position.set(0, -0.35, 0);
+      deskMesh.receiveShadow = true;
+      studioPropsGroup.add(deskMesh);
+
+      // Back studio wall subtly visible
+      const wallMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf0ebe1, roughness: 0.95 })
+      );
+      wallMesh.position.set(0, 4.5, -4.4);
+      wallMesh.receiveShadow = true;
+      studioPropsGroup.add(wallMesh);
+
+      // Wooden Drawing Board Pivot (tilts with gravity slider)
+      const boardPivot = new THREE.Group();
+      boardPivot.position.set(0, 0.05, 0);
+      scene.add(boardPivot);
+
+      const drawingBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(4.9, 0.14, 3.95),
+        new THREE.MeshStandardMaterial({ map: boardWoodTex, roughness: 0.72, metalness: 0.04 })
+      );
+      drawingBoard.position.set(0, -0.08, 0);
+      drawingBoard.castShadow = true;
+      drawingBoard.receiveShadow = true;
+      boardPivot.add(drawingBoard);
+
+      // Brass paper clips on top of board
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xc8a458, roughness: 0.32, metalness: 0.82 });
+      [-1.55, 1.55].forEach(function (cx) {
+        const clip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.24), brassMat);
+        clip.position.set(cx, 0.03, -1.78);
+        clip.castShadow = true;
+        drawingBoard.add(clip);
+      });
+
+      // Ceramic Watercolor Palette on the desk (left side)
+      const paletteGroup = new THREE.Group();
+      paletteGroup.position.set(-3.45, -0.11, 0.55);
+      paletteGroup.rotation.y = 0.16;
+      studioPropsGroup.add(paletteGroup);
+
+      const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 0.22, metalness: 0.04 });
+      const paletteBase = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 2.3), ceramicMat);
+      paletteBase.castShadow = true;
+      paletteBase.receiveShadow = true;
+      paletteGroup.add(paletteBase);
+
+      const paletteSwatches3D = [];
+      PIGMENTS.slice(0, 7).forEach(function (p, i) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const well = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.16, 0.05, 18),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(p.rgb[0] / 255, p.rgb[1] / 255, p.rgb[2] / 255),
+            roughness: 0.42
+          })
+        );
+        well.position.set(-0.28 + col * 0.56, 0.06, -0.78 + row * 0.50);
+        well.userData = { pigmentIndex: i };
+        paletteGroup.add(well);
+        paletteSwatches3D.push(well);
+      });
+
+      // Glass Water Jar on the desk (right side — click to rinse!)
+      const jarGroup = new THREE.Group();
+      jarGroup.position.set(3.4, -0.17, -0.55);
+      studioPropsGroup.add(jarGroup);
+
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.08,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.38
+      });
+      const jarOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.92, 28, 1, true), glassMat);
+      jarOuter.position.y = 0.46;
+      jarOuter.userData = { isWaterJar: true };
+      jarGroup.add(jarOuter);
+
+      const jarRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 10, 28), glassMat);
+      jarRim.rotation.x = Math.PI / 2;
+      jarRim.position.y = 0.92;
+      jarGroup.add(jarRim);
+
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(state.jarTint[0], state.jarTint[1], state.jarTint[2]),
+        roughness: 0.12,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.68
+      });
+      const jarWater = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.41, 0.64, 24), waterMat);
+      jarWater.position.y = 0.33;
+      jarWater.userData = { isWaterJar: true };
+      jarGroup.add(jarWater);
+
+      // Resting spare brush next to jar
+      const spareBrush = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.018, 2.2, 10),
+        new THREE.MeshStandardMaterial({ color: 0x4b3629, roughness: 0.52 })
+      );
+      spareBrush.rotation.z = Math.PI / 2;
+      spareBrush.rotation.y = 0.25;
+      spareBrush.position.set(3.35, -0.14, 0.85);
+      spareBrush.castShadow = true;
+      studioPropsGroup.add(spareBrush);
+
+      // Gallery Pedestal (shown only in Experimental Sculpture / Landscape mode)
+      const pedestalGroup = new THREE.Group();
+      pedestalGroup.visible = false;
+      scene.add(pedestalGroup);
+
+      const pedestalBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.55, 2.8, 0.28, 48),
+        new THREE.MeshStandardMaterial({ color: 0xded7cb, roughness: 0.72, metalness: 0.04 })
+      );
+      pedestalBase.position.y = -0.82;
+      pedestalBase.receiveShadow = true;
+      pedestalGroup.add(pedestalBase);
+
+      // =========================================================================
+      // 6. PAINTABLE 3D ARTWORK MESH (MORPHS BETWEEN FLAT, CURVED, LANDSCAPE & SCULPTURE)
+      // =========================================================================
+      const ART_W = 4.3;
+      const ART_H = 3.44;
+      let segX = 110;
+      let segY = 88;
+
+      const paintTexture = new THREE.CanvasTexture(sim.colorCanvas);
+      paintTexture.encoding = THREE.sRGBEncoding;
+      paintTexture.minFilter = THREE.LinearFilter;
+      paintTexture.magFilter = THREE.LinearFilter;
+
+      const roughTexture = new THREE.CanvasTexture(sim.roughCanvas);
+      roughTexture.minFilter = THREE.LinearFilter;
+      roughTexture.magFilter = THREE.LinearFilter;
+
+      const bumpTexture = new THREE.CanvasTexture(sim.bumpCanvas);
+      bumpTexture.minFilter = THREE.LinearFilter;
+      bumpTexture.magFilter = THREE.LinearFilter;
+
+      const artMaterial = new THREE.MeshStandardMaterial({
+        map: paintTexture,
+        roughnessMap: roughTexture,
+        bumpMap: bumpTexture,
+        bumpScale: SURFACES.cotton.bumpScale,
+        roughness: 1.0,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+
+      let artGeo = new THREE.PlaneGeometry(ART_W, ART_H, segX, segY);
+      artGeo.rotateX(-Math.PI / 2);
+      const artMesh = new THREE.Mesh(artGeo, artMaterial);
+      artMesh.castShadow = true;
+      artMesh.receiveShadow = true;
+      artMesh.position.y = 0.005;
+      boardPivot.add(artMesh);
+
+      // 3D Floating Brush Cursor (follows pointer over surface)
+      const brush3D = new THREE.Group();
+      const handleGeo = new THREE.CylinderGeometry(0.025, 0.05, 1.8, 12);
+      handleGeo.translate(0, 1.15, 0);
+      const brushHandle = new THREE.Mesh(
+        handleGeo,
+        new THREE.MeshStandardMaterial({ color: 0x3b2c23, roughness: 0.42, metalness: 0.08 })
+      );
+      brush3D.add(brushHandle);
+
+      const ferruleGeo = new THREE.CylinderGeometry(0.052, 0.045, 0.24, 12);
+      ferruleGeo.translate(0, 0.22, 0);
+      const brushFerrule = new THREE.Mesh(
+        ferruleGeo,
+        new THREE.MeshStandardMaterial({ color: 0xd0b068, roughness: 0.28, metalness: 0.85 })
+      );
+      brush3D.add(brushFerrule);
+
+      const tipGeo = new THREE.ConeGeometry(0.046, 0.22, 12);
+      tipGeo.rotateX(Math.PI);
+      tipGeo.translate(0, 0.09, 0);
+      const brushTipMat = new THREE.MeshStandardMaterial({ color: 0x2248a8, roughness: 0.35 });
+      const brushTip = new THREE.Mesh(tipGeo, brushTipMat);
+      brush3D.add(brushTip);
+
+      brush3D.rotation.z = -0.32;
+      brush3D.rotation.x = 0.18;
+      brush3D.visible = false;
+      scene.add(brush3D);
+
+      // Update artwork geometry (supports flat, curved ceramic, 3D Topographic Landscape & Organic Sculpture)
+      let geomTime = 0;
+      let lastGeomUpdate = 0;
+
+      function rebuildArtGeometry(nx, ny) {
+        segX = nx;
+        segY = ny;
+        const newGeo = new THREE.PlaneGeometry(ART_W, ART_H, segX, segY);
+        newGeo.rotateX(-Math.PI / 2);
+        artMesh.geometry.dispose();
+        artMesh.geometry = newGeo;
+        artGeo = newGeo;
+        updateExperimentalGeometry(true);
+      }
+
+      function updateExperimentalGeometry(force) {
+        const now = performance.now();
+        const landW = state.currentStageBlend.landscape;
+        const sculpW = state.currentStageBlend.sculpture;
+        const isCurved = SURFACES[state.surfaceId].curved;
+
+        if (!force && landW < 0.002 && sculpW < 0.002 && !isCurved) return;
+        if (!force && now - lastGeomUpdate < 38) return;
+        lastGeomUpdate = now;
+
+        const pos = artGeo.attributes.position;
+        const uv = artGeo.attributes.uv;
+        const count = pos.count;
+        const reliefAmp = 0.08 + state.reliefHeight * 1.45;
+        const morphAmp = 0.25 + state.morphAmount * 1.15;
+
+        for (let i = 0; i < count; i++) {
+          const u = uv.getX(i);
+          const v = uv.getY(i);
+
+          // Sample simulation at UV
+          const sx = Math.min(SIM_W - 1, Math.max(0, Math.floor(u * (SIM_W - 1))));
+          const sy = Math.min(SIM_H - 1, Math.max(0, Math.floor((1.0 - v) * (SIM_H - 1))));
+          const idx = sy * SIM_W + sx;
+
+          const c = sim.dryC[idx] + sim.wetC[idx];
+          const m = sim.dryM[idx] + sim.wetM[idx];
+          const yD = sim.dryY[idx] + sim.wetY[idx];
+          const w = sim.water[idx];
+          const grain = sim.grain[idx];
+
+          // Base flat plane coordinates
+          let px = (u - 0.5) * ART_W;
+          let py = 0;
+          let pz = (0.5 - v) * ART_H;
+
+          // Ceramic curved surface in studio mode
+          if (isCurved && landW < 0.5 && sculpW < 0.5) {
+            const studioWeight = 1.0 - Math.max(landW, sculpW);
+            const theta = (u - 0.5) * 1.35;
+            const rad = 2.6;
+            const cx = Math.sin(theta) * rad;
+            const cy = (Math.cos(theta) - Math.cos(0.675)) * rad * 0.72;
+            px = px * (1 - studioWeight) + cx * studioWeight;
+            py = py * (1 - studioWeight) + cy * studioWeight;
+          }
+
+          // Experimental Landscape 3D: pigment density builds mountain strata, blue/water forms reflective lakes
+          if (landW > 0.001) {
+            const totalInk = Math.min(3.5, (c + m + yD) * 0.45);
+            const warmLift = (m + yD) * 0.28 - c * 0.14;
+            const lakeDip = Math.min(0.45, w * 0.25 + Math.max(0, c - (m + yD) * 0.7) * 0.15);
+            const edgeFade = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+            const ripple = Math.sin(u * 10 + geomTime * 1.2) * Math.cos(v * 8 - geomTime) * w * 0.03;
+            const elevation = (Math.pow(totalInk, 1.15) * 0.72 + warmLift * 0.35 - lakeDip * 0.42 + grain * 0.08) * reliefAmp * (0.28 + 0.72 * edgeFade) + ripple;
+            py += elevation * landW;
+          }
+
+          // Experimental Sculpture 3D: ribbon/organic monolith sculpted by watercolor pigment & flow
+          if (sculpW > 0.001) {
+            const totalInk = Math.min(3.2, (c + m + yD) * 0.42);
+            const theta = (u - 0.5) * Math.PI * (1.2 + morphAmp * 0.95);
+            const wave = Math.sin(v * Math.PI * 2.0 + theta * 0.8 + geomTime * 0.55) * 0.24 * morphAmp;
+            const radius = 1.35 + totalInk * 0.52 * reliefAmp + wave + grain * 0.06;
+            const sx3 = Math.sin(theta) * radius;
+            const sz3 = Math.cos(theta) * radius * 0.78 - 0.4;
+            const sy3 = (v - 0.5) * 2.55 + Math.cos(theta * 2.0) * 0.28 * morphAmp + totalInk * 0.24 * reliefAmp + 0.55;
+
+            px = px * (1 - sculpW) + sx3 * sculpW;
+            py = py * (1 - sculpW) + sy3 * sculpW;
+            pz = pz * (1 - sculpW) + sz3 * sculpW;
+          }
+
+          pos.setXYZ(i, px, py, pz);
+        }
+
+        pos.needsUpdate = true;
+        artGeo.computeVertexNormals();
+      }
+
+      // =========================================================================
+      // 7. CAMERA ORBIT & INTERACTION CONTROLLER
+      // =========================================================================
+      const camCtrl = {
+        theta: 0.0,
+        phi: 0.56,
+        radius: 6.1,
+        targetTheta: 0.0,
+        targetPhi: 0.56,
+        targetRadius: 6.1,
+        targetLook: new THREE.Vector3(0, 0.1, 0),
+        currentLook: new THREE.Vector3(0, 0.1, 0),
+        isOrbiting: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      function setCameraPresetForStage(stage) {
+        if (stage === 'studio') {
+          camCtrl.targetTheta = 0.0;
+          camCtrl.targetPhi = 0.54;
+          camCtrl.targetRadius = 5.95;
+          camCtrl.targetLook.set(0, 0.08, 0.1);
+        } else if (stage === 'landscape') {
+          camCtrl.targetTheta = 0.52;
+          camCtrl.targetPhi = 0.96;
+          camCtrl.targetRadius = 6.2;
+          camCtrl.targetLook.set(0, 0.35, 0);
+        } else if (stage === 'sculpture') {
+          camCtrl.targetTheta = 0.65;
+          camCtrl.targetPhi = 1.18;
+          camCtrl.targetRadius = 5.6;
+          camCtrl.targetLook.set(0, 0.52, 0);
+        }
+      }
+
+      function updateCamera() {
+        camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * 0.12;
+        camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * 0.12;
+        camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * 0.12;
+        camCtrl.currentLook.lerp(camCtrl.targetLook, 0.12);
+
+        const sinP = Math.sin(camCtrl.phi);
+        const cosP = Math.cos(camCtrl.phi);
+        const sinT = Math.sin(camCtrl.theta);
+        const cosT = Math.cos(camCtrl.theta);
+
+        camera.position.set(
+          camCtrl.currentLook.x + camCtrl.radius * sinP * sinT,
+          camCtrl.currentLook.y + camCtrl.radius * cosP,
+          camCtrl.currentLook.z + camCtrl.radius * sinP * cosT
+        );
+        camera.lookAt(camCtrl.currentLook);
+      }
+
+      // Raycasting for painting & clicking 3D palette/water jar
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      let isPainting = false;
+      let lastPaintUV = null;
+      let spaceOrbitHeld = false;
+
+      function getPointerNDC(e) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function handlePaintAtEvent(e) {
+        getPointerNDC(e);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObject(artMesh, false);
+        if (hits.length > 0 && hits[0].uv) {
+          const hit = hits[0];
+          const u = hit.uv.x;
+          const v = hit.uv.y;
+          const pressureMult = (e.pointerType === 'pen' && e.pressure > 0) ? (0.4 + e.pressure * 1.1) : 1.0;
+
+          // Position 3D brush at hit point
+          brush3D.visible = true;
+          brush3D.position.copy(hit.point);
+
+          if (lastPaintUV) {
+            const du = u - lastPaintUV.u;
+            const dv = v - lastPaintUV.v;
+            const dist = Math.sqrt(du * du + dv * dv);
+            const steps = Math.max(1, Math.min(18, Math.ceil(dist * 65)));
+            for (let s = 1; s <= steps; s++) {
+              const t = s / steps;
+              depositBrushDab(lastPaintUV.u + du * t, lastPaintUV.v + dv * t, pressureMult, lastPaintUV.u, lastPaintUV.v);
+            }
+            updateBrushSound(dist * 18);
+          } else {
+            depositBrushDab(u, v, pressureMult, null, null);
+            updateBrushSound(0.25);
+          }
+          lastPaintUV = { u: u, v: v };
+        }
+      }
+
+      function onPointerDown(e) {
+        ensureAudio();
+        const rightClick = e.button === 2;
+        const shouldOrbit = rightClick || spaceOrbitHeld || state.interactionMode === 'orbit';
+
+        if (shouldOrbit) {
+          camCtrl.isOrbiting = true;
+          camCtrl.lastX = e.clientX;
+          camCtrl.lastY = e.clientY;
+          return;
+        }
+
+        // Check if user clicked 3D palette swatch or water jar in Studio mode
+        getPointerNDC(e);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        if (state.stage === 'studio') {
+          const jarHits = raycaster.intersectObjects([jarOuter, jarWater], false);
+          if (jarHits.length > 0) {
+            rinseBrush();
+            return;
+          }
+          const palHits = raycaster.intersectObjects(paletteSwatches3D, false);
+          if (palHits.length > 0) {
+            selectPigment(palHits[0].object.userData.pigmentIndex);
+            playWaterSplashSound(0.35);
+            return;
+          }
+        }
+
+        const artHits = raycaster.intersectObject(artMesh, false);
+        if (artHits.length > 0) {
+          saveUndoSnapshot();
+          isPainting = true;
+          lastPaintUV = null;
+          handlePaintAtEvent(e);
+        } else {
+          // Dragging outside canvas smoothly orbits
+          camCtrl.isOrbiting = true;
+          camCtrl.lastX = e.clientX;
+          camCtrl.lastY = e.clientY;
+        }
+      }
+
+      function onPointerMove(e) {
+        if (camCtrl.isOrbiting) {
+          const dx = e.clientX - camCtrl.lastX;
+          const dy = e.clientY - camCtrl.lastY;
+          camCtrl.lastX = e.clientX;
+          camCtrl.lastY = e.clientY;
+          camCtrl.targetTheta -= dx * 0.0075;
+          camCtrl.targetPhi = Math.max(0.18, Math.min(1.48, camCtrl.targetPhi - dy * 0.0065));
+          return;
+        }
+
+        if (isPainting) {
+          handlePaintAtEvent(e);
+        } else if (state.interactionMode === 'paint') {
+          getPointerNDC(e);
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObject(artMesh, false);
+          if (hits.length > 0) {
+            brush3D.visible = true;
+            brush3D.position.copy(hits[0].point);
+            brush3D.position.y += 0.04;
+          } else {
+            brush3D.visible = false;
+          }
+        }
+      }
+
+      function onPointerUp() {
+        isPainting = false;
+        lastPaintUV = null;
+        camCtrl.isOrbiting = false;
+        stopBrushSound();
+      }
+
+      function onWheel(e) {
+        e.preventDefault();
+        camCtrl.targetRadius = Math.max(2.6, Math.min(11.5, camCtrl.targetRadius + e.deltaY * 0.0045));
+      }
+
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+      renderer.domElement.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+      // =========================================================================
+      // 8. STUDIO ACTIONS: RINSE, DEMO STUDY, STAGE TRANSITIONS & EXPORTS
+      // =========================================================================
+      function rinseBrush() {
+        const pig = PIGMENTS[state.pigmentIndex];
+        if (!pig.isWater) {
+          state.jarTint[0] = state.jarTint[0] * 0.86 + (pig.rgb[0] / 255) * 0.14;
+          state.jarTint[1] = state.jarTint[1] * 0.86 + (pig.rgb[1] / 255) * 0.14;
+          state.jarTint[2] = state.jarTint[2] * 0.86 + (pig.rgb[2] / 255) * 0.14;
+          state.jarMurkiness = Math.min(0.88, state.jarMurkiness + 0.06);
+          waterMat.color.setRGB(state.jarTint[0], state.jarTint[1], state.jarTint[2]);
+          waterMat.opacity = 0.65 + state.jarMurkiness * 0.25;
+        }
+        selectPigment(7); // Água Pura
+        playWaterSplashSound(0.75);
+        showToast('Pincel enxaguado no jarro de água');
+      }
+
+      function paintPoeticDemoStudy() {
+        clearCanvas(true);
+        const savedPig = state.pigmentIndex;
+        const savedBrush = state.brush;
+        const savedWater = state.water;
+        const savedPress = state.pressure;
+        const savedTrans = state.transparency;
+
+        // 1. Sky wash — Azul Ultramar + Água
+        state.brush = 'mop';
+        state.pigmentIndex = 0;
+        state.water = 0.86;
+        state.pressure = 0.78;
+        state.transparency = 0.74;
+        for (let i = 0; i < 22; i++) {
+          const u = 0.12 + (i / 21) * 0.76;
+          const v = 0.68 + Math.sin(i * 0.45) * 0.08;
+          depositBrushDab(u, v, 1.0, u - 0.03, v);
+        }
+
+        // 2. Warm horizon glow — Ocre Amarelo + Amarelo Cádmio
+        state.pigmentIndex = 2;
+        state.water = 0.76;
+        state.pressure = 0.65;
+        for (let i = 0; i < 18; i++) {
+          const u = 0.18 + (i / 17) * 0.64;
+          const v = 0.50 + Math.cos(i * 0.5) * 0.06;
+          depositBrushDab(u, v, 0.95, u - 0.03, v);
+        }
+
+        // 3. Mountain ridge — Siena Queimada & Carmim
+        state.brush = 'round';
+        state.pigmentIndex = 4;
+        state.water = 0.58;
+        state.pressure = 0.62;
+        state.transparency = 0.56;
+        for (let i = 0; i < 28; i++) {
+          const t = i / 27;
+          const u = 0.14 + t * 0.72;
+          const v = 0.40 + Math.sin(t * Math.PI) * 0.16 + Math.sin(t * 9.0) * 0.035;
+          depositBrushDab(u, v, 1.0, u - 0.02, v);
+        }
+
+        // 4. Botanical / mineral accent — Verde Viridiano & Índigo
+        state.brush = 'fan';
+        state.pigmentIndex = 3;
+        state.water = 0.64;
+        state.pressure = 0.58;
+        for (let i = 0; i < 16; i++) {
+          const u = 0.24 + (i / 15) * 0.52;
+          const v = 0.26 + Math.sin(i * 0.7) * 0.06;
+          depositBrushDab(u, v, 0.9, u - 0.02, v);
+        }
+
+        state.brush = 'splatter';
+        state.pigmentIndex = 1;
+        state.water = 0.72;
+        state.pressure = 0.46;
+        depositBrushDab(0.36, 0.56, 0.85, null, null);
+        depositBrushDab(0.66, 0.48, 0.85, null, null);
+
+        // Run a few simulation steps immediately so colors bloom organically
+        for (let k = 0; k < 24; k++) {
+          stepWatercolorSimulation();
+        }
+        renderSimTextures();
+        updateExperimentalGeometry(true);
+
+        // Restore user brush settings
+        state.pigmentIndex = savedPig;
+        state.brush = savedBrush;
+        state.water = savedWater;
+        state.pressure = savedPress;
+        state.transparency = savedTrans;
+      }
+
+      function setStage(stage) {
+        state.stage = stage;
+        state.targetStageBlend.landscape = stage === 'landscape' ? 1 : 0;
+        state.targetStageBlend.sculpture = stage === 'sculpture' ? 1 : 0;
+
+        document.querySelectorAll('.mode-switch .seg-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.dataset.stage === stage);
+        });
+
+        const lbl = document.getElementById('lbl-exp-status');
+        if (stage === 'studio') lbl.textContent = 'Estúdio';
+        if (stage === 'landscape') lbl.textContent = 'Paisagem 3D';
+        if (stage === 'sculpture') lbl.textContent = 'Escultura 3D';
+
+        setCameraPresetForStage(stage);
+        playMorphChime();
+
+        if (stage === 'landscape') {
+          showToast('Modo Paisagem 3D — pigmentos elevados em relevo topográfico');
+        } else if (stage === 'sculpture') {
+          showToast('Modo Escultura 3D — pintura transformada em forma orgânica');
+        } else {
+          showToast('Retornando ao estúdio de pintura');
+        }
+      }
+
+      // Export helpers
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function exportArtworkPNG() {
+        // Upscale smoothly to 1320 x 1056 for crisp artwork export
+        const out = document.createElement('canvas');
+        out.width = SIM_W * 6;
+        out.height = SIM_H * 6;
+        const ctx = out.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sim.colorCanvas, 0, 0, out.width, out.height);
+        out.toBlob(function (blob) {
+          if (blob) downloadBlob(blob, 'atelie-aquarela-obra.png');
+          showToast('Pintura PNG exportada');
+        }, 'image/png');
+      }
+
+      function exportScenePNG() {
+        const wasVisible = brush3D.visible;
+        brush3D.visible = false;
+        renderer.render(scene, camera);
+        renderer.domElement.toBlob(function (blob) {
+          brush3D.visible = wasVisible;
+          if (blob) downloadBlob(blob, 'atelie-aquarela-3d.png');
+          showToast('Fotografia 3D exportada');
+        }, 'image/png');
+      }
+
+      function exportMeshOBJ() {
+        updateExperimentalGeometry(true);
+        const pos = artGeo.attributes.position;
+        const uv = artGeo.attributes.uv;
+        const index = artGeo.index;
+        const lines = ['# Atelie de Aquarela Tridimensional - Sangi3D OBJ Export', 'o Aquarela_Escultura_3D'];
+
+        for (let i = 0; i < pos.count; i++) {
+          lines.push('v ' + pos.getX(i).toFixed(4) + ' ' + pos.getY(i).toFixed(4) + ' ' + pos.getZ(i).toFixed(4));
+        }
+        for (let i = 0; i < uv.count; i++) {
+          lines.push('vt ' + uv.getX(i).toFixed(4) + ' ' + uv.getY(i).toFixed(4));
+        }
+        if (index) {
+          for (let i = 0; i < index.count; i += 3) {
+            const a = index.getX(i) + 1;
+            const b = index.getX(i + 1) + 1;
+            const c = index.getX(i + 2) + 1;
+            lines.push('f ' + a + '/' + a + ' ' + b + '/' + b + ' ' + c + '/' + c);
+          }
+        }
+        const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+        downloadBlob(blob, 'atelie-aquarela-escultura.obj');
+        showToast('Malha 3D (.OBJ) exportada');
+      }
+
+      function exportProjectJSON() {
+        const payload = {
+          version: '1.0',
+          app: 'AtelieDeAquarela3D',
+          timestamp: new Date().toISOString(),
+          surfaceId: state.surfaceId,
+          stage: state.stage,
+          lightPreset: state.lightPreset,
+          reliefHeight: state.reliefHeight,
+          morphAmount: state.morphAmount,
+          simW: SIM_W,
+          simH: SIM_H,
+          dryC: Array.from(sim.dryC, function (v) { return Math.round(v * 1000); }),
+          dryM: Array.from(sim.dryM, function (v) { return Math.round(v * 1000); }),
+          dryY: Array.from(sim.dryY, function (v) { return Math.round(v * 1000); })
+        };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        downloadBlob(blob, 'atelie-aquarela-projeto.json');
+        showToast('Projeto JSON salvo');
+      }
+
+      function importProjectJSON(file) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!data || data.simW !== SIM_W || data.simH !== SIM_H || !Array.isArray(data.dryC)) {
+              showToast('Arquivo de projeto incompatível');
+              return;
+            }
+            saveUndoSnapshot();
+            clearCanvas(false);
+            for (let i = 0; i < SIM_N; i++) {
+              sim.dryC[i] = (data.dryC[i] || 0) / 1000;
+              sim.dryM[i] = (data.dryM[i] || 0) / 1000;
+              sim.dryY[i] = (data.dryY[i] || 0) / 1000;
+            }
+            if (data.surfaceId && SURFACES[data.surfaceId]) selectSurface(data.surfaceId);
+            if (data.lightPreset) applyLightPreset(data.lightPreset);
+            if (data.stage) setStage(data.stage);
+            sim.dirty = true;
+            renderSimTextures();
+            updateExperimentalGeometry(true);
+            showToast('Projeto restaurado com sucesso');
+          } catch (err) {
+            showToast('Erro ao ler arquivo JSON');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================================
+      // 9. UI BINDINGS & FEEDBACK
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('show');
+        }, 2400);
+      }
+
+      function selectPigment(idx) {
+        state.pigmentIndex = idx;
+        const pig = PIGMENTS[idx];
+        document.querySelectorAll('#pigment-grid .swatch-btn').forEach(function (b, i) {
+          b.classList.toggle('active', i === idx);
+        });
+        document.getElementById('lbl-pigment-name').textContent = pig.name;
+        document.getElementById('lbl-pigment-code').textContent = pig.code;
+
+        // Sync composition sliders to pigment's natural properties
+        state.transparency = pig.transparency;
+        state.granulation = pig.granulation;
+        document.getElementById('sl-transparency').value = Math.round(pig.transparency * 100);
+        document.getElementById('val-transparency').textContent = Math.round(pig.transparency * 100) + '%';
+        document.getElementById('sl-granulation').value = Math.round(pig.granulation * 100);
+        document.getElementById('val-granulation').textContent = Math.round(pig.granulation * 100) + '%';
+
+        if (pig.isWater) {
+          brushTipMat.color.setRGB(0.84, 0.92, 0.96);
+        } else {
+          brushTipMat.color.setRGB(pig.rgb[0] / 255, pig.rgb[1] / 255, pig.rgb[2] / 255);
+        }
+      }
+
+      function selectSurface(surfaceId) {
+        state.surfaceId = surfaceId;
+        const surf = SURFACES[surfaceId];
+        document.querySelectorAll('#surface-list .chip-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.dataset.surface === surfaceId);
+        });
+        artMaterial.bumpScale = surf.bumpScale;
+        buildSurfaceMaps(surfaceId);
+        renderSimTextures();
+        updateExperimentalGeometry(true);
+        showToast('Superfície: ' + surf.name);
+      }
+
+      function setInteractionMode(mode) {
+        state.interactionMode = mode;
+        document.getElementById('btn-mode-paint').classList.toggle('active', mode === 'paint');
+        document.getElementById('btn-mode-orbit').classList.toggle('active', mode === 'orbit');
+        container.classList.toggle('mode-orbit', mode === 'orbit');
+        if (mode === 'orbit') brush3D.visible = false;
+      }
+
+      function applyQuality(q) {
+        state.quality = q;
+        document.querySelectorAll('#quality-list .chip-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.dataset.quality === q);
+        });
+        if (q === 'low') {
+          renderer.setPixelRatio(1);
+          windowLight.castShadow = false;
+          rebuildArtGeometry(64, 52);
+        } else if (q === 'balanced') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          windowLight.castShadow = true;
+          rebuildArtGeometry(110, 88);
+        } else {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          windowLight.castShadow = true;
+          rebuildArtGeometry(148, 118);
+        }
+      }
+
+      // Build Pigment Swatch Buttons
+      const pigmentGrid = document.getElementById('pigment-grid');
+      PIGMENTS.forEach(function (pig, idx) {
+        const btn = document.createElement('button');
+        btn.className = 'swatch-btn' + (idx === 0 ? ' active' : '') + (pig.isWater ? ' swatch-water' : '');
+        if (!pig.isWater) {
+          btn.style.background = 'rgb(' + pig.rgb[0] + ',' + pig.rgb[1] + ',' + pig.rgb[2] + ')';
+        }
+        btn.title = pig.name + ' (' + pig.code + ')';
+        btn.addEventListener('click', function () {
+          ensureAudio();
+          selectPigment(idx);
+        });
+        pigmentGrid.appendChild(btn);
+      });
+
+      // Brush selection
+      document.querySelectorAll('#brush-grid .brush-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.brush = btn.dataset.brush;
+          document.querySelectorAll('#brush-grid .brush-btn').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          document.getElementById('lbl-brush-name').textContent = BRUSH_NAMES[state.brush];
+        });
+      });
+
+      // Stage switcher
+      document.querySelectorAll('.mode-switch .seg-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setStage(btn.dataset.stage);
+        });
+      });
+
+      // Surface buttons
+      document.querySelectorAll('#surface-list .chip-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectSurface(btn.dataset.surface);
+        });
+      });
+
+      // Light preset buttons
+      document.querySelectorAll('#light-list .chip-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#light-list .chip-btn').forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          applyLightPreset(btn.dataset.light);
+        });
+      });
+
+      // Quality buttons
+      document.querySelectorAll('#quality-list .chip-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyQuality(btn.dataset.quality);
+        });
+      });
+
+      // Sliders
+      function bindSlider(id, valId, suffix, onChange) {
+        const el = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+        el.addEventListener('input', function () {
+          const v = Number(el.value);
+          valEl.textContent = v + suffix;
+          onChange(v);
+        });
+      }
+
+      bindSlider('sl-water', 'val-water', '%', function (v) { state.water = v / 100; });
+      bindSlider('sl-pressure', 'val-pressure', '%', function (v) { state.pressure = v / 100; });
+      bindSlider('sl-transparency', 'val-transparency', '%', function (v) { state.transparency = v / 100; });
+      bindSlider('sl-granulation', 'val-granulation', '%', function (v) { state.granulation = v / 100; });
+      bindSlider('sl-diffusion', 'val-diffusion', '%', function (v) { state.diffusion = v / 100; });
+      bindSlider('sl-drying', 'val-drying', '%', function (v) { state.dryingSpeed = v / 100; });
+      bindSlider('sl-tilt', 'val-tilt', '°', function (v) { state.tiltAngle = v; });
+      bindSlider('sl-relief', 'val-relief', '%', function (v) {
+        state.reliefHeight = v / 100;
+        updateExperimentalGeometry(true);
+      });
+      bindSlider('sl-morph', 'val-morph', '%', function (v) {
+        state.morphAmount = v / 100;
+        updateExperimentalGeometry(true);
+      });
+
+      // Buttons
+      document.getElementById('btn-rinse').addEventListener('click', rinseBrush);
+      document.getElementById('btn-dry-now').addEventListener('click', dryAllImmediately);
+      document.getElementById('btn-wet-mist').addEventListener('click', sprayWaterMist);
+      document.getElementById('btn-demo-paint').addEventListener('click', function () {
+        paintPoeticDemoStudy();
+        showToast('Estudo de aquarela aplicado — experimente o modo Paisagem ou Escultura 3D');
+      });
+      document.getElementById('btn-clear-paper').addEventListener('click', function () {
+        clearCanvas(true);
+        showToast('Nova folha pronta');
+      });
+      document.getElementById('btn-mode-paint').addEventListener('click', function () { setInteractionMode('paint'); });
+      document.getElementById('btn-mode-orbit').addEventListener('click', function () { setInteractionMode('orbit'); });
+      document.getElementById('btn-undo').addEventListener('click', undoStroke);
+      document.getElementById('btn-reset-cam').addEventListener('click', function () { setCameraPresetForStage(state.stage); });
+
+      // Collapse side panels
+      const panelLeft = document.getElementById('panel-left');
+      const panelRight = document.getElementById('panel-right');
+      const btnLeft = document.getElementById('btn-toggle-left');
+      const btnRight = document.getElementById('btn-toggle-right');
+
+      btnLeft.addEventListener('click', function () {
+        const collapsed = panelLeft.classList.toggle('collapsed');
+        btnLeft.classList.toggle('active', !collapsed);
+      });
+      btnRight.addEventListener('click', function () {
+        const collapsed = panelRight.classList.toggle('collapsed');
+        btnRight.classList.toggle('active', !collapsed);
+      });
+
+      // Auto-collapse right panel on narrow mobile viewports so canvas stays clean
+      if (window.innerWidth < 820) {
+        panelRight.classList.add('collapsed');
+        btnRight.classList.remove('active');
+      }
+
+      // Audio toggle
+      const btnAudio = document.getElementById('btn-audio');
+      btnAudio.addEventListener('click', function () {
+        state.audioEnabled = !state.audioEnabled;
+        btnAudio.classList.toggle('active', state.audioEnabled);
+        document.getElementById('icon-audio-on').style.display = state.audioEnabled ? 'block' : 'none';
+        document.getElementById('icon-audio-off').style.display = state.audioEnabled ? 'none' : 'block';
+        if (!state.audioEnabled) stopBrushSound();
+      });
+
+      // Export Modal
+      const exportModal = document.getElementById('export-modal');
+      document.getElementById('btn-export-open').addEventListener('click', function () {
+        exportModal.classList.add('open');
+      });
+      document.getElementById('btn-export-close').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+      });
+      exportModal.addEventListener('click', function (e) {
+        if (e.target === exportModal) exportModal.classList.remove('open');
+      });
+
+      document.getElementById('exp-png-art').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+        exportArtworkPNG();
+      });
+      document.getElementById('exp-png-scene').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+        exportScenePNG();
+      });
+      document.getElementById('exp-obj-mesh').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+        exportMeshOBJ();
+      });
+      document.getElementById('exp-json-save').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+        exportProjectJSON();
+      });
+      const jsonInput = document.getElementById('import-json-input');
+      document.getElementById('exp-json-load').addEventListener('click', function () {
+        exportModal.classList.remove('open');
+        jsonInput.click();
+      });
+      jsonInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) {
+          importProjectJSON(e.target.files[0]);
+          jsonInput.value = '';
+        }
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Space') {
+          spaceOrbitHeld = true;
+          container.classList.add('mode-orbit');
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          undoStroke();
+        }
+        if (e.key.toLowerCase() === 'p') setInteractionMode('paint');
+        if (e.key.toLowerCase() === 'o') setInteractionMode('orbit');
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'Space') {
+          spaceOrbitHeld = false;
+          if (state.interactionMode === 'paint') container.classList.remove('mode-orbit');
+        }
+      });
+
+      // Resize handler
+      window.addEventListener('resize', function () {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 10. INITIALIZATION & MAIN ANIMATION LOOP
+      // =========================================================================
+      buildSurfaceMaps('cotton');
+      applyLightPreset('north');
+      setCameraPresetForStage('studio');
+      paintPoeticDemoStudy();
+
+      const wetDot = document.getElementById('wet-dot');
+      const lblWetness = document.getElementById('lbl-wetness');
+      let frameCount = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        frameCount++;
+        geomTime += 0.016;
+
+        // Smooth stage transitions
+        const prevLand = state.currentStageBlend.landscape;
+        const prevSculp = state.currentStageBlend.sculpture;
+        state.currentStageBlend.landscape += (state.targetStageBlend.landscape - prevLand) * 0.09;
+        state.currentStageBlend.sculpture += (state.targetStageBlend.sculpture - prevSculp) * 0.09;
+
+        const expBlend = Math.max(state.currentStageBlend.landscape, state.currentStageBlend.sculpture);
+
+        // Hide desk/board smoothly when in experimental 3D mode
+        studioPropsGroup.visible = expBlend < 0.72;
+        drawingBoard.visible = expBlend < 0.55;
+        pedestalGroup.visible = expBlend > 0.28;
+
+        // Board tilt (only in studio mode)
+        const targetTiltRad = ((state.tiltAngle * Math.PI) / 180) * (1.0 - expBlend);
+        boardPivot.rotation.x += (targetTiltRad - boardPivot.rotation.x) * 0.12;
+
+        // Subtle turntable rotation when inspecting Sculpture 3D and not painting
+        if (state.stage === 'sculpture' && !isPainting && !camCtrl.isOrbiting) {
+          camCtrl.targetTheta += 0.0022;
+        }
+
+        // Step fluid watercolor simulation
+        stepWatercolorSimulation();
+        if (sim.dirty) {
+          renderSimTextures();
+        }
+
+        // Update 3D morph geometry if transitioning or in experimental mode
+        if (
+          Math.abs(state.currentStageBlend.landscape - prevLand) > 0.0005 ||
+          Math.abs(state.currentStageBlend.sculpture - prevSculp) > 0.0005 ||
+          expBlend > 0.01
+        ) {
+          updateExperimentalGeometry(false);
+        }
+
+        // Update wetness HUD every 12 frames
+        if (frameCount % 12 === 0) {
+          const avgWet = sim.wetTotal / SIM_N;
+          if (avgWet > 0.035) {
+            lblWetness.textContent = 'Molhado';
+            wetDot.style.background = '#3f84c5';
+            wetDot.style.opacity = '1';
+          } else if (avgWet > 0.004) {
+            lblWetness.textContent = 'Secando';
+            wetDot.style.background = '#7fa9c9';
+            wetDot.style.opacity = '0.8';
+          } else {
+            lblWetness.textContent = 'Seco';
+            wetDot.style.background = '#b8afa2';
+            wetDot.style.opacity = '0.55';
+          }
+        }
+
+        updateCamera();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>

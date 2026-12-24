@@ -16,7 +16,7 @@ function reachable(): [number, number][] {
   for (let head = 0; head < queue.length; head += 1) {
     const [i, j] = queue[head];
     for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      if (seen.has(`${a},${b}`) || Math.abs(a) > 180 || Math.abs(b) > 180 || !canStand(a * STEP, b * STEP)) continue;
+      if (seen.has(`${a},${b}`) || Math.abs(a) > 260 || Math.abs(b) > 260 || !canStand(a * STEP, b * STEP)) continue;
       seen.add(`${a},${b}`);
       queue.push([a, b]);
     }
@@ -86,7 +86,7 @@ test("a borboleta voa dentro da estufa e chega a flor", () => {
 
 test("dentro da estufa cada elemento tem a propria lupa; fora, so o mais proximo", () => {
   const inside = lensTargets(GREENHOUSE.x + 4, GREENHOUSE.z).map((specimen) => specimen.id);
-  expect(inside).toHaveLength(15);
+  expect(inside).toHaveLength(12);
   expect(inside).toContain("fonte");
   expect(inside).not.toContain("rosas");
   expect(lensTargets(-2, -9).map((specimen) => specimen.id)).toHaveLength(1);
