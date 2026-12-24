@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { CABIN, trailDistance } from "@/lib/environment/landmarks";
 import { createRandom, smoothstep } from "@/lib/environment/random";
 import { bedAt } from "@/lib/garden/beds";
+import { exhibitAt } from "@/lib/garden/exhibits";
 import { lakeDistance, terrainHeight, WATER_LEVEL } from "@/lib/environment/terrain";
 
 /**
@@ -88,7 +89,7 @@ export function scatterGrass(count: number, radius: number, seed: number): Plant
 
   for (let attempt = 0; matrices.length < count && attempt < count * 3; attempt += 1) {
     const spot = pickSpot(random, 0.45, radius, 0.6);
-    if (!isDry(spot) || bedAt(spot.x, spot.z)) continue;
+    if (!isDry(spot) || bedAt(spot.x, spot.z) || exhibitAt(spot.x, spot.z)) continue;
     const bare = bareEarth(spot.x, spot.z);
     if (random() < bare * 1.35 - 0.12) continue;
     // na trilha so resta um fio ou outro, e a beirada e mais baixa
@@ -146,7 +147,7 @@ export function scatterFlowers(count: number, radius: number, species: number, s
       const x = center.x + Math.cos(angle) * distance;
       const z = center.z + Math.sin(angle) * distance;
       const spot = { x, y: terrainHeight(x, z), z, r: Math.hypot(x, z) };
-      if (!isDry(spot) || spot.r < 0.9 || trailDistance(x, z) < 0.6 || bedAt(x, z)) continue;
+      if (!isDry(spot) || spot.r < 0.9 || trailDistance(x, z) < 0.6 || bedAt(x, z) || exhibitAt(x, z)) continue;
       result[kind].matrices.push(plantMatrix(spot, random() * Math.PI * 2, 0.8 + random() * 0.6, 0.85 + random() * 0.45));
       result[kind].traits.push(random(), random(), 0.5 + random() * 0.4);
       planted += 1;

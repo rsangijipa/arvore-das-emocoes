@@ -106,6 +106,9 @@ export function GardenBeds({ count, seed, breeze, beds: plots = BEDS }: GardenBe
     // de perto entra a versao detalhada, construida na primeira aproximacao
     for (const entry of beds) {
       const distance = Math.hypot(camera.position.x - entry.bed.x, camera.position.z - entry.bed.z);
+      // longe demais o canteiro nem e desenhado
+      entry.group.visible = distance < (entry.group.visible ? 48 : 44);
+      if (!entry.group.visible) continue;
       const near = detailLevel(!entry.low.visible, distance);
       if (near && !entry.high) {
         entry.high = buildBed(entry.bed, count, seed, plant.material, "high");

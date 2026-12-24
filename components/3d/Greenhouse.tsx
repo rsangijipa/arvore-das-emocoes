@@ -378,7 +378,10 @@ export function Greenhouse({ count, seed, breeze }: { count: number; seed: numbe
     [structure, fountain, collection, baskets],
   );
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
+    // de longe o vidro basta: o que ha dentro nao e desenhado
+    const inside = Math.hypot(camera.position.x - CX, camera.position.z - CZ) < 34;
+    fountain.group.visible = baskets.group.visible = inside;
     const time = clock.elapsedTime;
     const dt = Math.min(0.05, delta);
     const { on, pulses, focus } = useFocus.getState();

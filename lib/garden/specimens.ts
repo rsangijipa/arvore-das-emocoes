@@ -1,6 +1,7 @@
 import { GREENHOUSE, greenhouseGap, POOL } from "@/lib/environment/landmarks";
 import { terrainHeight, WATER_LEVEL } from "@/lib/environment/terrain";
 import { BEDS } from "@/lib/garden/beds";
+import { EXHIBITS } from "@/lib/garden/exhibits";
 import { FOUNTAIN, GREENHOUSE_BEDS, LAB, NURSERY } from "@/lib/garden/greenhouse";
 import { scatterVictorias } from "@/lib/garden/victoria";
 
@@ -9,7 +10,7 @@ import { scatterVictorias } from "@/lib/garden/victoria";
 export type ViewId = "front" | "side" | "close" | "top";
 export type ActionId =
   | "rain" | "tap" | "breeze" | "dew" | "pollen" | "pollinate" | "bloom" | "mist" | "dry" | "ripple"
-  | "lure" | "feed" | "glow" | "metamorphosis" | "flock" | "slow" | "lamp";
+  | "lure" | "feed" | "glow" | "metamorphosis" | "flock" | "slow" | "lamp" | "act";
 
 export const ACTION_LABELS: Record<ActionId, string> = {
   rain: "Chuva",
@@ -29,6 +30,7 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   flock: "Revoada",
   slow: "Câmera lenta",
   lamp: "Acender a luminária",
+  act: "Animar",
 };
 
 /** os controles de cada cena original que fazem sentido dentro do jardim */
@@ -56,6 +58,8 @@ export type Specimen = {
   actions: ActionId[];
   /** para onde a camera olha, em fracao da altura */
   aim?: number;
+  /** nome proprio da animacao "act" */
+  actLabel?: string;
 };
 
 const BED_NAMES: Record<string, [string, number]> = {
@@ -94,6 +98,7 @@ export const SPECIMENS: readonly Specimen[] = [
   { id: "viveiro", name: "Viveiro de crisálidas", x: NURSERY.x, z: NURSERY.z, height: 1.3, radius: NURSERY.radius, actions: ["metamorphosis"], aim: 0.92 },
   { id: "bancada", name: "Bancada do naturalista", x: LAB.x, z: LAB.z, height: 1.1, radius: LAB.radius, actions: ["lamp"], aim: 0.85 },
   { id: "borboletas", name: "Borboletas", x: GREENHOUSE.x + 0.6, z: GREENHOUSE.z, height: 1.9, radius: 0.3, actions: ["flock", "slow"], aim: 0.75 },
+  ...EXHIBITS.map((item): Specimen => ({ id: item.id, name: item.name, x: item.x, z: item.z, height: item.height, radius: item.radius, actions: item.move ? ["act"] : [], actLabel: item.move?.label, aim: 0.5 })),
 ];
 
 export const specimenById = (id: string | null) => SPECIMENS.find((specimen) => specimen.id === id);

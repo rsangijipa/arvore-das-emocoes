@@ -18,6 +18,7 @@ import { Forest } from "@/components/3d/Forest";
 import { GardenBeds } from "@/components/3d/GardenBeds";
 import { ForestFloor } from "@/components/3d/ForestFloor";
 import { GroundCover } from "@/components/3d/GroundCover";
+import { Exhibits } from "@/components/3d/Exhibits";
 import { Greenhouse } from "@/components/3d/Greenhouse";
 import { Horizon } from "@/components/3d/Horizon";
 import { Lake } from "@/components/3d/Lake";
@@ -213,6 +214,7 @@ function Landscape(props: WorldProps & { surfaces: SurfaceTextures; finishReady:
       {has(2) ? <Lake water={quality.water} animate={animate} /> : null}
       {has(3) ? <Forest forest={quality.forest} /> : null}
       {has(5) ? <FishDeck animate={animate} seed={seed} /> : null}
+      {has(6) ? <Exhibits seed={seed} /> : null}
       {has(5) ? <Greenhouse count={quality.garden} seed={seed} breeze={breeze} /> : null}
       {has(4) ? (
         <Meadow

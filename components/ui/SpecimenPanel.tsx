@@ -39,7 +39,7 @@ export function SpecimenPanel() {
       <div className="flex flex-wrap justify-end gap-1">
         {specimen.actions.map((id) =>
           // so as animacoes continuas ficam marcadas como ligadas
-          button(ACTION_LABELS[id], () => run(id), (TOGGLES as readonly string[]).includes(id) ? Boolean(on[id as Toggle]) : undefined),
+          button((id === "act" && specimen.actLabel) || ACTION_LABELS[id], () => run(id), (TOGGLES as readonly string[]).includes(id) ? Boolean(on[id as Toggle]) : undefined),
         )}
         {button("Fechar", close)}
       </div>

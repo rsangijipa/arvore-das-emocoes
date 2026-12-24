@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { ActionId, ViewId } from "@/lib/garden/specimens";
 
 /** Estado da lupa: o que esta perto, o que esta aberto e as animacoes ligadas. */
-export const TOGGLES = ["rain", "breeze", "dew", "pollen", "pollinate", "lure", "slow", "lamp"] as const;
+export const TOGGLES = ["rain", "breeze", "dew", "pollen", "pollinate", "lure", "slow", "lamp", "act"] as const;
 export type Toggle = (typeof TOGGLES)[number];
 /** acoes de um disparo: a cena reage a cada mudanca do contador */
 export const PULSES = ["tap", "bloom", "mist", "ripple", "feed", "glow", "metamorphosis", "flock"] as const;

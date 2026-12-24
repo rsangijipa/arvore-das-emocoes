@@ -86,7 +86,7 @@ test("a borboleta voa dentro da estufa e chega a flor", () => {
 
 test("dentro da estufa cada elemento tem a propria lupa; fora, so o mais proximo", () => {
   const inside = lensTargets(GREENHOUSE.x + 4, GREENHOUSE.z).map((specimen) => specimen.id);
-  expect(inside).toHaveLength(10);
+  expect(inside).toHaveLength(15);
   expect(inside).toContain("fonte");
   expect(inside).not.toContain("rosas");
   expect(lensTargets(-2, -9).map((specimen) => specimen.id)).toHaveLength(1);
