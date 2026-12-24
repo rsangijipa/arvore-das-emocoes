@@ -84,6 +84,8 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    // sem isto o Chromium baixa um dicionario ortografico na primeira abertura
+    session.defaultSession.setSpellCheckerEnabled(false);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, allow) => allow(permission === "fullscreen"));
     serveSite();
     createWindow();
