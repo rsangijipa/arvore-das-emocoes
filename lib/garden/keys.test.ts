@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { createKeyState } from "@/lib/garden/keys";
+import { createKeyState, mergeInput } from "@/lib/garden/keys";
 
 test("W e seta para cima andam para a frente", () => {
   for (const code of ["KeyW", "ArrowUp"]) {
@@ -35,4 +35,10 @@ test("soltar e limpar zeram", () => {
   keys.down("ShiftRight");
   keys.clear();
   expect(keys.read()).toEqual({ forward: 0, strafe: 0, run: false });
+});
+
+test("teclado e botoes juntos nao dobram o passo", () => {
+  const ahead = { forward: 1, strafe: 0, run: false };
+  const aside = { forward: 1, strafe: -1, run: true };
+  expect(mergeInput(ahead, aside)).toEqual({ forward: 1, strafe: -1, run: true });
 });
