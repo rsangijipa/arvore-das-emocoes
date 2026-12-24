@@ -28,6 +28,8 @@ Tudo o que aparece é gerado em tempo real: nenhum modelo, foto ou textura é ba
 
 `lib/theme/scene-tokens.ts` define `ultra`, `high`, `medium` e `safe`. No modo automático a cena parte da placa de vídeo encontrada (`lib/graphics/gpuInfo.ts`) e mede o próprio desempenho: primeiro reduz a resolução, depois o perfil.
 
+Em telefone e tablet, o modo automático ainda reduz a resolução a no máximo 1,5x, limita a 60 quadros, usa sombra de 1024, atualiza sombra e reflexo com menos frequência, planta menos capim e desliga o desfoque dos painéis (`trimForPhone`). A copa não muda, e quem escolhe um perfil no menu recebe o perfil inteiro.
+
 O botão **Gráficos**, no canto superior direito, abre o menu de desempenho:
 
 - **Na hora**: resolução da cena (50% a 150%), limite de quadros (livre, 120, 60 ou 30), contador de FPS e tela cheia.

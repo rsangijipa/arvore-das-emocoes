@@ -197,6 +197,25 @@ export function composeQuality(dials: Record<GraphicsDial, QualityProfile>): Qua
 }
 
 /**
+ * Telefone e tablet no modo automatico: a mesma cena com menos pixels, sombra e
+ * reflexo menos frequentes e menos capim. A copa da arvore nao muda.
+ */
+export function trimForPhone(config: QualityConfig): QualityConfig {
+  const { grass, farGrass, water } = config;
+  return {
+    ...config,
+    mobileDpr: Math.min(config.mobileDpr, 1.5),
+    shadowMapSize: Math.min(config.shadowMapSize, 1024) as QualityConfig["shadowMapSize"],
+    // 0 quer dizer "so quando o sol se move": continua assim
+    shadowInterval: config.shadowInterval && 3,
+    water: { width: Math.min(water.width, 640), interval: Math.max(water.interval, 3) },
+    grass: { ...grass, tufts: Math.round(grass.tufts * 0.75) },
+    farGrass: { ...farGrass, tufts: Math.round(farGrass.tufts * 0.7) },
+    nearGrass: Math.round(config.nearGrass * 0.6),
+  };
+}
+
+/**
  * Semente da arvore.
  *
  * A arvore deve se reconstruir a cada abertura, entao a semente e sorteada em

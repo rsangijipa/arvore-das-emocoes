@@ -9,7 +9,7 @@ import { FrameLimiter, FrameMeter } from "@/components/3d/scene/FramePacing";
 import type { TreeSceneProps } from "@/components/3d/scene/types";
 import { World } from "@/components/3d/scene/World";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
-import { composeQuality, uniformDials } from "@/lib/theme/scene-tokens";
+import { composeQuality, trimForPhone, uniformDials } from "@/lib/theme/scene-tokens";
 import { useFocus } from "@/lib/garden/focus";
 import { useGraphicsStore } from "@/store/useGraphicsStore";
 import { useSceneStatus } from "@/store/useSceneStatus";
@@ -44,15 +44,19 @@ export default function TreeScene(props: TreeSceneProps) {
   const settings = useGraphicsStore((state) => state.settings);
   const autoProfile = useGraphicsStore((state) => state.autoProfile);
   const demote = useGraphicsStore((state) => state.demote);
-  const { mode, dials, scale, frameCap, showStats } = settings;
+  const handheld = useGraphicsStore((state) => state.handheld);
+  const { mode, dials, scale, showStats } = settings;
   const automatic = mode === "auto";
+  const phone = automatic && handheld;
+  // tela de 90 ou 120 Hz so esquenta o aparelho e gasta bateria numa cena contemplativa
+  const frameCap = settings.frameCap || (phone ? 60 : 0);
   /** com uma cena completa aberta por cima, o jardim nao gasta a placa */
   const away = useFocus((state) => state.portal !== null);
 
-  const quality = useMemo(
-    () => composeQuality(mode === "custom" ? dials : uniformDials(mode === "auto" ? autoProfile : mode)),
-    [autoProfile, dials, mode],
-  );
+  const quality = useMemo(() => {
+    const composed = composeQuality(mode === "custom" ? dials : uniformDials(mode === "auto" ? autoProfile : mode));
+    return phone ? trimForPhone(composed) : composed;
+  }, [autoProfile, dials, mode, phone]);
   // o objeto pode renascer com os mesmos numeros: a cena so se refaz se eles mudam
   const buildKey = useMemo(() => JSON.stringify({ ...quality, dpr: 0, mobileDpr: 0 }), [quality]);
 
