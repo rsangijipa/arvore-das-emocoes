@@ -9,13 +9,15 @@ import { terrainHeight } from "@/lib/environment/terrain";
  * do campo consultam `bedAt` para nao nascer dentro deles.
  */
 
-export type GardenSpecies = "orchid" | "rose" | "hibiscus";
+export type GardenSpecies = "orchid" | "rose" | "hibiscus" | "cosmos" | "succulent";
 export type Bed = { id: string; x: number; z: number; radius: number; species: GardenSpecies };
 
 export const BEDS: readonly Bed[] = [
   { id: "rosas", x: -2, z: -11, radius: 1.4, species: "rose" },
   { id: "hibiscos", x: 1, z: -13.5, radius: 1.4, species: "hibiscus" },
   { id: "orquideas", x: -4, z: -14.5, radius: 1.4, species: "orchid" },
+  { id: "cosmos", x: -7, z: -10.5, radius: 1.5, species: "cosmos" },
+  { id: "suculentas", x: -3.2, z: -7.2, radius: 1.1, species: "succulent" },
 ];
 
 export function bedAt(x: number, z: number): Bed | null {

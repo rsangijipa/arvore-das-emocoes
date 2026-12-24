@@ -11,11 +11,15 @@ import { WALKER } from "@/lib/garden/walker";
 import { attachAtmosphere } from "@/lib/graphics/atmosphere";
 import { WIND_GUST_GLSL } from "@/lib/tree/windSway";
 
-const TONES: Record<GardenSpecies, string[]> = {
+const TONES: Partial<Record<GardenSpecies, string[]>> = {
   rose: ["#C81E42", "#E0607A"],
   hibiscus: ["#E8362B", "#B81E18"],
   orchid: ["#C46ABD", "#F4EEF6"],
+  cosmos: ["#F2701D", "#F59A23"],
 };
+
+/** suculenta nao solta petala */
+const FLOWERING = BEDS.filter((bed) => TONES[bed.species]);
 
 /** petalas soltas que sobem dos canteiros, vao com o vento e voltam a nascer */
 export function Petals({ count, seed }: { count: number; seed: number }) {
@@ -73,13 +77,13 @@ export function Petals({ count, seed }: { count: number; seed: number }) {
     const matrix = new THREE.Matrix4();
     const color = new THREE.Color();
     for (let i = 0; i < count; i += 1) {
-      const bed = BEDS[i % BEDS.length];
+      const bed = FLOWERING[i % FLOWERING.length];
       const angle = random() * Math.PI * 2;
       const radius = bed.radius * Math.sqrt(random());
       const x = bed.x + Math.cos(angle) * radius;
       const z = bed.z + Math.sin(angle) * radius;
       petals.setMatrixAt(i, matrix.makeTranslation(x, terrainHeight(x, z) + 0.45 + random() * 0.3, z));
-      petals.setColorAt(i, color.set(TONES[bed.species][random() < 0.5 ? 0 : 1]));
+      petals.setColorAt(i, color.set(TONES[bed.species]![random() < 0.5 ? 0 : 1]));
       traits.set([random(), random(), random()], i * 3);
     }
     geometry.setAttribute("aPetal", new THREE.InstancedBufferAttribute(traits, 3));

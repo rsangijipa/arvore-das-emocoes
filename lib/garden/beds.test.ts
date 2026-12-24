@@ -14,8 +14,8 @@ const rim = (bed: (typeof BEDS)[number]) =>
     return { x, z, y: terrainHeight(x, z), r: Math.hypot(x, z) };
   });
 
-test("os tres canteiros cabem na clareira, secos e fora da trilha", () => {
-  expect(BEDS.map((bed) => bed.species).sort()).toEqual(["hibiscus", "orchid", "rose"]);
+test("os canteiros cabem na clareira, secos e fora da trilha", () => {
+  expect(BEDS.map((bed) => bed.species).sort()).toEqual(["cosmos", "hibiscus", "orchid", "rose", "succulent"]);
   for (const bed of BEDS) {
     expect(trailDistance(bed.x, bed.z)).toBeGreaterThan(bed.radius);
     for (const spot of rim(bed)) {
@@ -48,11 +48,20 @@ test("capim e flores do campo nao nascem nos canteiros", () => {
 });
 
 test("cada flor tem altura de planta de jardim", () => {
-  for (const species of ["orchid", "rose", "hibiscus"] as const) {
+  for (const species of ["orchid", "rose", "hibiscus", "cosmos"] as const) {
     const geometry = createGardenFlower(species, 3);
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
     expect(max.y - min.y).toBeGreaterThan(0.2);
     expect(max.y - min.y).toBeLessThan(1.6);
   }
+});
+
+test("suculentas sao rasteiras", () => {
+  const geometry = createGardenFlower("succulent", 3);
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  expect(max.y - min.y).toBeGreaterThan(0.04);
+  expect(max.y - min.y).toBeLessThan(0.25);
+  expect(geometry.attributes.position.count).toBeGreaterThan(200);
 });

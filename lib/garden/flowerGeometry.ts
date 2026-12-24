@@ -196,11 +196,64 @@ function createOrchid(random: Random, sink: MeshSink) {
   }
 }
 
+/** cosmos: hastes finas e altas, oito petalas largas e folhagem em fios */
+function createCosmos(random: Random, sink: MeshSink) {
+  const stem = new THREE.Color("#5C7A2E");
+  const leaf = new THREE.Color("#4E7A2C");
+  const gold = new THREE.Color("#F2B51E");
+  const tones = ["#F2701D", "#F59A23", "#D8457A", "#F4D6E2"].map((hex) => new THREE.Color(hex));
+  const tone = tones[Math.floor(random() * tones.length)];
+  for (let i = 0; i < 60; i += 1) {
+    const turn = i * 2.39996;
+    addBlade(sink, {
+      base: new THREE.Vector3(Math.cos(turn) * 0.09 * random(), 0.04 + random() * 0.4, Math.sin(turn) * 0.09 * random()),
+      turn, tilt: -0.1 + random() * 1.1, length: 0.07 + random() * 0.07, width: 0.007, curl: -0.2, cup: 0, from: leaf, to: leaf, profile: leafShape,
+    });
+  }
+  for (let stalk = 0; stalk < 4; stalk += 1) {
+    const angle = stalk * 1.9 + random();
+    const top = addStem(sink, new THREE.Vector3(), angle, 0.55 + random() * 0.4, 0.06 + random() * 0.18, 0.006, stem);
+    const size = 0.048 + random() * 0.016;
+    for (let i = 0; i < 8; i += 1) {
+      addBlade(sink, {
+        base: top, turn: (i / 8) * Math.PI * 2 + stalk, tilt: 0.22, length: size, width: size * 0.75, curl: -0.08, cup: 0.18,
+        from: tone.clone().multiplyScalar(0.7), to: tone, profile: (t) => Math.sin(Math.PI * Math.min(1, t * 0.7 + 0.08)),
+      });
+    }
+    for (let i = 0; i < 14; i += 1) {
+      addBlade(sink, { base: top, turn: i * 2.39996, tilt: 0.6 + random() * 0.8, length: 0.012, width: 0.006, curl: 0, cup: 0, from: gold, to: gold, profile: petalShape });
+    }
+  }
+}
+
+/** suculentas: rosetas rasteiras de folhas gordas, com a ponta avermelhada */
+function createSucculent(random: Random, sink: MeshSink) {
+  const bodies = ["#5E8C77", "#7A9C6A", "#8494A0"].map((hex) => new THREE.Color(hex));
+  const blush = new THREE.Color("#B4546A");
+  for (let rosette = 0; rosette < 4; rosette += 1) {
+    const size = rosette === 0 ? 0.11 : 0.05 + random() * 0.035;
+    const around = rosette * 2.2 + random();
+    const out = rosette === 0 ? 0 : 0.12 + random() * 0.04;
+    const center = new THREE.Vector3(Math.cos(around) * out, 0.015, Math.sin(around) * out);
+    const body = bodies[Math.floor(random() * bodies.length)];
+    for (let i = 0; i < 24; i += 1) {
+      const t = i / 24;
+      const turn = i * 2.39996;
+      addBlade(sink, {
+        base: center, turn, tilt: 0.15 + t * 1.15, length: size * (1 - t * 0.55), width: size * 0.42 * (1 - t * 0.3), curl: 0.22, cup: 0.6,
+        from: body.clone().multiplyScalar(0.7), to: body.clone().lerp(blush, 0.55 * (1 - t)), profile: (u) => Math.sin(Math.PI * Math.min(1, u * 0.7 + 0.2)),
+      });
+    }
+  }
+}
+
 export function createGardenFlower(species: GardenSpecies, seed: number): THREE.BufferGeometry {
   const random = createRandom(seed);
   const sink = new MeshSink();
   if (species === "rose") createRoseBush(random, sink);
   else if (species === "hibiscus") createHibiscus(random, sink);
+  else if (species === "cosmos") createCosmos(random, sink);
+  else if (species === "succulent") createSucculent(random, sink);
   else createOrchid(random, sink);
   return sink.build();
 }
