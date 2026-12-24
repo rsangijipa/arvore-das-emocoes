@@ -82,6 +82,8 @@ No Linux e no Mac o instalador precisa do [Wine](https://www.winehq.org) para se
 - `Arvore-das-Emocoes-Portatil.exe`: arquivo único, abre com dois cliques.
 - `Arvore-das-Emocoes-Instalador.exe`: instala com atalho e registra o programa como "Alto desempenho" nas configurações gráficas do Windows.
 
+Sem instalar nada: no GitHub, em **Actions**, escolha **Instalador para Windows** e **Run workflow**. O campo pede o branch que vira programa: `jardim` (com o jardim) ou `main` (só a árvore). Em alguns minutos o instalador e o portátil ficam em **Artifacts**, no fim da página da execução (é preciso estar com login no GitHub). A execução também instala e abre o programa num Windows e guarda capturas da tela.
+
 `F11` alterna a tela cheia. As frases são as de `data/quotes.ts` e as favoritas ficam só no computador. Os executáveis não têm assinatura digital: na primeira vez o Windows SmartScreen pede confirmação ("Mais informações", "Executar assim mesmo").
 
 ## Variaveis de ambiente
