@@ -1,13 +1,14 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { useGpuResource } from "@/hooks/useGpuResource";
 import { createLakeMaterial } from "@/lib/environment/lakeMaterial";
 import { buildLakeGeometry, WATER_LEVEL } from "@/lib/environment/terrain";
 import { WaterReflection } from "@/lib/environment/waterReflection";
+import { createTouches } from "@/lib/garden/touches";
 import type { QualityConfig } from "@/types/performance";
 
 type LakeProps = { water: QualityConfig["water"]; animate: boolean };
@@ -15,7 +16,8 @@ type LakeProps = { water: QualityConfig["water"]; animate: boolean };
 /** Lago: espelha a paisagem de verdade, em resolucao e cadencia do perfil. */
 export function Lake({ water, animate }: LakeProps) {
   const geometry = useMemo(() => buildLakeGeometry(96), []);
-  const material = useMemo(() => createLakeMaterial(), []);
+  const [touches] = useState(createTouches);
+  const material = useMemo(() => createLakeMaterial(touches.slots), [touches]);
   const { width, interval } = water;
   const reflection = useGpuResource(useCallback(() => new WaterReflection(width, WATER_LEVEL), [width]));
   const frameRef = useRef(0);
@@ -46,5 +48,14 @@ export function Lake({ water, animate }: LakeProps) {
     material.uniforms.uMirrorMatrix.value.copy(reflection.matrix);
   });
 
-  return <mesh geometry={geometry} material={material} raycast={() => null} />;
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      onClick={(event) => {
+        // arrastar para olhar ou girar nao e toque
+        if (animate && event.delta < 6) touches.add(event.point.x, event.point.z, material.uniforms.uTime.value);
+      }}
+    />
+  );
 }

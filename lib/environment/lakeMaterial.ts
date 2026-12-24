@@ -33,6 +33,8 @@ varying vec3 vWorld;
 varying vec4 vMirror;
 uniform float uTime;
 uniform sampler2D uMirror;
+/** (x, z, instante, ligado) de cada toque na agua */
+uniform vec4 uTouch[4];
 ${MEADOW_GLSL}
 ${ATMOSPHERE_GLSL}
 
@@ -60,6 +62,21 @@ vec2 rings(vec2 p) {
   return tilt;
 }
 
+/** anel de um toque: abre a 2,4 m/s e morre em 3 s */
+vec2 touched(vec2 p) {
+  vec2 tilt = vec2(0.0);
+  for (int i = 0; i < 4; i += 1) {
+    float age = (uTime - uTouch[i].z) / 3.0;
+    if (uTouch[i].w == 0.0 || age < 0.0 || age > 1.0) continue;
+    vec2 away = p - uTouch[i].xy;
+    float d = length(away);
+    float front = age * 7.2;
+    float packet = sin((d - front) * 9.0) * exp(-pow((d - front) * 1.8, 2.0));
+    tilt += away / max(d, 0.05) * packet * (1.0 - age) * (1.0 - age);
+  }
+  return tilt;
+}
+
 void main() {
   vec3 view = normalize(cameraPosition - vWorld);
   float dist = length(cameraPosition - vWorld);
@@ -69,7 +86,7 @@ void main() {
   float hz = waves(vWorld.xz + vec2(0.0, E));
   float breeze = smoothstep(0.36, 0.68, liveFbm(vWorld.xz * 0.09 + uTime * 0.03));
   float strength = mix(0.010, 0.052, breeze) / (1.0 + dist * 0.024);
-  vec2 slope = vec2(h - hx, h - hz) / E * strength + rings(vWorld.xz) * 0.085;
+  vec2 slope = vec2(h - hx, h - hz) / E * strength + rings(vWorld.xz) * 0.085 + touched(vWorld.xz) * 0.16;
   vec3 normal = normalize(vec3(slope.x, 1.0, slope.y));
 
   // inclinacao vista da camera: para os lados treme pouco, na profundidade escorre
@@ -121,7 +138,7 @@ void main() {
 }
 `;
 
-export function createLakeMaterial() {
+export function createLakeMaterial(touches: THREE.Vector4[]) {
   return new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -130,6 +147,7 @@ export function createLakeMaterial() {
     uniforms: {
       ...ATMOSPHERE.uniforms,
       uTime: { value: 0 },
+      uTouch: { value: touches },
       uMirror: { value: null },
       uMirrorMatrix: { value: new THREE.Matrix4() },
     },
